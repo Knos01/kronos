@@ -28,15 +28,19 @@ These rules add to the general rules below and link to their canonical sources.
   each one:
   - **Review and agreement.** The reviewer gets the diff, the PR text, and
     this guideline, not the author's reasoning, and posts its review on the
-    PR. Each finding is fixed or answered with a reason the reviewer accepts.
+    PR, ending in `Verdict: APPROVE` or `Verdict: REQUEST CHANGES` and a
+    `Door agreed:` line; that comment is the approval of record. Each finding
+    is fixed or answered with a reason the reviewer accepts.
     After two rounds without agreement, the point goes to the owner with both
     positions. Call it "agent review", never "independent review".
   - **Door and merge.** Each PR states its door. A **two-way door**
     (reversible, inside the recorded decisions) is squash-merged by the author
     agent after reviewer approval and green CI. A **one-way door** (database
     schema, MQTT contract, new external dependency or service, security,
-    cloud, purchases, anything needing an owner action, or any change to this
-    guideline) waits for the owner, who merges it.
+    cloud, purchases, anything needing an owner action, CI workflows, deleting
+    or weakening tests or checks, or any change to this guideline, CONTRIBUTING,
+    the PR template, or the `mermaid` skill) waits for the owner, who merges it.
+    When unsure, or when author and reviewer disagree, the stricter door applies.
   - **Ask when unsure.** One-way doors, choices not covered by an ADR or OD,
     and unresolved reviewer disagreements go to the owner in one batch, each
     with a recommendation; work continues on what does not depend on them.

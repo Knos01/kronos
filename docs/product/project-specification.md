@@ -50,7 +50,7 @@ The first release is roadmap **Step 1: MVP, trash and fountain**:
   that follow the municipal collection calendar (plastica, carta, secco, umido, vetro), three
   interval tasks for emptying the kitchen bins (umido, plastica, secco), and the
   `fountain` interval task.
-- A Kotlin backend that owns the task data, states, scheduler, collection calendar,
+- A Go backend that owns the task data, states, scheduler, collection calendar,
   and Telegram notifications. It persists to PostgreSQL and talks to devices
   only through a Mosquitto MQTT broker.
 - It runs on the owner's Mac during development. Production runs on a home server

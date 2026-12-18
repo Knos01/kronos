@@ -1,13 +1,13 @@
 # AD-013: Repository layout, toolchain, and development machines
 
 - Decision status: accepted
-- Implementation status: in progress (`infra/` and the `backend/` skeleton exist; `firmware/` follows)
+- Implementation status: in progress (`infra/` exists; the Go `backend/` and `firmware/` follow)
 - Date: 2026-11-15
 - Owner / decision authority: project owner
 - Decide by: not applicable (accepted)
 - Related requirements / quality scenarios: C-003, C-006; QA-009
 - Related ODs / experiments / step: AD-006, AD-007, AD-008, AD-011; EXP-001; Step 1 increment 1.2
-- Supersedes / superseded by: none
+- Supersedes / superseded by: the backend rows (layout language, backend build, backend MQTT client) are superseded by [AD-017](AD-017-go-backend.md) on 2026-12-18
 
 ## Context and forces
 

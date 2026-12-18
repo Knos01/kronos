@@ -23,8 +23,9 @@ receives Telegram notifications when a task turns red. Requirements are in the
 
 **Stakeholders:** the project owner (builder, operator, decision authority) and
 the two household members (users and notification recipients). AI agents write
-the code and documentation in small pull requests that the owner reviews and
-decides on (C-003, changed 2026-11-15).
+the code and documentation; a reviewer agent reviews each pull request, and the
+owner decides one-way doors and anything the agents are unsure about (C-003,
+changed 2026-12-18, AD-018).
 
 **Prioritized quality goals** (scenarios in [section 10](#10-quality-requirements)):
 
@@ -37,7 +38,8 @@ decides on (C-003, changed 2026-11-15).
 4. **Near-zero cost:** a small hardware budget (€48.97 actually spent on Step 1)
    and €0 for the server (QA-007).
 5. **Readable and reviewable:** a simple, conventional Go design that anyone
-   can read and the owner can review in small pull requests (C-003, C-004).
+   can read, delivered in cohesive pull requests with a diagram and a list of
+decisions (C-003, C-004).
 
 ## 2. Architecture constraints
 
@@ -56,9 +58,10 @@ decides on (C-003, changed 2026-11-15).
   Cloud free tier as a stopgap (C-005, AD-012).
 - Hardware budget: about €30 planned, €48.97 actually spent on Step 1, then €0–8
   per expansion (C-001).
-- Agents write the code; the owner decides every choice and reviews every
-  short pull request. Readability and maintainability come first (C-003).
-- Tests use JUnit and MockK (C-006).
+- Agents write the code and a reviewer agent reviews it; the owner decides
+  one-way doors and doubts. Readability and maintainability come first
+  (C-003, AD-018).
+- Tests use Go's `testing` package and testcontainers-go (AD-017).
 
 **Derived constraints (proposal):**
 
@@ -300,8 +303,8 @@ No technical debt exists yet, because no code exists. The risks are:
 | Notification policy too noisy or too quiet | Notifications get ignored, or chores get missed | OD-008; review during two weeks of use (OD-015) |
 | Single VM: disk loss loses history | Completion history lost | Backup policy OD-012 |
 | Internet-exposed broker | Abuse or spoofed completions | AD-011 (TLS, auth, ACLs) |
-| Review load: the owner reviews every change (C-003) | Slow progress, or rushed reviews | Small PRs (about 200 lines), every choice listed in the PR, Step 1 split into 1.1–1.8 |
-| Backend framework not chosen yet (C-004) | Rework if switched later | AD-007: decide at Step 1 start (default Ktor). Keep the domain framework-free. |
+| Agent review misses a defect (C-003, AD-018) | A bug or a risky change merged without the owner | Fresh-context reviewer, CI on every PR, one-way doors reserved to the owner, every choice listed in the PR, Step 1 split into 1.1–1.8 |
+| Backend language changed mid-step (C-004) | Rework of the prototype | AD-017: rebuild in Go before more features; the domain package has no I/O, so later adapters change without touching the rules. |
 
 ## 12. Glossary
 

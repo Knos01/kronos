@@ -7,7 +7,7 @@
 - Decide by: not applicable (accepted)
 - Related requirements / quality scenarios: C-002, C-003
 - Related ODs / experiments / step: OD-003; all steps
-- Supersedes / superseded by: changes C-003 (2026-11-15 version) and OD-003
+- Supersedes / superseded by: none (changes C-003, 2026-11-15 version, and OD-003)
 
 ## Context and forces
 
@@ -35,7 +35,10 @@ Option 3, chosen by the owner on 2026-12-18.
 The reviewer agent gets a fresh context for every pull request: the diff, the
 pull request text, and this guideline, but not the author's reasoning. It
 reviews for correctness, readability, test quality, public safety, the diagram,
-and the door classification, and posts its review on the pull request.
+and the door classification. It posts its review as a pull request comment
+ending in `Verdict: APPROVE` or `Verdict: REQUEST CHANGES` and a
+`Door agreed:` line. Both agents use the owner's GitHub account, which cannot
+approve its own pull request, so that comment is the approval of record.
 
 **Agreement.** Every finding ends one of two ways. The author fixes it, or the
 reviewer accepts the author's written reason. After two rounds without
@@ -48,8 +51,13 @@ agreement, the point goes to the owner with both positions.
 - **One-way door:** a change that is hard to reverse or new to the recorded
   decisions. This covers the database schema, the MQTT contract, a new external
   dependency or service, security, cloud resources, purchases, and anything
-  needing an owner action. It also covers any pull request that changes this
-  guideline (AGENTS.md, C-003, this ADR). The owner merges it.
+  needing an owner action. It also covers CI workflows (`.github/workflows/`), deleting or weakening
+  existing tests or checks, and any change to the guideline: AGENTS.md,
+  CONTRIBUTING.md, C-003, this ADR, the pull request template, and the
+  `mermaid` skill. The owner merges it.
+- **When unsure, one-way.** The author proposes the door; the reviewer must
+  state it agrees (`Door agreed: one-way` or `Door agreed: two-way`). If
+  they differ, the stricter door applies.
 
 **When to ask the owner.** Ask on a one-way door, on a choice not covered by an
 ADR or OD, and on a reviewer disagreement after two rounds. Questions come in
@@ -86,7 +94,9 @@ Autonomous work stops at an owner action or a gate, and leaves a handoff.
   door rule, and the summaries.
 - The backend needs CI before the first agent merge: a two-way door cannot
   merge without green checks.
-- Branch protection is a repository setting and stays the owner's choice.
+- Nothing on GitHub enforces the door rule while branch protection is off; the
+  rule relies on the agents following this record. Branch protection with
+  required CI is a repository setting and stays the owner's choice.
 - Reviewer and author are the same model family. The reviewer's fresh
   context reduces anchoring but is not an independent human review; the
   pull request says "agent review", never "independent review".

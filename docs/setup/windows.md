@@ -246,6 +246,9 @@ expected.
 
 ## 5. Java 21
 
+> Superseded by [AD-017](../arc42/decisions/AD-017-go-backend.md): the backend
+> moves to Go, and the Go setup replaces this section in the skeleton pull request.
+
 The backend runs on Java 21 (Eclipse Temurin). Gradle itself comes with the
 repository (the Gradle wrapper), so you don't install it.
 

@@ -51,7 +51,7 @@ Conventions, chosen by the owner on 2026-12-18 from the agent's recommendations:
 | Layout | `backend/cmd/kronos` (main and wiring); `backend/internal/domain` (pure rules, no I/O); `internal/store` (PostgreSQL); `internal/mqtt`; `internal/config` | One flat package; `ports`/`adapters` folders |
 | MQTT | `github.com/eclipse/paho.mqtt.golang`, protocol 3.1.1, fixed client ID `kronos-backend`, persistent session | `eclipse/paho.golang` (MQTT 5 only) |
 | PostgreSQL | `github.com/jackc/pgx/v5` with hand-written SQL in the store package | `sqlc` code generation; GORM |
-| Migrations | `github.com/pressly/goose/v3` with the SQL files embedded in the binary and applied at start-up; the existing schema is kept | `golang-migrate`; Atlas; Flyway |
+| Migrations | `github.com/pressly/goose/v3` with the SQL files embedded in the binary and applied at start-up; the prototype's schema (tables `task` and `completion`) is re-created as the first goose migration | `golang-migrate`; Atlas; Flyway |
 | Tests | The standard `testing` package with table-driven tests; `testcontainers-go` for real PostgreSQL and Mosquitto (OD-013 unchanged) | `testify` |
 | Configuration | Environment variables for runtime settings and secrets; a YAML file for tasks and the collection calendar, read with `go.yaml.in/yaml/v3`; the YAML path comes from an environment variable | Viper; everything in YAML |
 | Logs | `log/slog` in JSON with stable event names, for example `done_event_received` | Plain text logs |

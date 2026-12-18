@@ -14,8 +14,8 @@ expansion (C-002). It proves the four "growth without rewrites" decisions
 (AD-001–AD-005) end to end, which every later step depends on.
 
 Requirements: FR-001–FR-022. Quality: QA-001–QA-007, QA-009, QA-010.
-Agents write the code in small pull requests; the owner decides every choice
-and reviews every PR (C-003, changed 2026-11-15).
+Agents write the code and a reviewer agent reviews each pull request; the
+owner decides one-way doors and doubts (C-003, changed 2026-12-18, AD-018).
 
 ## Required context
 
@@ -74,7 +74,7 @@ domain rules, store with migrations, MQTT subscriber, collection rules and
 calendar. Then 1.5 continues. Container packaging waits for 1.7.
 
 Increments follow the owner's checklist order. Each one is a small vertical
-slice, delivered as one or more short pull requests that the owner reviews.
+slice, delivered as one or more cohesive pull requests under AD-018.
 
 **Order change, 2026-11-24 (owner direction):** hardware testing is paused
 for now, so the software-only increments run first: 1.3 (as 1.3a pure domain,
@@ -82,8 +82,8 @@ for now, so the software-only increments run first: 1.3 (as 1.3a pure domain,
 remaining hardware work, the firmware part of 1.2 (PR C1) and then 1.6, resumes
 when the owner can test on the bench. The numbering and content of the
 increments do not change, only the order they are worked in. The domain code
-uses plain Kotlin and JUnit 5 with an injected `java.time.Clock` (owner answer,
-2026-11-24).
+uses an injected clock (owner answer, 2026-11-24); since 2026-12-18 in Go
+(AD-017).
 
 1. **1.1 Hardware:** the owner's order of 2026-11-11 received: ESP32-WROOM-32
    38-pin USB-C dev board ×1, ZHITING starter kit (breadboard, wires, buttons,

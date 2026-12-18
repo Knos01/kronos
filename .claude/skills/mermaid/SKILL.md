@@ -80,9 +80,10 @@ to a place.
    `npx -y @mermaid-js/mermaid-cli -i diagram.mmd -o diagram.svg` (the first
    run downloads a headless browser), working in the scratchpad directory.
    If neither can run, say so in the PR instead of claiming it renders.
-2. After the PR is opened, view it on GitHub
-   (`gh pr view <n> --web` for the owner, or read the rendered body) and fix
-   any "Unable to render rich display" error.
+2. After the PR is opened, the agent cannot look at the page itself: rely on
+   the `mmdc` render above, and ask the owner to glance at the PR page only
+   if the render could not run. Fix any "Unable to render rich display"
+   error reported.
 3. Re-read the diagram against the diff: every node and arrow must exist in
    the code as drawn, and every marked change must be in the diff. A reviewer
    checks this too.

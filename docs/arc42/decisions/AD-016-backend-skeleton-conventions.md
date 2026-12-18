@@ -1,7 +1,7 @@
 # AD-016: Backend skeleton conventions
 
 - Decision status: superseded by [AD-017](AD-017-go-backend.md) on 2026-12-18
-- Implementation status: partial (increment 1.2: build setup and `done` logging; increment 1.3c: schema, entities and the completion repository)
+- Implementation status: not in this repository (earlier prototype)
 - Date: 2026-11-20
 - Owner / decision authority: project owner
 - Decide by: not applicable (accepted)

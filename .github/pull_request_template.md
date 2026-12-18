@@ -17,6 +17,11 @@
 ```mermaid
 flowchart LR
     a[Component] --> b[Component]
+
+    classDef added fill:#d4f8d4,stroke:#2e7d32,color:#000
+    classDef changed fill:#fff3c4,stroke:#b8860b,color:#000
+    classDef removed fill:#f8d4d4,stroke:#c62828,color:#000,stroke-dasharray:4 3
+    class b added
 ```
 
 Green: added · Yellow: changed · Red dashed: removed
@@ -39,11 +44,14 @@ Green: added · Yellow: changed · Red dashed: removed
 
 ## Door and risk
 
-<!-- Door: one-way / two-way (AD-018). Two-way: the author agent merges after
-     reviewer approval and green CI. One-way: the owner merges.
-     Blast radius in one word; what could break and how to roll back. -->
+<!-- Door (AD-018). Two-way: reversible and inside the recorded decisions; the
+     author agent merges after the reviewer's "Verdict: APPROVE" and green CI.
+     One-way: schema, MQTT contract, new external dependency or service,
+     security, cloud, purchases, owner actions, CI workflows, deleting or
+     weakening tests, or guideline files; the owner merges. When unsure,
+     one-way. Blast radius in one word; what could break and how to roll back. -->
 
-Door: two-way · Blast radius: <one word>
+Door: <one-way | two-way> · Blast radius: <one word>
 
 ## Documentation and operations
 
