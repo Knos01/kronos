@@ -1,7 +1,8 @@
 # AD-015: A small AWS footprint, managed with Terraform
 
-- Decision status: accepted for the scope. Region, Terraform state storage, and
-  the knowledge-base vector store are proposed.
+- Decision status: reopened on 2026-12-18. The provider (Bedrock or another),
+  Terraform, and AWS are re-evaluated on merit at the steps that need them
+  (OD-012 backups, FR-056 assistant). The needs themselves stay.
 - Implementation status: planned (no AWS account action taken)
 - Date: 2026-11-18
 - Owner / decision authority: project owner
@@ -66,6 +67,13 @@ Proposed details (decided before the first `terraform apply`):
 
 Scope accepted on 2026-11-18 by the project owner in the agent conversation
 ("Bedrock + S3 backups + budget"). The proposed details above are not accepted yet.
+
+## Reopened on 2026-12-18
+
+The owner asked that every technology be chosen on its merit for Kronos. The
+off-site backup (OD-012) and the Telegram assistant (FR-056) remain needs;
+which cloud, model provider, and infrastructure tool serve them is decided
+again when their step starts. Nothing in this record was implemented.
 
 ## Implementation and evidence
 

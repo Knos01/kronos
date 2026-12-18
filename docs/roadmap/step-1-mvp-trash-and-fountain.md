@@ -65,6 +65,14 @@ two (FR-020), long-press undo (FR-021), grouped panel (FR-022).
 
 ## Deliverables
 
+**Backend rebuild, 2026-12-18 (owner direction):** the backend moves to Go
+([AD-017](../arc42/decisions/AD-017-go-backend.md)) and is developed by agents
+with an agent reviewer ([AD-018](../arc42/decisions/AD-018-agent-development-process.md)).
+The Kotlin prototype of 1.2 (backend part), 1.3 and part of 1.4 is not in this
+repository; those items are rebuilt in Go in this order: skeleton with CI,
+domain rules, store with migrations, MQTT subscriber, collection rules and
+calendar. Then 1.5 continues. Container packaging waits for 1.7.
+
 Increments follow the owner's checklist order. Each one is a small vertical
 slice, delivered as one or more short pull requests that the owner reviews.
 

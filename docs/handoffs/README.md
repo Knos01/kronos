@@ -7,7 +7,7 @@ contain session acceptance.
 
 | Workstream / branch | Current handoff | Canonical scope / step link |
 | --- | --- | --- |
-| Publication and backend rebuild / `main` | none yet: the first handoff is written with the first pull request in this repository | [Step 1](../roadmap/step-1-mvp-trash-and-fountain.md) |
+| Backend rebuild in Go / `docs/go-backend-and-agent-process` | [2026-12-18-go-rebuild-01](2026-12-18-go-rebuild-01.md) | [Step 1](../roadmap/step-1-mvp-trash-and-fountain.md) |
 
 Keep one current pointer per authorized workstream. Multiple rows do not
 authorize parallel writers or additional active steps. Use the

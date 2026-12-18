@@ -31,7 +31,7 @@ Code identifiers are suggestions until the owner approves them in a code review.
 | Panel | The ESP32 device (an ESP32-WROOM-32 dev board in Step 1) with buttons and WS2812B LEDs. It is a breadboard in Step 1 and an enclosure from Step 3. | FR-017, FR-018 |
 | Mapping | Firmware configuration that binds a button input and an LED index to a task ID. | FR-018 |
 | Sensor node | An ESP32 with a sensor that publishes done events or other measurements (Steps 4, 5, 7, 8). | FR-019 |
-| Backend | The Kotlin service that owns tasks, completions, schedules, states, and notifications. | FR-017 |
+| Backend | The service that owns tasks, completions, schedules, states, and notifications. | FR-017 |
 | Broker | The Mosquitto MQTT server that relays messages between devices and the backend. | AD-003 |
 | Mac agent | A small program on the owner's Mac that receives an MQTT message and runs `pmset displaysleepnow` (Step 7). | FR-036 |
 | Step / expansion | A roadmap stage. Steps 2–8 are expansions after the Step 1 MVP. | [Roadmap](../roadmap.md) |

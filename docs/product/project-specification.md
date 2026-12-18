@@ -26,10 +26,10 @@ water fountain.
 
 | Actor | Role | Authority |
 | --- | --- | --- |
-| Project owner | Builds, operates, and develops the system. | Decides scope, purchases, accounts, deployments, merges, and every code-level choice. Reviews every pull request (C-003). |
+| Project owner | Builds, operates, and develops the system. | Decides scope, purchases, accounts, deployments, one-way-door changes, and anything the agents are unsure about. Reads the agents' summaries and merges one-way-door pull requests (C-003, AD-018). |
 | Household members ("both of us") | Two people who do the chores, press panel buttons, and receive Telegram notifications. The owner is one of them. | Mark tasks done. They have no configuration authority unless the owner grants it (**proposal**). |
 | Cats | Beneficiaries only. | None. |
-| AI agents | Write the application code, tests, configuration, and documentation in small pull requests; ask the owner before every unrecorded choice; explain every setup step (C-003, changed 2026-11-15). | Only the authority described in [AGENTS.md](../../AGENTS.md#kronos-project-constraints); see C-003 and [OD-004](../open-decisions.md). |
+| AI agents | Write the application code, tests, configuration, and documentation in cohesive pull requests; a reviewer agent reviews each one; they merge two-way-door changes and ask the owner about one-way doors and doubts; explain every setup step (C-003, changed 2026-12-18). | Only the authority described in [AGENTS.md](../../AGENTS.md#kronos-project-constraints); see C-003 and [OD-004](../open-decisions.md). |
 
 **Success (confirmed intent, observable form proposed).** Step 1 is successful
 when, over two weeks of real use (C-002), the trash goes out for every scheduled
@@ -38,7 +38,7 @@ Telegram must have shown the correct state throughout. What counts as "actually
 used" is [OD-015](../open-decisions.md).
 
 A secondary goal (confirmed) is practice: the owner learns by deciding and
-reviewing every change rather than typing the code (C-003).
+reading the agents' summaries rather than typing the code (C-003).
 
 ## First-release scope
 
@@ -229,10 +229,10 @@ and growth without rewrites.
 | --- | --- | --- |
 | C-001 | Low budget. Buy only what the current step needs. Planned Step 1 cost was about €30 (ESP32-C3 Super Mini ×3 about €13, breadboard kit about €8, 1 m WS2812B strip about €9, reused USB charger and cable €0). **Actual Step 1 order (owner, 2026-11-11), chosen for faster delivery:** ESP32-WROOM-32 38-pin USB-C dev board ×1 €11.99, ZHITING electronics starter kit €17.99, BTF-LIGHTING WS2812B 1 m 60 LEDs/m IP30 €18.99; total €48.97, about €19 over plan. Only one ESP32 was bought, so sensor steps add a board each. Each expansion costs €0–8 (Step 3 is listed at about €12). The planned total was about €75 over time. Prices are checked at purchase. | Confirmed; actual order recorded 2026-11-11 |
 | C-002 | Incremental. Add a piece only when the previous one works and is actually used. Two weeks of real use after Step 1 before expanding. | Confirmed |
-| C-003 | **Changed 2026-11-15 by owner direction:** agents write all the code; the owner is included in every decision and reviews every pull request, which must be short. The code must be easily readable and maintainable by anyone. For tool setup, the agent explains every step the owner must take. Rules: [AGENTS.md](../../AGENTS.md#kronos-project-constraints). History: the 2026-11-09 brief asked for hand-written code with AI as an after-the-fact reviewer, clarified the same day to allow agent code on explicit request ([OD-004](../open-decisions.md)). | Confirmed; changed 2026-11-15 |
-| C-004 | The backend is written in Kotlin (owner choice). Framework: Ktor on 2026-11-15 ([AD-007](../arc42/decisions/AD-007-backend-framework.md)), replaced by Spring Boot on 2026-11-18 ([AD-014](../arc42/decisions/AD-014-spring-boot-backend.md)). | Confirmed |
+| C-003 | **Changed 2026-12-18 by owner direction:** agents develop the project; a reviewer agent reviews every pull request; agents merge reversible (two-way-door) changes and the owner decides and merges one-way doors, gets a summary of every choice, and is asked whenever the agents are unsure ([AD-018](../arc42/decisions/AD-018-agent-development-process.md)). From 2026-11-15 to 2026-12-18 the owner decided every choice and reviewed every short pull request. The code must be easily readable and maintainable by anyone. For tool setup, the agent explains every step the owner must take. Rules: [AGENTS.md](../../AGENTS.md#kronos-project-constraints). History: the 2026-11-09 brief asked for hand-written code with AI as an after-the-fact reviewer, clarified the same day to allow agent code on explicit request ([OD-004](../open-decisions.md)). | Confirmed; changed 2026-11-15 and 2026-12-18 |
+| C-004 | **Changed 2026-12-18 by owner direction:** the backend uses the language that best balances low resources, readability, and mature libraries: **Go** ([AD-017](../arc42/decisions/AD-017-go-backend.md)). History: Kotlin with Ktor on 2026-11-15 ([AD-007](../arc42/decisions/AD-007-backend-framework.md)), then Spring Boot on 2026-11-18 ([AD-014](../arc42/decisions/AD-014-spring-boot-backend.md)). | Confirmed |
 | C-005 | No hosting fees. Development runs on the owner's Mac or Windows PC (AD-013); production on a home server (donated old laptop), whose electricity is an accepted running cost, with the Oracle Cloud free tier at €0 as a stopgap. [AD-012](../arc42/decisions/AD-012-home-server-production.md), [AD-010](../arc42/decisions/AD-010-hosting-path.md). Since 2026-11-18: small AWS usage for backups and the Bedrock assistant is accepted, a few euros a month at most, guarded by a budget alarm ([AD-015](../arc42/decisions/AD-015-aws-with-terraform.md)). | Confirmed; amended 2026-11-14 (OD-021) |
-| C-006 | Technology named by the owner: ESP32 microcontrollers (brief: ESP32-C3 Super Mini; Step 1 panel: ESP32-WROOM-32, owner choice 2026-11-11), WS2812B LEDs, MQTT with Mosquitto, PostgreSQL, Telegram bot, Docker Compose for the local setup, Svelte PWA later, JUnit and MockK for tests, Exposed or JPA for persistence. Firmware is ESPHome or Arduino C++ to start; Rust with esp-rs possibly later. Step 1 uses Arduino C++ with PlatformIO (AD-006, 2026-11-15). Added 2026-11-18: AWS (Bedrock, S3) managed with Terraform (AD-015). | Confirmed |
+| C-006 | Technology named by the owner: ESP32 microcontrollers (brief: ESP32-C3 Super Mini; Step 1 panel: ESP32-WROOM-32, owner choice 2026-11-11), WS2812B LEDs, MQTT with Mosquitto, PostgreSQL, Telegram bot, Docker Compose for the local setup, Svelte PWA later. Backend libraries follow AD-017 since 2026-12-18 (earlier: JUnit, MockK, Exposed or JPA). Firmware is ESPHome or Arduino C++ to start; Rust with esp-rs possibly later. Step 1 uses Arduino C++ with PlatformIO (AD-006, 2026-11-15). Added 2026-11-18: AWS (Bedrock, S3) managed with Terraform (AD-015); since 2026-12-18 the provider and tools are re-evaluated on merit at the steps that need them. | Confirmed |
 | C-008 | Modular: each capability ships on its own, and no later module requires redoing earlier ones. Restates and extends "no rewrites". | Confirmed, OB-2026-11-13 |
 | C-009 | Incremental budget: small spend per step. The full system with home control and voice is about €150–200 extra, spread over time. This raises the earlier planned total of about €75; each step's spend is still set when the step is planned. | Confirmed, OB-2026-11-13 |
 | C-010 | Always available: core functions keep working when the personal computer (the Mac) is off. Met by an always-on production host (AD-012). | Confirmed, OB-2026-11-13 |
@@ -254,7 +254,7 @@ buttons (Step 3); sensors (Steps 4, 5, 7, 8); the display, PWA, and REST API
 - No automatic import of the municipal calendar. It is entered manually (confirmed).
 - No undo other than the panel long press ([OD-019](../open-decisions.md), FR-021).
 - No high availability. One backend instance is acceptable.
-- No code merged without the owner's review (C-003).
+- No code merged without agent review and green CI; one-way doors need the owner (C-003, AD-018).
 
 ## Open questions and acceptance
 

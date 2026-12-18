@@ -33,9 +33,11 @@ as a PR against the template's existing default branch.
 
 ## Pull requests
 
-In Kronos every PR is short (about 200 changed lines of code and tests at
-most, excluding lock and generated files) and lists every choice it makes in a
-"Decisions in this PR" section ([AGENTS.md](AGENTS.md#kronos-project-constraints)).
+In Kronos every PR is one cohesive change (soft target about 400–500 changed
+lines, excluding lock and generated files), lists every choice it makes in a
+"Decisions in this PR" section, carries a Mermaid diagram in its Flow section,
+states its door, and gets an agent review
+([AGENTS.md](AGENTS.md#kronos-project-constraints), [AD-018](docs/arc42/decisions/AD-018-agent-development-process.md)).
 
 ### Pull request labels
 
@@ -57,8 +59,9 @@ documents, operational impact, unresolved risks, and owner decisions. Report
 exact counts when a test runner provides them; do not invent counts for checks
 that only return a status.
 
-The owner merges by default. In Kronos an agent may merge a specific PR when
-the owner explicitly asks for it. Prefer squash merge for a concise main history.
+In Kronos the author agent merges two-way-door PRs after agent review and
+green CI; the owner merges one-way-door PRs, or asks an agent to merge a
+specific one (AD-018). Prefer squash merge for a concise main history.
 A project can select a different merge policy during bootstrap and record why.
 No merge setting or protection is installed by copying this repository.
 

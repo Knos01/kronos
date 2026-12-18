@@ -1,13 +1,13 @@
 # AD-016: Backend skeleton conventions
 
-- Decision status: accepted
+- Decision status: superseded by [AD-017](AD-017-go-backend.md) on 2026-12-18
 - Implementation status: partial (increment 1.2: build setup and `done` logging; increment 1.3c: schema, entities and the completion repository)
 - Date: 2026-11-20
 - Owner / decision authority: project owner
 - Decide by: not applicable (accepted)
 - Related requirements / quality scenarios: FR-015, FR-014; QA-006, QA-009
 - Related ODs / experiments / step: OD-013; AD-013, AD-014; EXP-001; Step 1 increment 1.2
-- Supersedes / superseded by: none
+- Supersedes / superseded by: superseded by [AD-017](AD-017-go-backend.md)
 
 ## Context and forces
 

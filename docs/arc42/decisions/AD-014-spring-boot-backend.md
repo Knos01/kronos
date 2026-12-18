@@ -1,13 +1,13 @@
 # AD-014: Spring Boot with Spring Data JPA for the backend
 
-- Decision status: accepted
+- Decision status: superseded by [AD-017](AD-017-go-backend.md) on 2026-12-18
 - Implementation status: planned (no backend code exists yet)
 - Date: 2026-11-18
 - Owner / decision authority: project owner
 - Decide by: not applicable (accepted)
 - Related requirements / quality scenarios: C-004, C-006; QA-003, QA-006
 - Related ODs / experiments / step: OD-013; AD-013; Step 1 increment 1.2 onwards
-- Supersedes / superseded by: supersedes [AD-007](AD-007-backend-framework.md) (Ktor) and [AD-008](AD-008-persistence-library.md) (Exposed with Flyway)
+- Supersedes / superseded by: superseded by [AD-017](AD-017-go-backend.md); supersedes [AD-007](AD-007-backend-framework.md) (Ktor) and [AD-008](AD-008-persistence-library.md) (Exposed with Flyway)
 
 ## Context and forces
 

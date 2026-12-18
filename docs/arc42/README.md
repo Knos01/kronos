@@ -5,7 +5,7 @@
 - Current system: documentation and a structural checker only. No backend,
   firmware, broker, database, or deployment exists.
 - Target application architecture: event-only ESP32 devices, an MQTT broker,
-  and a Kotlin backend that owns all task state, with PostgreSQL and Telegram
+  and a Go backend that owns all task state, with PostgreSQL and Telegram
 - Related: [product baseline](../product/project-specification.md),
   [roadmap](../roadmap.md), [ADRs](decisions/README.md),
   [task state and MQTT contract](../workflows/task-state-and-mqtt.md)
@@ -36,7 +36,7 @@ decides on (C-003, changed 2026-11-15).
    change (QA-008).
 4. **Near-zero cost:** a small hardware budget (€48.97 actually spent on Step 1)
    and €0 for the server (QA-007).
-5. **Readable and reviewable:** a simple, conventional Kotlin design that anyone
+5. **Readable and reviewable:** a simple, conventional Go design that anyone
    can read and the owner can review in small pull requests (C-003, C-004).
 
 ## 2. Architecture constraints
@@ -44,7 +44,7 @@ decides on (C-003, changed 2026-11-15).
 **Binding (owner-stated, see the
 [constraints table](../product/project-specification.md#constraints-and-confirmed-decisions)):**
 
-- Kotlin backend with Spring Boot (C-004, AD-014).
+- Go backend (C-004, AD-017).
 - MQTT with Mosquitto between devices and backend, PostgreSQL for persistence,
   and a Telegram bot for notifications. The Svelte PWA comes later (C-006).
 - ESP32 devices with WS2812B LEDs: an ESP32-WROOM-32 dev board for the Step 1
@@ -80,7 +80,7 @@ flowchart LR
   SENS["Sensor nodes (Steps 4, 5, 7, 8)"]
   subgraph Kronos["Kronos system boundary"]
     BROKER["MQTT broker"]
-    BACKEND["Kotlin backend"]
+    BACKEND["Go backend"]
     DB[("PostgreSQL")]
   end
   PANEL <-- "done / retained state" --> BROKER
@@ -118,14 +118,14 @@ Amazon purchases, and the Oracle Cloud account itself.
 | Idempotency | Deduplicate `done` events per task within a window. The state is a function of facts, so recomputing is safe. | [Workflow contract](../workflows/task-state-and-mqtt.md) |
 | No hosting fees, data at home | Docker Compose locally, then the same containers on a home server (Oracle Always Free as a stopgap) | [AD-012](decisions/AD-012-home-server-production.md), [AD-010](decisions/AD-010-hosting-path.md) |
 | Internet-facing broker safety | TLS, per-client credentials, and topic ACLs | [AD-011](decisions/AD-011-broker-exposure-and-security.md) |
-| Learnable Kotlin | Domain core with no framework; adapters for MQTT, database, Telegram, and clock (ports and adapters, **proposal**) | [AD-007](decisions/AD-007-backend-framework.md), [AD-008](decisions/AD-008-persistence-library.md) |
+| Readable Go | Domain package with no I/O; packages for MQTT, database, Telegram, and configuration, wired in `cmd/kronos` | [AD-017](decisions/AD-017-go-backend.md) |
 
 ## 5. Building-block view
 
 ```mermaid
 flowchart TB
-  subgraph backend["Kotlin backend (single process)"]
-    DOM["domain: Task, Schedule, Completion, TaskState (sealed), StateCalculator, CollectionCalendar"]
+  subgraph backend["Go backend (single process)"]
+    DOM["domain: Task, Schedule, Completion, TaskState, StateCalculator, CollectionCalendar"]
     APP["application: CompletionService, StateScheduler, NotificationPolicy"]
     MQ["adapter: MQTT in/out"]
     PER["adapter: persistence"]
