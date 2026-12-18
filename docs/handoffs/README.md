@@ -1,0 +1,31 @@
+# Handoff index
+
+This index supplies navigation; it does not select an application step or
+contain session acceptance.
+
+## Current handoffs
+
+| Workstream / branch | Current handoff | Canonical scope / step link |
+| --- | --- | --- |
+| Publication and backend rebuild / `main` | none yet: the first handoff is written with the first pull request in this repository | [Step 1](../roadmap/step-1-mvp-trash-and-fountain.md) |
+
+Keep one current pointer per authorized workstream. Multiple rows do not
+authorize parallel writers or additional active steps. Use the
+[handoff template](../templates/handoff-template.md) and
+[write/resume protocol](../guides/agent-workflow.md#durable-handoff).
+
+Create a uniquely named dated record here, such as `YYYY-MM-DD-topic-01.md`,
+when work will continue or transfer. Advance the matching pointer after the new
+record is ready; retain the previous record under history. Match scope and branch
+before choosing a handoff; the newest filename alone does not make it applicable.
+
+## Previous handoffs
+
+The handoffs written before 2026-12-18 belong to the earlier private repository
+and stay in the owner's archive: they reference its history and branches.
+
+When continuation ends, move its pointer here with the relevant completion,
+acceptance or stopping record. Keep the record paths stable. Do not rewrite an
+old checkpoint to make its checks appear current; explicit corrections can link
+both records. Canonical documents remain authoritative for current facts, scope,
+decisions and roadmap status.

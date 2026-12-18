@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary
+# Windows scripts need CRLF; the Gradle wrapper jar is binary.
+*.bat text eol=crlf
+*.jar binary
