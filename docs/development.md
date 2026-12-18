@@ -123,8 +123,9 @@ unit tests, backend integration tests (which need Docker), a firmware build, and
 the documentation checks above. Hardware gates are the owner's local bench
 checks and cannot run in hosted CI.
 
-Agents write the code, tests, and setup in small pull requests, and the owner
-reviews each one and decides every choice (C-003); see
+Agents write the code, tests, and setup in cohesive pull requests; a reviewer
+agent reviews each one, and the owner decides one-way doors and open choices
+(C-003, [AD-018](arc42/decisions/AD-018-agent-development-process.md)); see
 [AGENTS.md](../AGENTS.md#kronos-project-constraints). Every tool the owner
 must install gets numbered setup steps here, written when the tool is introduced.
 
