@@ -1,7 +1,7 @@
 # Repository Instructions
 
 These instructions apply throughout this repository. This repository holds
-Kronos, a home chores dashboard (ESP32 panel, MQTT, Kotlin backend), built on
+Kronos, a home chores dashboard (ESP32 panel, MQTT, Go backend), built on
 the FounDaTionZy documentation foundation. It currently contains documentation
 and a structural checker only. The baseline was accepted on 2026-11-11; the
 roadmap index shows the active step. No application code or deployment exists yet.
@@ -22,20 +22,40 @@ For an existing project, also follow [the adoption guide](docs/guides/adoption.m
 
 These rules add to the general rules below and link to their canonical sources.
 
-- **Agent-written, owner-reviewed code ([C-003](docs/product/project-specification.md#constraints-and-confirmed-decisions), changed 2026-11-15).**
-  Agents write the application code, tests, configuration, and build files.
-  The owner reviews every change and is included in every decision:
-  - **Ask before deciding.** Any choice not already recorded in the docs
-    (library, version, tool, project structure, pattern, naming convention,
-    data shape) is put to the owner before it is coded, with a recommendation
-    and the realistic alternatives. Record consequential answers in an ADR, OD,
-    or the step document.
-  - **Small pull requests.** One cohesive change per PR, reviewable in about
-    15 minutes: aim for at most about 200 changed lines of code and tests,
-    excluding lock files and generated files. Split larger work.
-  - **List every choice.** Each PR description has a "Decisions in this PR"
-    section naming every choice made, why, and what was rejected, including
-    small ones. Nothing is merged without the owner's review.
+- **Agent development with an agent reviewer ([C-003](docs/product/project-specification.md#constraints-and-confirmed-decisions), [AD-018](docs/arc42/decisions/AD-018-agent-development-process.md), changed 2026-12-18).**
+  Agents write the application code, tests, configuration, and build files,
+  and open the pull requests. A reviewer agent with a fresh context reviews
+  each one:
+  - **Review and agreement.** The reviewer gets the diff, the PR text, and
+    this guideline, not the author's reasoning, and posts its review on the
+    PR, ending in `Verdict: APPROVE` or `Verdict: REQUEST CHANGES` and a
+    `Door agreed:` line; that comment is the approval of record. Each finding
+    is fixed or answered with a reason the reviewer accepts.
+    After two rounds without agreement, the point goes to the owner with both
+    positions. Call it "agent review", never "independent review".
+  - **Door and merge.** Each PR states its door. A **two-way door**
+    (reversible, inside the recorded decisions) is squash-merged by the author
+    agent after reviewer approval and green CI. A **one-way door** (database
+    schema, MQTT contract, new external dependency or service, security,
+    cloud, purchases, anything needing an owner action, CI workflows, deleting
+    or weakening tests or checks, or any change to this guideline, CONTRIBUTING,
+    the PR template, or the `mermaid` skill) waits for the owner, who merges it.
+    When unsure, or when author and reviewer disagree, the stricter door applies.
+  - **Ask when unsure.** One-way doors, choices not covered by an ADR or OD,
+    and unresolved reviewer disagreements go to the owner in one batch, each
+    with a recommendation; work continues on what does not depend on them.
+    Agents decide reversible internal details (names, function structure,
+    test layout) themselves and list them.
+  - **Summaries.** Every PR has a "Decisions in this PR" section naming each
+    choice, why, and what was rejected, marking those the agents decided
+    alone. At the end of each session or batch, agents give the owner a short
+    summary in chat: merged, decided alone, waiting for the owner.
+  - **Cohesive pull requests.** One cohesive change per PR, with a soft target
+    of about 400–500 changed lines excluding lock and generated files; a larger
+    PR says why.
+  - **A diagram in every PR.** The template's Flow section holds a Mermaid
+    diagram of what the PR adds or changes, drawn with the `mermaid` skill
+    ([.claude/skills/mermaid](.claude/skills/mermaid/SKILL.md)).
   - **Readable and maintainable first.** Plain, conventional code that anyone
     can read: descriptive names, small functions, one responsibility per file,
     comments that explain why rather than what, no clever tricks, and the same
@@ -48,6 +68,9 @@ These rules add to the general rules below and link to their canonical sources.
     makes it pass, and report the real runner output.
   - **Label every PR** with the [label standard](CONTRIBUTING.md#pull-request-labels)
     when opening it.
+  - **Stop at owner actions and gates.** Autonomous work stops at hardware,
+    account, credential, purchase, and deploy actions and at step gates
+    (C-002), and leaves a handoff.
 - **Owner-only actions.** Purchases, Telegram bot and Oracle Cloud accounts,
   credentials, flashing devices, and deployments are the owner's. Agents do not
   create accounts or handle tokens.
@@ -96,9 +119,10 @@ These rules add to the general rules below and link to their canonical sources.
 - Do not publish, push, merge, deploy, change repository settings, or perform
   destructive actions outside explicit owner authorization. Authorization can
   cover a clearly scoped sequence; do not request it again at every tool call.
-- The owner merges PRs by default. Creating a PR does not authorize its merge.
-  In Kronos an agent may merge a specific PR when the owner explicitly asks
-  ([OD-003](docs/open-decisions.md)).
+- Creating a PR does not authorize its merge. In Kronos the author agent
+  merges two-way-door PRs after agent review and green CI; the owner merges
+  one-way-door PRs, or asks an agent to merge a specific one
+  ([OD-003](docs/open-decisions.md), [AD-018](docs/arc42/decisions/AD-018-agent-development-process.md)).
 
 ## Documentation
 
@@ -136,9 +160,8 @@ These rules add to the general rules below and link to their canonical sources.
   [project test strategy](docs/development.md#project-test-strategy), explain
   tradeoffs, and resolve material choices with the owner. Record agreed choices
   and pending decisions there; handle reversible details within granted autonomy.
-- In Kronos the owner usually performs the test-first cycle, and agents check
-  it in review (C-003). When the owner asks an agent to write code or tests,
-  the agent follows the rules below itself.
+- In Kronos agents perform the test-first cycle themselves, and the reviewer
+  agent checks it (C-003, AD-018).
 - Default to test-first for behavior changes: verify a meaningful RED failure,
   implement GREEN, then REFACTOR while preserving passing checks. Pure refactors
   start from green tests; prose edits use structural review. Record deviations
@@ -165,7 +188,8 @@ These rules add to the general rules below and link to their canonical sources.
 - Review the full diff and run applicable checks before publishing.
 - Do not force-push shared history or alter protection/merge settings without
   explicit owner authorization. A policy file alone does not enforce a setting.
-- Default to one writing agent. Delegate only when the owner or applicable
+- Default to one writing agent per pull request; in Kronos each PR also gets
+  a reviewer agent (AD-018). Delegate further only when the owner or applicable
   instructions request it; define scope, files, contracts, and integration owner.
   A fresh review context can be another session; do not claim independent review
   when you only reread your own changes.

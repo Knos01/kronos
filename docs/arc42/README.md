@@ -5,7 +5,7 @@
 - Current system: documentation and a structural checker only. No backend,
   firmware, broker, database, or deployment exists.
 - Target application architecture: event-only ESP32 devices, an MQTT broker,
-  and a Kotlin backend that owns all task state, with PostgreSQL and Telegram
+  and a Go backend that owns all task state, with PostgreSQL and Telegram
 - Related: [product baseline](../product/project-specification.md),
   [roadmap](../roadmap.md), [ADRs](decisions/README.md),
   [task state and MQTT contract](../workflows/task-state-and-mqtt.md)
@@ -23,8 +23,9 @@ receives Telegram notifications when a task turns red. Requirements are in the
 
 **Stakeholders:** the project owner (builder, operator, decision authority) and
 the two household members (users and notification recipients). AI agents write
-the code and documentation in small pull requests that the owner reviews and
-decides on (C-003, changed 2026-11-15).
+the code and documentation; a reviewer agent reviews each pull request, and the
+owner decides one-way doors and anything the agents are unsure about (C-003,
+changed 2026-12-18, AD-018).
 
 **Prioritized quality goals** (scenarios in [section 10](#10-quality-requirements)):
 
@@ -36,15 +37,16 @@ decides on (C-003, changed 2026-11-15).
    change (QA-008).
 4. **Near-zero cost:** a small hardware budget (€48.97 actually spent on Step 1)
    and €0 for the server (QA-007).
-5. **Readable and reviewable:** a simple, conventional Kotlin design that anyone
-   can read and the owner can review in small pull requests (C-003, C-004).
+5. **Readable and reviewable:** a simple, conventional Go design that anyone
+   can read, delivered in cohesive pull requests with a diagram and a list of
+decisions (C-003, C-004).
 
 ## 2. Architecture constraints
 
 **Binding (owner-stated, see the
 [constraints table](../product/project-specification.md#constraints-and-confirmed-decisions)):**
 
-- Kotlin backend with Spring Boot (C-004, AD-014).
+- Go backend (C-004, AD-017).
 - MQTT with Mosquitto between devices and backend, PostgreSQL for persistence,
   and a Telegram bot for notifications. The Svelte PWA comes later (C-006).
 - ESP32 devices with WS2812B LEDs: an ESP32-WROOM-32 dev board for the Step 1
@@ -56,9 +58,10 @@ decides on (C-003, changed 2026-11-15).
   Cloud free tier as a stopgap (C-005, AD-012).
 - Hardware budget: about €30 planned, €48.97 actually spent on Step 1, then €0–8
   per expansion (C-001).
-- Agents write the code; the owner decides every choice and reviews every
-  short pull request. Readability and maintainability come first (C-003).
-- Tests use JUnit and MockK (C-006).
+- Agents write the code and a reviewer agent reviews it; the owner decides
+  one-way doors and doubts. Readability and maintainability come first
+  (C-003, AD-018).
+- Tests use Go's `testing` package and testcontainers-go (AD-017).
 
 **Derived constraints (proposal):**
 
@@ -80,7 +83,7 @@ flowchart LR
   SENS["Sensor nodes (Steps 4, 5, 7, 8)"]
   subgraph Kronos["Kronos system boundary"]
     BROKER["MQTT broker"]
-    BACKEND["Kotlin backend"]
+    BACKEND["Go backend"]
     DB[("PostgreSQL")]
   end
   PANEL <-- "done / retained state" --> BROKER
@@ -118,14 +121,14 @@ Amazon purchases, and the Oracle Cloud account itself.
 | Idempotency | Deduplicate `done` events per task within a window. The state is a function of facts, so recomputing is safe. | [Workflow contract](../workflows/task-state-and-mqtt.md) |
 | No hosting fees, data at home | Docker Compose locally, then the same containers on a home server (Oracle Always Free as a stopgap) | [AD-012](decisions/AD-012-home-server-production.md), [AD-010](decisions/AD-010-hosting-path.md) |
 | Internet-facing broker safety | TLS, per-client credentials, and topic ACLs | [AD-011](decisions/AD-011-broker-exposure-and-security.md) |
-| Learnable Kotlin | Domain core with no framework; adapters for MQTT, database, Telegram, and clock (ports and adapters, **proposal**) | [AD-007](decisions/AD-007-backend-framework.md), [AD-008](decisions/AD-008-persistence-library.md) |
+| Readable Go | Domain package with no I/O; packages for MQTT, database, Telegram, and configuration, wired in `cmd/kronos` | [AD-017](decisions/AD-017-go-backend.md) |
 
 ## 5. Building-block view
 
 ```mermaid
 flowchart TB
-  subgraph backend["Kotlin backend (single process)"]
-    DOM["domain: Task, Schedule, Completion, TaskState (sealed), StateCalculator, CollectionCalendar"]
+  subgraph backend["Go backend (single process)"]
+    DOM["domain: Task, Schedule, Completion, TaskState, StateCalculator, CollectionCalendar"]
     APP["application: CompletionService, StateScheduler, NotificationPolicy"]
     MQ["adapter: MQTT in/out"]
     PER["adapter: persistence"]
@@ -300,8 +303,8 @@ No technical debt exists yet, because no code exists. The risks are:
 | Notification policy too noisy or too quiet | Notifications get ignored, or chores get missed | OD-008; review during two weeks of use (OD-015) |
 | Single VM: disk loss loses history | Completion history lost | Backup policy OD-012 |
 | Internet-exposed broker | Abuse or spoofed completions | AD-011 (TLS, auth, ACLs) |
-| Review load: the owner reviews every change (C-003) | Slow progress, or rushed reviews | Small PRs (about 200 lines), every choice listed in the PR, Step 1 split into 1.1–1.8 |
-| Backend framework not chosen yet (C-004) | Rework if switched later | AD-007: decide at Step 1 start (default Ktor). Keep the domain framework-free. |
+| Agent review misses a defect (C-003, AD-018) | A bug or a risky change merged without the owner | Fresh-context reviewer, CI on every PR, one-way doors reserved to the owner, every choice listed in the PR, Step 1 split into 1.1–1.8 |
+| Backend language changed mid-step (C-004) | Rework of the prototype | AD-017: rebuild in Go before more features; the domain package has no I/O, so later adapters change without touching the rules. |
 
 ## 12. Glossary
 

@@ -98,20 +98,10 @@ password) and `infra/mosquitto/config/passwd` (broker passwords).
 
 ## Backend commands
 
-Needs Java 21 ([Windows setup step 5](setup/windows.md#5-java-21)) and, for
-the tests, a running Docker. Run from the `backend` folder; on Windows
-PowerShell use `.\gradlew` instead of `./gradlew`. The first run downloads
-Gradle 9.9.1 and checks its SHA-256.
-
-```sh
-./gradlew build     # compile, run the tests, and package the backend
-./gradlew test      # tests only; the integration test starts its own Mosquitto
-./gradlew bootRun   # the backend against the broker in infra/ (needs infra/.env)
-```
-
-All three were verified on Windows on 2026-11-22 and 2026-11-23
-([evidence](roadmap/records/step-1/increment-1.2-backend-skeleton.md));
-not yet on the Mac.
+The backend is rebuilt in Go ([AD-017](arc42/decisions/AD-017-go-backend.md)).
+Its commands are added by the Go skeleton pull request, once they have been
+run. The earlier Kotlin prototype's Gradle commands do not apply to this
+repository.
 
 ## Add project-specific development guidance
 
@@ -122,8 +112,8 @@ Components and toolchains ([AD-013](arc42/decisions/AD-013-repository-layout-and
 
 | Component | Planned tooling | Decision |
 | --- | --- | --- |
-| Backend (`backend/`) | Kotlin 2.x on Java 21, Spring Boot, Gradle wrapper with Kotlin build scripts, one module; HiveMQ MQTT Client | [AD-014](arc42/decisions/AD-014-spring-boot-backend.md) (replaces AD-007), AD-013 |
-| Persistence | PostgreSQL 17; Spring Data JPA; Flyway | [AD-014](arc42/decisions/AD-014-spring-boot-backend.md) (replaces AD-008) |
+| Backend (`backend/`) | Go (latest stable at the skeleton PR), one module; `paho.mqtt.golang`; `log/slog` | [AD-017](arc42/decisions/AD-017-go-backend.md) (replaces AD-014 and AD-016) |
+| Persistence | PostgreSQL 17; `pgx` with hand-written SQL; `goose` migrations embedded in the binary | [AD-017](arc42/decisions/AD-017-go-backend.md) |
 | Local services (`infra/`) | Docker Desktop and Docker Compose with Mosquitto 2.0 and PostgreSQL 17 on the development machine (Mac or Windows) | AD-013; [Setup and local services](#setup-and-local-services) |
 | Firmware (`firmware/`) | Arduino C++ with PlatformIO; Adafruit NeoPixel; 256dpi arduino-mqtt | [AD-006](arc42/decisions/AD-006-firmware-toolkit.md), AD-013 |
 | PWA (Step 6) | Svelte | OD-016 |
@@ -133,8 +123,9 @@ unit tests, backend integration tests (which need Docker), a firmware build, and
 the documentation checks above. Hardware gates are the owner's local bench
 checks and cannot run in hosted CI.
 
-Agents write the code, tests, and setup in small pull requests, and the owner
-reviews each one and decides every choice (C-003); see
+Agents write the code, tests, and setup in cohesive pull requests; a reviewer
+agent reviews each one, and the owner decides one-way doors and open choices
+(C-003, [AD-018](arc42/decisions/AD-018-agent-development-process.md)); see
 [AGENTS.md](../AGENTS.md#kronos-project-constraints). Every tool the owner
 must install gets numbered setup steps here, written when the tool is introduced.
 
@@ -171,7 +162,7 @@ Notes:
 - No numeric coverage threshold is proposed. The edge-case list in the owner
   brief is the minimum regression set.
 - Test-first: the agent writes a failing test, then the code, and reports the
-  real runner output in the PR. The owner reviews both (C-003).
+  real runner output in the PR. The reviewer agent checks both (C-003, AD-018).
 
 The general outline follows.
 

@@ -22,9 +22,11 @@ unused identifier, and add it below. Preserve identifiers across supersession.
 | [AD-010](AD-010-hosting-path.md) | Mac, then Oracle Always Free | accepted (path); superseded by AD-012 for the long-term host, still valid as the interim stage; shape and layout proposed | Step 1 increment 1.7 start (details, only if the Oracle stage happens) | planned; experiment-gated (EXP-002) |
 | [AD-011](AD-011-broker-exposure-and-security.md) | TLS, per-client auth, and ACLs on the public broker | proposed | Step 1 increment 1.7 start | planned; experiment-gated (EXP-001) |
 | [AD-013](AD-013-repository-layout-and-toolchain.md) | Repository layout, toolchain, MQTT libraries, Docker Desktop, both dev machines | accepted | — | in progress (`infra/` verified on Windows; `backend/` skeleton tested on Windows) |
-| [AD-014](AD-014-spring-boot-backend.md) | Backend: Spring Boot with Spring Data JPA and Flyway | accepted | — | planned |
-| [AD-015](AD-015-aws-with-terraform.md) | Small AWS footprint in Terraform: S3 backups, IAM, Bedrock agent, budget alarm | accepted (scope); region, state, vector store proposed | Before the first `terraform apply` | planned |
-| [AD-016](AD-016-backend-skeleton-conventions.md) | Backend skeleton conventions: versions, version catalog, settings, packages, MQTT style, test broker, logs, test style; JUnit 6, HiveMQ 1.4.2, wrapper checksum (2026-11-22) | accepted | — | partial (build setup and `done` logging) |
+| [AD-014](AD-014-spring-boot-backend.md) | Backend: Spring Boot with Spring Data JPA and Flyway | superseded by AD-017 | — | planned |
+| [AD-015](AD-015-aws-with-terraform.md) | Small AWS footprint in Terraform: S3 backups, IAM, Bedrock agent, budget alarm | reopened 2026-12-18: provider and tools re-evaluated on merit | When the backup or assistant step starts | planned |
+| [AD-016](AD-016-backend-skeleton-conventions.md) | Backend skeleton conventions (Kotlin): versions, version catalog, settings, packages, MQTT style, test broker, logs, test style | superseded by AD-017 | — | not in this repository (earlier prototype) |
+| [AD-017](AD-017-go-backend.md) | Backend in Go: libraries, layout, tests, configuration, logs | accepted | — | planned |
+| [AD-018](AD-018-agent-development-process.md) | Agent development with an agent reviewer; two-way doors merged by agents, one-way doors by the owner | accepted | — | planned |
 | [AD-012](AD-012-home-server-production.md) | Production on a home server (donated old laptop); Oracle only as a stopgap | accepted | — | planned |
 
 A proposed ADR must have an owner and `Decide by` boundary matching its affected
