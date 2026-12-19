@@ -27,6 +27,7 @@ unused identifier, and add it below. Preserve identifiers across supersession.
 | [AD-016](AD-016-backend-skeleton-conventions.md) | Backend skeleton conventions (Kotlin): versions, version catalog, settings, packages, MQTT style, test broker, logs, test style | superseded by AD-017 | — | not in this repository (earlier prototype) |
 | [AD-017](AD-017-go-backend.md) | Backend in Go: libraries, layout, tests, configuration, logs | accepted | — | planned |
 | [AD-018](AD-018-agent-development-process.md) | Agent development with an agent reviewer; two-way doors merged by agents, one-way doors by the owner | accepted | — | planned |
+| [AD-019](AD-019-printed-enclosure.md) | 3D-printed panel enclosure in sections, PLA structure and resin details | proposed | Step 3 start | partial (fit test plates) |
 | [AD-012](AD-012-home-server-production.md) | Production on a home server (donated old laptop); Oracle only as a stopgap | accepted | — | planned |
 
 A proposed ADR must have an owner and `Decide by` boundary matching its affected
