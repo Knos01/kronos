@@ -24,7 +24,7 @@ Rules for every step:
 | 2 | Git, GitHub CLI, the repository | Everything |
 | 3 | Docker Desktop | Broker and database |
 | 4 | Local services (broker, database) | Increment 1.2 onwards; verifies PR #6 |
-| 5 | Java 21 | Running and testing the backend (increment 1.2, PR B) |
+| 5 | Go | Building and testing the backend |
 | 6 | pipx, PlatformIO, USB check | Building and flashing the firmware (PR C) |
 | 7 | Terraform, AWS CLI | Only for the Bedrock prototype (EXP-003); skip for now |
 
@@ -214,29 +214,37 @@ cd infra
 Post the result of steps 3–6 as a comment on PR #6, even if all went as
 expected.
 
-## 5. Java 21
+## 5. Go
 
-> Superseded by [AD-017](../arc42/decisions/AD-017-go-backend.md): the backend
-> moves to Go, and the Go setup replaces this section in the skeleton pull request.
-
-The backend runs on Java 21 (Eclipse Temurin). Gradle itself comes with the
-repository (the Gradle wrapper), so you don't install it.
+The backend is written in Go ([AD-017](../arc42/decisions/AD-017-go-backend.md)).
+The minimum version is the `go` line of `backend/go.mod` (1.27.5); an older
+Go 1.21 or later downloads that version automatically the first time it runs a
+command in `backend/`.
 
 1. Install:
 
    ```sh
-   brew install --cask temurin@21
+   brew install go
    ```
 
-   It may ask for your Mac password.
 2. Check, in a new Terminal window:
 
    ```sh
-   java -version
+   go version
    ```
 
-   Expect `openjdk version "21.x.x"` and "Temurin". If another version
-   appears, run `/usr/libexec/java_home -V` and report its output in the PR.
+   Expect `go version go1.27.x darwin/arm64` or newer.
+3. Run the backend checks from the repository root:
+
+   ```sh
+   cd backend
+   go vet ./...
+   go test ./...
+   ```
+
+   Expect no output from `go vet` and a line starting with `ok` for each
+   package that has tests. If `go` is not found, open a new terminal so the
+   updated PATH is read.
 
 ## 6. PlatformIO (firmware) and the USB check
 

@@ -7,9 +7,11 @@ Step-by-step setup of a Windows 11 PC for Kronos. The macOS version is
 [AD-015](../arc42/decisions/AD-015-aws-with-terraform.md).
 
 **Status:** steps 1–4 verified on the owner's Windows PC on 2026-11-20
-([evidence](../roadmap/records/step-1/increment-1.2-local-services.md)); step 5
-on 2026-11-22 ([evidence](../roadmap/records/step-1/increment-1.2-backend-skeleton.md));
-steps 6–7 not yet. If an output differs from what is written, report it in the PR,
+([evidence](../roadmap/records/step-1/increment-1.2-local-services.md)). Step 5
+(Go) is written but its `winget` install is not yet verified; its checks
+(`go version`, `go vet`, `go test`) passed on 2026-12-19 with Go installed from
+the official zip ([evidence](../roadmap/records/step-1/increment-1.2-backend-skeleton.md)).
+Steps 6–7 not yet. If an output differs from what is written, report it in the PR,
 with the command and what you saw.
 
 Rules for every step:
@@ -26,7 +28,7 @@ Rules for every step:
 | 2 | Git, GitHub CLI, the repository | Everything |
 | 3 | Docker Desktop | Broker and database |
 | 4 | Local services (broker, database) | Increment 1.2 onwards; verifies PR #6 |
-| 5 | Java 21 | Running and testing the backend (increment 1.2, PR B) |
+| 5 | Go | Building and testing the backend |
 | 6 | Python, pipx, PlatformIO, USB driver check | Building and flashing the firmware (PR C) |
 | 7 | Terraform, AWS CLI | Only for the Bedrock prototype (EXP-003); skip for now |
 
@@ -244,28 +246,37 @@ cd infra
 Post the result of steps 3–6 as a comment on PR #6, even if all went as
 expected.
 
-## 5. Java 21
+## 5. Go
 
-> Superseded by [AD-017](../arc42/decisions/AD-017-go-backend.md): the backend
-> moves to Go, and the Go setup replaces this section in the skeleton pull request.
+The backend is written in Go ([AD-017](../arc42/decisions/AD-017-go-backend.md)).
+The minimum version is the `go` line of `backend/go.mod` (1.27.5); an older
+Go 1.21 or later downloads that version automatically the first time it runs a
+command in `backend/`.
 
-The backend runs on Java 21 (Eclipse Temurin). Gradle itself comes with the
-repository (the Gradle wrapper), so you don't install it.
-
-1. Install:
+1. Install, and accept the administrator prompt Windows shows:
 
    ```powershell
-   winget install --id EclipseAdoptium.Temurin.21.JDK
+   winget install --id GoLang.Go -e
    ```
 
 2. Check, in a new terminal:
 
    ```powershell
-   java -version
+   go version
    ```
 
-   Expect `openjdk version "21.x.x"` and "Temurin". If an older Java version
-   appears, another Java is earlier on your PATH; report it in the PR.
+   Expect `go version go1.27.x windows/amd64` or newer.
+3. Run the backend checks from the repository root:
+
+   ```powershell
+   cd backend
+   go vet ./...
+   go test ./...
+   ```
+
+   Expect no output from `go vet` and a line starting with `ok` for each
+   package that has tests. If `go` is not found, open a new terminal so the
+   updated PATH is read.
 
 ## 6. PlatformIO (firmware) and the USB driver
 

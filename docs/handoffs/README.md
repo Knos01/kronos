@@ -7,7 +7,7 @@ contain session acceptance.
 
 | Workstream / branch | Current handoff | Canonical scope / step link |
 | --- | --- | --- |
-| Backend rebuild in Go / `docs/go-backend-and-agent-process` | [2026-12-18-go-rebuild-01](2026-12-18-go-rebuild-01.md) | [Step 1](../roadmap/step-1-mvp-trash-and-fountain.md) |
+| Backend rebuild in Go / `build/step-1-go-skeleton` | [2026-12-19-go-rebuild-02](2026-12-19-go-rebuild-02.md) | [Step 1](../roadmap/step-1-mvp-trash-and-fountain.md) |
 
 Keep one current pointer per authorized workstream. Multiple rows do not
 authorize parallel writers or additional active steps. Use the
@@ -23,6 +23,8 @@ before choosing a handoff; the newest filename alone does not make it applicable
 
 The handoffs written before 2026-12-18 belong to the earlier private repository
 and stay in the owner's archive: they reference its history and branches.
+
+- [2026-12-18-go-rebuild-01](2026-12-18-go-rebuild-01.md): the guideline pull request; superseded by 2026-12-19-go-rebuild-02.
 
 When continuation ends, move its pointer here with the relevant completion,
 acceptance or stopping record. Keep the record paths stable. Do not rewrite an

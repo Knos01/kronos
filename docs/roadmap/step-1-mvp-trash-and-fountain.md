@@ -156,7 +156,7 @@ Records so far (no exit criterion assessed yet):
 - [Increment 1.2 local services](records/step-1/increment-1.2-local-services.md):
   broker and database verified on Windows (2026-11-20).
 - [Increment 1.2 backend skeleton](records/step-1/increment-1.2-backend-skeleton.md):
-  build setup verified, and `done` logging tested against real Mosquitto, on Windows (2026-11-22).
+  build setup verified, and `done` logging tested against real Mosquitto, on Windows (2026-11-22); Go skeleton tested on Windows (2026-12-19).
 
 Required for exit: exact commands, revision, environment (Mac, home server, or Oracle,
 versions), real or fake boundary for each test, test counts from the runner,

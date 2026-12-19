@@ -1,7 +1,7 @@
 # AD-017: Go for the backend
 
 - Decision status: accepted
-- Implementation status: planned (the backend is rebuilt in Go from Step 1 increment 1.2 onwards)
+- Implementation status: partial (Go skeleton with CI; the rest is rebuilt from Step 1 increment 1.2 onwards)
 - Date: 2026-12-18
 - Owner / decision authority: project owner
 - Decide by: not applicable (accepted)
@@ -77,4 +77,5 @@ Accepted on 2026-12-18 by the project owner in the agent conversation
 
 ## Implementation and evidence
 
-None yet.
+Partial. The skeleton (`backend/cmd/kronos`, the `Backend` CI workflow) is
+verified in the [increment 1.2 backend skeleton record](../../roadmap/records/step-1/increment-1.2-backend-skeleton.md).

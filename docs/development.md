@@ -83,8 +83,8 @@ Step-by-step setup for each development machine
 - [macOS setup](setup/macos.md)
 
 Both cover the same tools in the same order: Git and GitHub CLI, Docker
-Desktop, the local services, Java 21, PlatformIO, and later Terraform and the
-AWS CLI. **Status:** Windows steps 1–5 verified; the rest not yet.
+Desktop, the local services, Go, PlatformIO, and later Terraform and the
+AWS CLI. **Status:** Windows steps 1–4 verified; step 5 (Go) checks passed, its install command not yet; the rest not yet.
 
 The local services in `infra/compose.yaml`:
 
@@ -98,10 +98,21 @@ password) and `infra/mosquitto/config/passwd` (broker passwords).
 
 ## Backend commands
 
-The backend is rebuilt in Go ([AD-017](arc42/decisions/AD-017-go-backend.md)).
-Its commands are added by the Go skeleton pull request, once they have been
-run. The earlier Kotlin prototype's Gradle commands do not apply to this
-repository.
+The backend is written in Go ([AD-017](arc42/decisions/AD-017-go-backend.md)),
+one module in `backend/`. Run these from `backend/`; the CI workflow
+`.github/workflows/backend.yml` runs the same checks on every pull request
+that touches the backend.
+
+| Purpose | Command | Expected result |
+| --- | --- | --- |
+| Format check | `gofmt -l .` | No output |
+| Static checks | `go vet ./...` | No output |
+| Build | `go build ./...` | No output; writes `kronos` (`kronos.exe` on Windows) in `backend/`, ignored by git |
+| Tests | `go test ./...` | `ok` for each package with tests |
+| Run locally | `go run ./cmd/kronos` | A JSON line with `"msg":"backend_started"`; Ctrl+C prints `backend_stopped` |
+
+Integration tests against real PostgreSQL and Mosquitto (testcontainers-go,
+OD-013) arrive with the store and MQTT pull requests and need Docker running.
 
 ## Add project-specific development guidance
 

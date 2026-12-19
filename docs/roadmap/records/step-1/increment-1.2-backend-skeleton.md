@@ -70,3 +70,24 @@ database.
 
 **Not verified:** the Mac; persistent-session delivery across a backend
 restart (Step 1 exit criterion 3, needs its own test).
+
+## 2026-12-19: Go skeleton, Windows PC (owner's machine), run by the agent
+
+**Change verified:** `backend/` on branch `build/step-1-go-skeleton`
+(AD-017). The Kotlin records above are about the earlier prototype, which is
+not in this repository; they stay as history.
+
+**Environment:** Windows 11, Go 1.27.5 (windows/amd64), standard library only.
+
+**Boundary:** unit test of `run` in `cmd/kronos` with an in-memory JSON
+logger and an already-cancelled context. No broker, no database, no fakes.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test ./...` with an empty `run` | `FAIL TestRunLogsStartAndStopEvents`: `events = [], want [backend_started backend_stopped]` |
+| GREEN | `go test -count=1 -v ./...` | `PASS TestRunLogsStartAndStopEvents`; `ok github.com/Knos01/kronos/backend/cmd/kronos` (1 test) |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+**Not verified:** the Mac; a manual `go run ./cmd/kronos` stopped with
+Ctrl+C (the test covers the same path through a cancelled context); the CI
+run is recorded in the pull request.
