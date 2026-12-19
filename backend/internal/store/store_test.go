@@ -146,3 +146,36 @@ func TestMigrateTwiceIsHarmless(t *testing.T) {
 		}
 	}
 }
+
+// TestCompletionTimeRoundTripsAsUTCMicroseconds pins what callers get back:
+// PostgreSQL keeps microseconds, and the store returns UTC whatever the
+// host's time zone (AD-017 rejects relying on the system time zone).
+func TestCompletionTimeRoundTripsAsUTCMicroseconds(t *testing.T) {
+	store := openStore(t)
+	ctx := context.Background()
+	rome, err := time.LoadLocation("Europe/Rome")
+	if err != nil {
+		t.Fatalf("load Europe/Rome: %v", err)
+	}
+	saved := domain.Completion{
+		TaskID:      "fountain",
+		CompletedAt: time.Date(2026, 10, 25, 2, 30, 0, 123456789, rome),
+		Source:      domain.SourcePanel,
+	}
+
+	if err := store.SaveCompletion(ctx, saved); err != nil {
+		t.Fatalf("SaveCompletion: %v", err)
+	}
+	latest, err := store.LatestCompletion(ctx, "fountain")
+	if err != nil {
+		t.Fatalf("LatestCompletion: %v", err)
+	}
+
+	want := saved.CompletedAt.UTC().Truncate(time.Microsecond)
+	if latest == nil {
+		t.Fatal("latest = nil, want a completion")
+	}
+	if latest.CompletedAt != want {
+		t.Errorf("CompletedAt = %v (%s), want %v (UTC)", latest.CompletedAt, latest.CompletedAt.Location(), want)
+	}
+}
