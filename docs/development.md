@@ -111,8 +111,10 @@ that touches the backend.
 | Tests | `go test ./...` | `ok` for each package with tests |
 | Run locally | `go run ./cmd/kronos` | A JSON line with `"msg":"backend_started"`; Ctrl+C prints `backend_stopped` |
 
-Integration tests against real PostgreSQL and Mosquitto (testcontainers-go,
-OD-013) arrive with the store and MQTT pull requests and need Docker running.
+`go test ./...` includes integration tests against real PostgreSQL
+(`internal/store`, testcontainers-go, OD-013). They need Docker running; without
+it they fail instead of being skipped. The MQTT tests against real Mosquitto
+arrive with the subscriber pull request.
 
 ## Add project-specific development guidance
 
