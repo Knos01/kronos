@@ -57,3 +57,13 @@ foreign key.
 
 **Not verified:** the Mac; migrations at backend start-up (wired with the
 configuration in a later pull request).
+
+### Follow-up after the agent review (same day)
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 -run TestCompletionTimeRoundTrips ./internal/store/` (commit `55836cf`) | `FAIL`: `CompletedAt = 2026-10-25 02:30:00.123456 +0100 CET (Local), want 2026-10-25 01:30:00.123456 +0000 UTC (UTC)` |
+| GREEN | `go test -count=1 -v ./internal/store/` | 6 of 6 store tests pass |
+
+The store now saves completion times in UTC truncated to microseconds, the
+precision PostgreSQL keeps, and returns them in UTC.

@@ -138,6 +138,8 @@ func TestSaveCompletionRejectsAnUnknownTask(t *testing.T) {
 	}
 }
 
+// TestMigrateTwiceIsHarmless runs Migrate on an already migrated database:
+// migrations already applied must be skipped.
 func TestMigrateTwiceIsHarmless(t *testing.T) {
 	ctx := context.Background()
 	for i := 0; i < 2; i++ {
