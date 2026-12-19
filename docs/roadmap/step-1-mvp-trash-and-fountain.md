@@ -97,8 +97,8 @@ uses an injected clock (owner answer, 2026-11-24); since 2026-12-18 in Go
 2. **1.2 Walking skeleton:** Docker Compose with Mosquitto and PostgreSQL on
    the Mac. The ESP32 publishes a test message, and the backend receives and
    logs it (EXP-001 part A).
-3. **1.3 Domain model and tests:** `Task`, `Completion`, `TaskState` sealed
-   class, interval schedule, state calculation with an injected clock,
+3. **1.3 Domain model and tests:** `Task`, `Completion`, `TaskState`,
+   interval schedule, state calculation with an injected clock,
    persistence and migrations, and idempotent completion.
 4. **1.4 Collection calendar:** the municipal calendar for five waste types in
    a YAML configuration file (OD-006; the real file is private configuration),
@@ -157,6 +157,8 @@ Records so far (no exit criterion assessed yet):
   broker and database verified on Windows (2026-11-20).
 - [Increment 1.2 backend skeleton](records/step-1/increment-1.2-backend-skeleton.md):
   build setup verified, and `done` logging tested against real Mosquitto, on Windows (2026-11-22); Go skeleton tested on Windows (2026-12-19).
+- [Increment 1.3 domain](records/step-1/increment-1.3-domain.md):
+  task state, interval schedule and duplicate completion in Go, tested on Windows (2026-12-19).
 
 Required for exit: exact commands, revision, environment (Mac, home server, or Oracle,
 versions), real or fake boundary for each test, test counts from the runner,
