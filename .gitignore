@@ -38,5 +38,6 @@ build/
 .idea/
 .vscode/
 
-# Gradle (backend)
-.gradle/
+# Go (backend): the binary that `go build` writes into backend/
+/backend/kronos
+/backend/kronos.exe

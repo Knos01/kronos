@@ -217,8 +217,9 @@ expected.
 ## 5. Go
 
 The backend is written in Go ([AD-017](../arc42/decisions/AD-017-go-backend.md)).
-The version is pinned on the `go` line of `backend/go.mod`; a newer Go
-downloads the pinned toolchain itself when needed.
+The minimum version is the `go` line of `backend/go.mod` (1.27.5); an older
+Go 1.21 or later downloads that version automatically the first time it runs a
+command in `backend/`.
 
 1. Install:
 

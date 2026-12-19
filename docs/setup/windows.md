@@ -7,9 +7,11 @@ Step-by-step setup of a Windows 11 PC for Kronos. The macOS version is
 [AD-015](../arc42/decisions/AD-015-aws-with-terraform.md).
 
 **Status:** steps 1–4 verified on the owner's Windows PC on 2026-11-20
-([evidence](../roadmap/records/step-1/increment-1.2-local-services.md)); step 5
-on 2026-11-22 ([evidence](../roadmap/records/step-1/increment-1.2-backend-skeleton.md));
-steps 6–7 not yet. If an output differs from what is written, report it in the PR,
+([evidence](../roadmap/records/step-1/increment-1.2-local-services.md)). Step 5
+(Go) is written but its `winget` install is not yet verified; its checks
+(`go version`, `go vet`, `go test`) passed on 2026-12-19 with Go installed from
+the official zip ([evidence](../roadmap/records/step-1/increment-1.2-backend-skeleton.md)).
+Steps 6–7 not yet. If an output differs from what is written, report it in the PR,
 with the command and what you saw.
 
 Rules for every step:
@@ -247,8 +249,9 @@ expected.
 ## 5. Go
 
 The backend is written in Go ([AD-017](../arc42/decisions/AD-017-go-backend.md)).
-The version is pinned on the `go` line of `backend/go.mod`; a newer Go
-downloads the pinned toolchain itself when needed.
+The minimum version is the `go` line of `backend/go.mod` (1.27.5); an older
+Go 1.21 or later downloads that version automatically the first time it runs a
+command in `backend/`.
 
 1. Install, and accept the administrator prompt Windows shows:
 

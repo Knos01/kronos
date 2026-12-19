@@ -84,7 +84,7 @@ Step-by-step setup for each development machine
 
 Both cover the same tools in the same order: Git and GitHub CLI, Docker
 Desktop, the local services, Go, PlatformIO, and later Terraform and the
-AWS CLI. **Status:** Windows steps 1–5 verified; the rest not yet.
+AWS CLI. **Status:** Windows steps 1–4 verified; step 5 (Go) checks passed, its install command not yet; the rest not yet.
 
 The local services in `infra/compose.yaml`:
 
@@ -107,7 +107,7 @@ that touches the backend.
 | --- | --- | --- |
 | Format check | `gofmt -l .` | No output |
 | Static checks | `go vet ./...` | No output |
-| Build | `go build ./...` | No output |
+| Build | `go build ./...` | No output; writes `kronos` (`kronos.exe` on Windows) in `backend/`, ignored by git |
 | Tests | `go test ./...` | `ok` for each package with tests |
 | Run locally | `go run ./cmd/kronos` | A JSON line with `"msg":"backend_started"`; Ctrl+C prints `backend_stopped` |
 
