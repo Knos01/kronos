@@ -41,7 +41,7 @@ Option 2, with these rules:
 
 - **Sections follow the task groups** (FR-022): "bring out for collection",
   "empty the kitchen bin", and the cat tasks. Each section is sized to fit the
-  smaller printer bed (recorded in OD-028).
+  smaller printer bed (to be recorded in OD-028).
 - **Materials.** PLA for the structure, the sections and the mounts. Resin for small
   precise parts: the translucent LED diffusers and the label frames with the task
   icons. Resin is brittle and is not used for load-bearing parts.
@@ -53,11 +53,11 @@ Option 2, with these rules:
 
 | Step | Printed part | Material |
 | --- | --- | --- |
-| 1 | Fit test plates (done) and, if the owner wants it, a holder for the breadboard and strip | PLA |
+| 1 | Fit test plates (models delivered, not yet printed) and, if the owner wants it, a holder for the breadboard and strip | PLA |
 | 3 | Panel sections with button holes, LED diffusers, label frames, back cover, wall mount | PLA and resin |
-| 6 | A display window section, only if the OLED option is chosen (OD-016) | PLA |
 | 4 | Mount for the VL53L0X sensor at the fountain | PLA |
 | 5 | Housing for the vibration sensor with a firm mount | PLA |
+| 6 | A display window section, only if the OLED option is chosen (OD-016) | PLA |
 | 7 | Wall housing for the presence sensor | PLA |
 | 8 | Base for the kibble load cell | PLA |
 
