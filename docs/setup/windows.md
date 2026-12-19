@@ -26,7 +26,7 @@ Rules for every step:
 | 2 | Git, GitHub CLI, the repository | Everything |
 | 3 | Docker Desktop | Broker and database |
 | 4 | Local services (broker, database) | Increment 1.2 onwards; verifies PR #6 |
-| 5 | Java 21 | Running and testing the backend (increment 1.2, PR B) |
+| 5 | Go | Building and testing the backend |
 | 6 | Python, pipx, PlatformIO, USB driver check | Building and flashing the firmware (PR C) |
 | 7 | Terraform, AWS CLI | Only for the Bedrock prototype (EXP-003); skip for now |
 
@@ -244,28 +244,36 @@ cd infra
 Post the result of steps 3–6 as a comment on PR #6, even if all went as
 expected.
 
-## 5. Java 21
+## 5. Go
 
-> Superseded by [AD-017](../arc42/decisions/AD-017-go-backend.md): the backend
-> moves to Go, and the Go setup replaces this section in the skeleton pull request.
+The backend is written in Go ([AD-017](../arc42/decisions/AD-017-go-backend.md)).
+The version is pinned on the `go` line of `backend/go.mod`; a newer Go
+downloads the pinned toolchain itself when needed.
 
-The backend runs on Java 21 (Eclipse Temurin). Gradle itself comes with the
-repository (the Gradle wrapper), so you don't install it.
-
-1. Install:
+1. Install, and accept the administrator prompt Windows shows:
 
    ```powershell
-   winget install --id EclipseAdoptium.Temurin.21.JDK
+   winget install --id GoLang.Go -e
    ```
 
 2. Check, in a new terminal:
 
    ```powershell
-   java -version
+   go version
    ```
 
-   Expect `openjdk version "21.x.x"` and "Temurin". If an older Java version
-   appears, another Java is earlier on your PATH; report it in the PR.
+   Expect `go version go1.27.x windows/amd64` or newer.
+3. Run the backend checks from the repository root:
+
+   ```powershell
+   cd backend
+   go vet ./...
+   go test ./...
+   ```
+
+   Expect no output from `go vet` and a line starting with `ok` for each
+   package that has tests. If `go` is not found, open a new terminal so the
+   updated PATH is read.
 
 ## 6. PlatformIO (firmware) and the USB driver
 
