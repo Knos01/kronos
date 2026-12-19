@@ -37,7 +37,12 @@ func TestCompletionPolicyUsesTheConfiguredWindow(t *testing.T) {
 	latest := Completion{TaskID: "fountain", CompletedAt: mustParse(t, "2026-11-25T09:00:00Z"), Source: SourcePanel}
 	next := Completion{TaskID: "fountain", CompletedAt: latest.CompletedAt.Add(10 * time.Second), Source: SourcePanel}
 
+	inside := Completion{TaskID: "fountain", CompletedAt: latest.CompletedAt.Add(3 * time.Second), Source: SourcePanel}
+
 	shortWindow := CompletionPolicy{DuplicateWindow: 5 * time.Second}
+	if !shortWindow.IsDuplicate(&latest, inside) {
+		t.Error("a press 3 s later is recorded with a 5 s window, want a duplicate")
+	}
 	if shortWindow.IsDuplicate(&latest, next) {
 		t.Error("a press 10 s later is a duplicate with a 5 s window, want recorded")
 	}

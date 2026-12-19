@@ -17,7 +17,7 @@ only; the Europe/Rome rules come from the Go installation's time zone data.
 
 | Phase | Command (in `backend/`) | Result |
 | --- | --- | --- |
-| RED | `go test -count=1 ./internal/domain/` with stub functions and wrong state values | `FAIL`: every case fails on its assertion, for example `StateAt(2026-11-20T12:00:00Z) = "", want "red"` and `state value = "green", want "up_to_date"` |
+| RED | `go test -count=1 ./internal/domain/` with stub functions and wrong state values (commit `da27630`) | `FAIL`: 12 of 16 cases fail on their assertion; the 4 whose expected answer is the stub's zero value (`false`, not a duplicate) pass. Examples: `StateAt(2026-11-20T12:00:00Z) = "", want "red"` and `state value = "green", want "up_to_date"` |
 | GREEN | `go test -count=1 -v ./...` | `ok` for `cmd/kronos` and `internal/domain`: 6 tests, 20 PASS lines with subtests |
 | Format and vet | `gofmt -l .`, `go vet ./...` | no output |
 
@@ -25,7 +25,9 @@ Covered: the three states and both inclusive boundaries (FR-004); the MQTT
 state values; the interval due time after a completion and after creation;
 72 elapsed hours across the spring and autumn clock changes in Europe/Rome
 (AD-009); duplicate `done` events inside the 60-second window, the exact
-window end, and a configured window (FR-014).
+window end, and a configured window, both inside and outside it (FR-014). After the
+agent review a duplicate case was added to the configured-window test, so a
+stub returning `false` no longer passes it.
 
 **Not verified:** the Mac; persistence (1.3c) and the MQTT path, which come
 with the store and subscriber pull requests.
