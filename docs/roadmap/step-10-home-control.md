@@ -12,6 +12,7 @@ Blinds, lights, and whole-home buttons ("all blinds down") work from Kronos, rep
 | --- | --- | --- |
 | Platform | [OD-022](../open-decisions.md), C-008 | Home Assistant as device layer, Kronos as task and voice layer, decided by the experiment |
 | Generic topics | [AD-003](../arc42/decisions/AD-003-generic-mqtt-topics.md) | How panel buttons trigger actions |
+| Experiment | [EXP-004](../experiments/EXP-004-home-assistant-device-layer.md) | The planned run that decides OD-022 |
 | Hosting | [AD-012](../arc42/decisions/AD-012-home-server-production.md) | Home Assistant runs on the home server |
 
 Apply [the reading protocol](../README.md#required-reading-order) as well.

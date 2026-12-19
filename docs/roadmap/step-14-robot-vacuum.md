@@ -12,6 +12,7 @@ The owner's robot vacuum becomes part of Kronos: a finished run completes a task
 | --- | --- | --- |
 | Integration path | [OD-027](../open-decisions.md), FR-058, FR-019 | Local server, Home Assistant cloud integration, or none |
 | Platform | [OD-022](../open-decisions.md) | The robot comes through the device layer chosen in Step 10 |
+| Feasibility | [EXP-005](../experiments/EXP-005-roborock-local-server.md) | Research from the upstream documents, and the planned run |
 | Cost | C-001, C-005 | A domain costs about €10 a year |
 
 Apply [the reading protocol](../README.md#required-reading-order) as well.
