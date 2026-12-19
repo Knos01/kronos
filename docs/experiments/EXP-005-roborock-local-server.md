@@ -15,12 +15,14 @@ The vacuum is the last step in the plan (Step 14), so nothing here is urgent. Th
 analysis below was done on 2026-11-25 from the upstream project's published
 documents, so the choice can be made later without redoing the research.
 
-## What the upstream project is
+## What the upstream project is (from its documents, 2026-11-25)
 
-`Python-roborock/local_roborock_server` (MIT licence, created March 2026, active)
-runs a local HTTPS and MQTT stack that stands in for the vendor cloud. The vacuum
-connects to it instead of the cloud. No hardware change or firmware rooting is
-needed, and it is reversible by resetting the vacuum's Wi-Fi.
+`Python-roborock/local_roborock_server` (MIT licence; created in March 2026 and
+actively maintained when read) runs a local HTTPS and MQTT stack that stands in
+for the vendor cloud. The vacuum connects to it instead of the cloud. The
+upstream documents say no hardware change or firmware rooting is needed and
+that resetting the vacuum's Wi-Fi undoes it; pass criterion 4 below still has
+to show that here.
 
 ## Findings (from the upstream documents, not from running it)
 
@@ -36,7 +38,10 @@ needed, and it is reversible by resetting the vacuum's Wi-Fi.
   - an always-on host with Docker, at least 1 CPU core and 1 GB of RAM during onboarding;
   - a second computer with Wi-Fi and Python for the onboarding.
 - **Known limits:** firmware updates do not work through it, schedules are
-  experimental, Q-series models are unsupported, and several China-market models fail.
+  experimental, and several China-market models fail. The upstream README
+  marks the entry-level Q series (such as the Q7, which uses a different
+  protocol) as unsupported; the QV 35A (a168) is not part of that group and is
+  on the tested list (rechecked in the upstream documents on 2026-12-19).
   Controlling the official app needs a patched app or a network interception profile;
   Home Assistant or the LocalRock app are simpler.
 - **Cost:** a domain is about €10 a year. This needs a C-001 and C-005 decision (OD-027).
