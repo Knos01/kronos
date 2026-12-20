@@ -49,3 +49,7 @@ tests in `internal/domain`.
 "No reminder on the day of the first message" is a product choice, not what
 the "1 + 1 per day" bound requires; it is in OD-034 for the owner, together
 with reminders for collection tasks.
+
+The first RED commit, `d109447`, was rebased as `1f2a98b` with the same
+content when the branch moved onto `main` after #16. The bound test now also
+counts exactly one first message.

@@ -130,6 +130,15 @@ func TestNotificationPolicyBoundOverSeveralDays(t *testing.T) {
 			if first := slices.IndexFunc(sent, func(n Notification) bool { return n.Kind == FirstOverdue }); first != 0 {
 				t.Errorf("sent = %v, want the first message first", sent)
 			}
+			firsts := 0
+			for _, n := range sent {
+				if n.Kind == FirstOverdue {
+					firsts++
+				}
+			}
+			if firsts != 1 {
+				t.Errorf("%d first messages, want exactly one", firsts)
+			}
 			for day, count := range perDay {
 				if count > 1 {
 					t.Errorf("%d messages on %s, want at most one", count, day)
