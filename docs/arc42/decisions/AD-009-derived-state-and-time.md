@@ -1,7 +1,7 @@
 # AD-009: Derived task state and time handling
 
 - Decision status: accepted
-- Implementation status: partial (UTC storage, the injected clock, the derived states and elapsed-time intervals across Europe/Rome clock changes are tested in Go; the last published state is kept in memory only, in `state.Refresher`; calendar times come with increment 1.4)
+- Implementation status: partial (UTC storage, the injected clock, the derived states and elapsed-time intervals across Europe/Rome clock changes are tested in Go; the last published state is kept in memory only, in `state.Refresher`; collection due times keep local wall-clock time and are tested across the 2027 spring change; the calendar file is read from the next pull request)
 - Date: 2026-11-15
 - Owner / decision authority: project owner
 - Decide by: not applicable (accepted 2026-11-15)

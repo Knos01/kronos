@@ -162,6 +162,9 @@ Records so far (no exit criterion assessed yet):
   against real PostgreSQL, tested on Windows (2026-12-19); the MQTT `done`
   subscriber against real Mosquitto, and the backend wired end to end, tested
   on Windows (2026-12-20).
+- [Increment 1.4 calendar](records/step-1/increment-1.4-calendar.md):
+  collection days, holiday moves and the evening-before due time in Go,
+  tested on Windows (2026-12-20).
 
 Required for exit: exact commands, revision, environment (Mac, home server, or Oracle,
 versions), real or fake boundary for each test, test counts from the runner,

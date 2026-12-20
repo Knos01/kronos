@@ -1,0 +1,166 @@
+package domain
+
+import (
+	"fmt"
+	"slices"
+	"time"
+)
+
+// Date is a calendar day with no time zone, as the municipal collection
+// calendar writes it. Build it with ParseDate, which rejects days that do not
+// exist.
+type Date struct {
+	Year  int
+	Month time.Month
+	Day   int
+}
+
+const dateLayout = "2006-01-02"
+
+// ParseDate reads a date written as YYYY-MM-DD and rejects days that do not
+// exist, such as 2027-02-30.
+func ParseDate(value string) (Date, error) {
+	parsed, err := time.Parse(dateLayout, value)
+	if err != nil {
+		return Date{}, fmt.Errorf("date %q is not YYYY-MM-DD", value)
+	}
+	return dateOf(parsed), nil
+}
+
+func dateOf(t time.Time) Date {
+	return Date{Year: t.Year(), Month: t.Month(), Day: t.Day()}
+}
+
+// String writes the date as YYYY-MM-DD.
+func (d Date) String() string { return d.midnightUTC().Format(dateLayout) }
+
+// midnightUTC is used for date arithmetic only; it is not a real instant of
+// the day.
+func (d Date) midnightUTC() time.Time {
+	return time.Date(d.Year, d.Month, d.Day, 0, 0, 0, 0, time.UTC)
+}
+
+func (d Date) addDays(days int) Date { return dateOf(d.midnightUTC().AddDate(0, 0, days)) }
+
+func (d Date) before(other Date) bool { return d.midnightUTC().Before(other.midnightUTC()) }
+
+// at is the instant when the wall clock in location shows clock on this day.
+func (d Date) at(clock ClockTime, location *time.Location) time.Time {
+	return time.Date(d.Year, d.Month, d.Day, clock.Hour, clock.Minute, 0, 0, location)
+}
+
+// Move is a collection moved to another day, for example because of a public
+// holiday (FR-010).
+type Move struct{ From, To Date }
+
+// CollectionRules describe one waste type in the municipal calendar (FR-008):
+// a weekly pattern and explicit dates, both inside the validity period
+// (FR-060), then the holiday moves.
+type CollectionRules struct {
+	ValidFrom, ValidUntil Date
+	Weekdays              []time.Weekday
+	Dates                 []Date
+	Moves                 []Move
+}
+
+// Days returns the collection days in order, with the moves applied. It
+// rejects rules that contradict themselves, so a mistake in the calendar file
+// stops the backend at start-up instead of producing a wrong reminder. Every
+// move is checked against the days before any move, so the order of the moves
+// never changes the result: a move starts on a regular collection day and
+// lands on a day without one, and no day is moved twice or receives two moves.
+func (r CollectionRules) Days() ([]Date, error) {
+	if r.ValidUntil.before(r.ValidFrom) {
+		return nil, fmt.Errorf("the validity period ends before it starts (%s to %s)", r.ValidFrom, r.ValidUntil)
+	}
+	days := map[Date]bool{}
+	for day := r.ValidFrom; !r.ValidUntil.before(day); day = day.addDays(1) {
+		if slices.Contains(r.Weekdays, day.midnightUTC().Weekday()) {
+			days[day] = true
+		}
+	}
+	for _, day := range r.Dates {
+		if !r.valid(day) {
+			return nil, fmt.Errorf("%s is outside the validity period", day)
+		}
+		days[day] = true
+	}
+	movedFrom := map[Date]bool{}
+	movedTo := map[Date]bool{}
+	for _, move := range r.Moves {
+		switch {
+		case !days[move.From]:
+			return nil, fmt.Errorf("move from %s: not a collection day", move.From)
+		case movedFrom[move.From]:
+			return nil, fmt.Errorf("%s is moved twice", move.From)
+		case !r.valid(move.To):
+			return nil, fmt.Errorf("move from %s: %s is outside the validity period", move.From, move.To)
+		case days[move.To]:
+			return nil, fmt.Errorf("move from %s: %s is already a collection day", move.From, move.To)
+		case movedTo[move.To]:
+			return nil, fmt.Errorf("two moves to %s", move.To)
+		}
+		movedFrom[move.From] = true
+		movedTo[move.To] = true
+	}
+	for day := range movedFrom {
+		delete(days, day)
+	}
+	for day := range movedTo {
+		days[day] = true
+	}
+	if len(days) == 0 {
+		return nil, fmt.Errorf("no collection day between %s and %s", r.ValidFrom, r.ValidUntil)
+	}
+	sorted := make([]Date, 0, len(days))
+	for day := range days {
+		sorted = append(sorted, day)
+	}
+	slices.SortFunc(sorted, func(a, b Date) int { return a.midnightUTC().Compare(b.midnightUTC()) })
+	return sorted, nil
+}
+
+func (r CollectionRules) valid(day Date) bool {
+	return !day.before(r.ValidFrom) && !r.ValidUntil.before(day)
+}
+
+// ClockTime is a wall-clock time of day.
+type ClockTime struct{ Hour, Minute int }
+
+// CollectionSchedule is a collection task: it is due at DueAt on the evening
+// before each collection day (FR-009, OD-005). Times are local wall-clock
+// times in Location, also across a clock change (AD-009).
+type CollectionSchedule struct {
+	Days     []Date // in order, as CollectionRules.Days returns them
+	DueAt    ClockTime
+	Location *time.Location
+}
+
+// DueTime returns the due time of the collection the household is working
+// towards at now. A completion counts for the first collection whose day had
+// not ended when it was made; once a collection day ends, the task moves to
+// the next collection, done or not. It returns false when no collection is
+// left: the calendar has ended (FR-060), or its last collection is done.
+func (s CollectionSchedule) DueTime(latest *Completion, now time.Time) (time.Time, bool) {
+	covered := -1
+	if latest != nil {
+		covered = s.firstNotEndedAt(latest.CompletedAt)
+	}
+	next := max(s.firstNotEndedAt(now), covered+1)
+	if next >= len(s.Days) {
+		return time.Time{}, false
+	}
+	return s.Days[next].addDays(-1).at(s.DueAt, s.Location), true
+}
+
+// firstNotEndedAt is the index of the first collection day that has not ended
+// at instant, or len(s.Days) if all have.
+func (s CollectionSchedule) firstNotEndedAt(instant time.Time) int {
+	for i, day := range s.Days {
+		end := day.addDays(1).at(ClockTime{}, s.Location)
+		if instant.Before(end) {
+			return i
+		}
+	}
+	return len(s.Days)
+}

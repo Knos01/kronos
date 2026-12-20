@@ -68,10 +68,10 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config) error
 	states := state.NewRefresher(db, db, time.Now, logger)
 	handler := mqtt.NewDoneHandler(db, time.Now, logger, states.TaskChanged)
 	// The subscriber gets a context that the shutdown signal does not cancel.
-	// On Ctrl+C or SIGTERM ctx is cancelled before the deferred Close below
-	// runs; an event handled in between would fail its database calls, yet
-	// Paho would still acknowledge it, and the press would be lost. Each
-	// event stays bounded by the subscriber's own handling timeout.
+	// On Ctrl+C or SIGTERM ctx is cancelled before Close at the end of run;
+	// an event handled in between would fail its database calls, yet Paho
+	// would still acknowledge it, and the press would be lost. Each event
+	// stays bounded by the subscriber's own handling timeout.
 	subscriber, err := mqtt.Start(context.WithoutCancel(ctx), mqtt.Config{
 		BrokerURL: settings.MQTTBroker,
 		Username:  settings.MQTTUsername,
@@ -80,11 +80,8 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config) error
 	if err != nil {
 		return fmt.Errorf("start MQTT subscriber: %w", err)
 	}
-	// Deferred after db.Close, so it runs first: no event reaches a closed store.
-	defer subscriber.Close()
-
 	// The state loop publishes through the subscriber's connection. It stops
-	// with ctx, and run waits for it before the deferred closes.
+	// with ctx, and run waits for it before closing the subscriber.
 	refreshing := make(chan struct{})
 	go func() {
 		defer close(refreshing)
@@ -94,6 +91,9 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config) error
 	logger.Info("backend_ready", "tasks", len(tasks))
 	<-ctx.Done()
 	<-refreshing
+	// Closed here, not deferred: no event is handled after backend_stopped,
+	// and none reaches the store after the deferred db.Close.
+	subscriber.Close()
 	logger.Info("backend_stopped")
 	return nil
 }
