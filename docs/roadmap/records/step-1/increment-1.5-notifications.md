@@ -71,8 +71,9 @@ the log yet; the Telegram port and the wiring come next.
 | GREEN | `go test -count=1 -p 1 ./...` | `ok` for all six packages; 78 top-level tests, 13 of them in `internal/store` |
 | Format and vet | `gofmt -l .`, `go vet ./...` | no output |
 
-The store API was then simplified to take the red period from
-`Notification.Due` (commit after the policy review); the same tests pass.
+Commit `ab5300f` then made the store take the red period from
+`Notification.Due`; the tests were adapted to the new signatures, with the
+same assertions, and pass.
 
 Covered: a message recorded once, a second record refused; the messages of
 one red period kept apart from the next; an undelivered message found until
@@ -80,3 +81,18 @@ it is marked delivered; an unknown task rejected.
 
 **Not verified:** the resend after a real crash (needs the wiring); the
 `-race` run (CI only).
+
+**After the agent review of PR #18:** RED at `9245ae8`: 3 of 5 new tests
+fail. A due time finer than microseconds came back cut, so the policy owed a
+second first message instead of the reminder. A second first message on
+another day was accepted. Marking a message that is not in the log returned
+nil. The two other new tests (the key across days, tasks and time zones;
+`Undelivered` across tasks) passed, because the schema already met them.
+GREEN: `ok` for all six packages, 83 top-level tests, 18 in `internal/store`.
+The fixes: `Notifications` returns the caller's due time; a partial unique
+index allows one first message per red period; `MarkDelivered` fails with
+`ErrNotInLog` and keeps the first delivery time; dates are read with
+`to_char`, whatever the server's `DateStyle`. The log no longer promises "at
+most one resend": which undelivered rows to send again (for example only
+today's, for tasks still red, outside the quiet hours) is decided in the
+wiring.
