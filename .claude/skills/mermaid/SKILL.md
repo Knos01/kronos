@@ -43,7 +43,10 @@ flowchart LR
 - `added`: new in this change; `changed`: behaviour or interface changed;
   `removed`: deleted (dashed border). Unmarked nodes are unchanged context.
 - In a `sequenceDiagram`, classes do not apply: wrap the new messages in
-  `rect rgb(212, 248, 212)` ... `end` and add a `Note over` saying "new".
+  `rect rgba(46, 160, 67, 0.15)` ... `end` and add a `Note over` saying "new".
+  Use this translucent green, never an opaque light colour: a `rect` cannot
+  set the text colour, and in GitHub's dark theme the text is light, so it
+  disappears on a pale band such as `rgb(212, 248, 212)`.
 - Add a one-line legend under the diagram when classes are used:
   `Green: added · Yellow: changed · Red dashed: removed`.
 
@@ -80,6 +83,8 @@ to a place.
    `npx -y @mermaid-js/mermaid-cli -i diagram.mmd -o diagram.svg` (the first
    run downloads a headless browser), working in the scratchpad directory.
    If neither can run, say so in the PR instead of claiming it renders.
+   Then render it to a PNG with `-t dark -b "#0d1117"` and look at it: all
+   text must stand out from its background in GitHub's dark theme too.
 2. After the PR is opened, the agent cannot look at the page itself: rely on
    the `mmdc` render above, and ask the owner to glance at the PR page only
    if the render could not run. Fix any "Unable to render rich display"
