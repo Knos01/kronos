@@ -33,8 +33,9 @@ type Config struct {
 	Username  string
 	Password  string
 	// OnReconnect, if not nil, is called after each reconnect, once the
-	// subscription is renewed; not after the first connect. It runs on the
-	// MQTT client's goroutine and must not block.
+	// renewal of the subscription has been tried (a failure is logged); not
+	// after the first connect. Paho calls it on a new goroutine for each
+	// connection; it must not block.
 	OnReconnect func()
 }
 
