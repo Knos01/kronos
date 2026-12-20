@@ -43,6 +43,7 @@ type Refresher struct {
 	published   map[string]domain.TaskState
 	expired     map[string]bool // calendar tasks already logged as expired
 	changed     chan struct{}
+	reconnected chan struct{}
 }
 
 // NewRefresher returns a refresher that has published nothing yet, so its
@@ -57,6 +58,7 @@ func NewRefresher(tasks Tasks, completions Completions, calendar domain.Calendar
 		published:   make(map[string]domain.TaskState),
 		expired:     make(map[string]bool),
 		changed:     make(chan struct{}, changeBuffer),
+		reconnected: make(chan struct{}, 1),
 	}
 }
 
@@ -70,8 +72,8 @@ func (r *Refresher) TaskChanged(taskID string) {
 }
 
 // Run refreshes at once, then after every TaskChanged and every interval
-// (which catches the clock moving a task to due soon or overdue), until ctx
-// is cancelled.
+// (which catches the clock moving a task to due soon or overdue), and
+// republishes everything after Reconnected, until ctx is cancelled.
 func (r *Refresher) Run(ctx context.Context, publisher Publisher, every time.Duration) {
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
@@ -82,6 +84,8 @@ func (r *Refresher) Run(ctx context.Context, publisher Publisher, every time.Dur
 			return
 		case <-r.changed:
 		case <-ticker.C:
+		case <-r.reconnected:
+			clear(r.published) // forget what was sent, so everything is sent
 		}
 		// select picks at random when a nudge and the shutdown are both
 		// ready; a refresh with a cancelled ctx would only log failures.
@@ -149,5 +153,13 @@ func (r *Refresher) logFailure(ctx context.Context, event, taskID string, err er
 	r.logger.Error(event, "task_id", taskID, "error", err)
 }
 
-// Reconnected RED stub.
-func (r *Refresher) Reconnected() {}
+// Reconnected asks the running loop to publish every state again, changed or
+// not, because the broker may have lost its retained states while the
+// connection was down (for example a broker restart without persistence). It
+// never blocks.
+func (r *Refresher) Reconnected() {
+	select {
+	case r.reconnected <- struct{}{}:
+	default: // a full republish is already pending
+	}
+}
