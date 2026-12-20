@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"errors"
+	"time"
+)
 
 // SourcePanel marks a completion that came from a panel button. Step 1 has
 // no other source and records no person; attribution comes with Step 6.
@@ -9,6 +12,10 @@ const SourcePanel = "panel"
 // DefaultDuplicateWindow is the accepted window for duplicate done events
 // (task state and MQTT contract).
 const DefaultDuplicateWindow = 60 * time.Second
+
+// ErrUnknownTask means a completion names a task that does not exist. The
+// task state and MQTT contract rejects such a done event and persists nothing.
+var ErrUnknownTask = errors.New("unknown task")
 
 // Completion is a fact: the task was done at this instant (FR-006).
 type Completion struct {
