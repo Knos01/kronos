@@ -1,0 +1,30 @@
+# Example collection calendar for the Kronos backend (FR-008, OD-006). Copy it,
+# fill in the municipal calendar for your zone, and point KRONOS_CALENDAR_FILE
+# at the copy. The real file is private configuration and is never committed
+# (OD-020). The dates below are fictional.
+#
+#   time_zone    the household's time zone; collection times are wall-clock
+#                times there, also across a clock change (AD-009)
+#   due_time     the task turns red at this time on the evening before each
+#                collection (OD-005); it turns yellow yellow_threshold earlier,
+#                as set in the task file (7h gives 12:00)
+#   valid_from   first and last day this calendar covers (FR-060); outside
+#   valid_until  them no collection is computed
+#   collections  one entry for each calendar task in the task file, by task ID:
+#     weekdays   regular collection days: monday ... sunday
+#     dates      extra collection days, YYYY-MM-DD, for a calendar that is not
+#                weekly
+#     moves      a collection moved, for example by a public holiday (FR-010):
+#                from the regular day to the new one
+
+time_zone: Europe/Rome
+due_time: "19:00"
+valid_from: 2027-01-01
+valid_until: 2027-12-31
+
+collections:
+  collect-paper:
+    weekdays: [tuesday]
+    moves:
+      - from: 2027-01-05
+        to: 2027-01-07

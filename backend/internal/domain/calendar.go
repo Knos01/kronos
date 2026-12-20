@@ -124,7 +124,7 @@ func (r CollectionRules) valid(day Date) bool {
 	return !day.before(r.ValidFrom) && !r.ValidUntil.before(day)
 }
 
-// Calendar RED stub.
+// Calendar holds the collection schedule of each calendar task, by task ID.
 type Calendar map[string]CollectionSchedule
 
 // ClockTime is a wall-clock time of day.

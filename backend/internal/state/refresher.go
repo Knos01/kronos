@@ -37,6 +37,7 @@ const changeBuffer = 16
 type Refresher struct {
 	tasks       Tasks
 	completions Completions
+	calendar    domain.Calendar
 	now         func() time.Time
 	logger      *slog.Logger
 	published   map[string]domain.TaskState
@@ -49,6 +50,7 @@ func NewRefresher(tasks Tasks, completions Completions, calendar domain.Calendar
 	return &Refresher{
 		tasks:       tasks,
 		completions: completions,
+		calendar:    calendar,
 		now:         now,
 		logger:      logger,
 		published:   make(map[string]domain.TaskState),
@@ -109,9 +111,9 @@ func (r *Refresher) refresh(ctx context.Context, publisher Publisher, task domai
 		r.logFailure(ctx, "state_refresh_failed", task.ID, err)
 		return
 	}
-	state, ok := domain.CurrentState(task, nil, latest, now)
+	state, ok := domain.CurrentState(task, r.calendar, latest, now)
 	if !ok || r.published[task.ID] == state {
-		return // a calendar task (no rules yet), or nothing changed
+		return // no collection left for a calendar task, or nothing changed
 	}
 	if err := publisher.PublishState(task.ID, state); err != nil {
 		r.logger.Error("state_publish_failed", "task_id", task.ID, "state", string(state), "error", err)

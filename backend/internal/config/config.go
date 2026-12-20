@@ -1,19 +1,15 @@
 // Package config reads the backend's settings: runtime settings and secrets
-// from environment variables, and the task list from a YAML file whose path
-// is one of those variables (AD-017).
+// from environment variables, and the task list and collection calendar from
+// YAML files whose paths are among those variables (AD-017).
 package config
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
-	"io"
-	"os"
 	"strings"
 	"time"
 
 	"github.com/Knos01/kronos/backend/internal/domain"
-	"go.yaml.in/yaml/v3"
 )
 
 // Config holds the backend's runtime settings.
@@ -23,7 +19,7 @@ type Config struct {
 	MQTTUsername string // KRONOS_MQTT_USERNAME, optional
 	MQTTPassword string // KRONOS_MQTT_PASSWORD, optional, secret
 	TasksFile    string // KRONOS_TASKS_FILE, required
-	CalendarFile string // RED stub
+	CalendarFile string // KRONOS_CALENDAR_FILE, required only for calendar tasks
 }
 
 // FromEnv reads the settings with getenv, normally os.Getenv. It reports
@@ -36,6 +32,7 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		MQTTUsername: getenv("KRONOS_MQTT_USERNAME"),
 		MQTTPassword: getenv("KRONOS_MQTT_PASSWORD"),
 		TasksFile:    getenv("KRONOS_TASKS_FILE"),
+		CalendarFile: getenv("KRONOS_CALENDAR_FILE"),
 	}
 	required := []struct{ name, value string }{
 		{"KRONOS_DATABASE_URL", config.DatabaseURL},
@@ -70,23 +67,9 @@ type taskEntry struct {
 // LoadTasks reads and checks the task file. Any mistake stops the backend
 // at start-up, with the task and field named in the error.
 func LoadTasks(path string) ([]domain.Task, error) {
-	content, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("read task file: %w", err)
-	}
-	if len(bytes.TrimSpace(content)) == 0 {
-		return nil, fmt.Errorf("task file %s is empty", path)
-	}
-	decoder := yaml.NewDecoder(bytes.NewReader(content))
-	decoder.KnownFields(true) // a misspelt field is an error, not ignored
 	var file tasksFile
-	if err := decoder.Decode(&file); err != nil {
-		return nil, fmt.Errorf("parse task file %s: %w", path, err)
-	}
-	// A second document after "---" would otherwise be ignored silently.
-	var extra yaml.Node
-	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("task file %s must hold one YAML document", path)
+	if err := decodeStrictYAML(path, "task file", &file); err != nil {
+		return nil, err
 	}
 	if len(file.Tasks) == 0 {
 		return nil, fmt.Errorf("task file %s has no tasks", path)
