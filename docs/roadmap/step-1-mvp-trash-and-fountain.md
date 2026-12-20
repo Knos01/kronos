@@ -166,6 +166,8 @@ Records so far (no exit criterion assessed yet):
   collection days, holiday moves and the evening-before due time in Go, then
   the calendar file and calendar task states end to end, tested on Windows
   (2026-12-20).
+- [Increment 1.5 notifications](records/step-1/increment-1.5-notifications.md):
+  the OD-008 notification policy in Go, tested on Windows (2026-12-20).
 
 Required for exit: exact commands, revision, environment (Mac, home server, or Oracle,
 versions), real or fake boundary for each test, test counts from the runner,
