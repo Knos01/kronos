@@ -32,3 +32,20 @@ change.
 
 **Not verified:** grouping several messages into one (OD-032, open);
 delivery and the notification log.
+
+**After the agent review:** each notification now carries the due time of
+its red period, and `Owed` counts only the messages of the same task and red
+period, so an earlier period or another task can never hide a message owed
+now. New tests: those two cases, the start of the quiet hours at 22:00, and
+FR-012's own check (QA-005): over 5 days, minute by minute, for due times
+before both 2027 clock changes and at 19:00, 21:59, 23:00 and 07:59, there is
+one first message, at most one message a day, none in the quiet hours, and
+reminders at 19:00 local time. RED at `91541b4`: 6 of the 7 notification
+tests fail (the due time missing from the owed messages, and the earlier
+period hiding the first message); the bound test passes, because the
+existing behavior already met the bound. GREEN: `ok`, 24 top-level
+tests in `internal/domain`.
+
+"No reminder on the day of the first message" is a product choice, not what
+the "1 + 1 per day" bound requires; it is in OD-034 for the owner, together
+with reminders for collection tasks.
