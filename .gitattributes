@@ -7,3 +7,7 @@
 # Windows scripts need CRLF; the Gradle wrapper jar is binary.
 *.bat text eol=crlf
 *.jar binary
+
+# Language statistics on GitHub: the documentation checker is repository
+# tooling, not part of the product, so it does not count as project code.
+scripts/** linguist-detectable=false
