@@ -122,7 +122,7 @@ func assertDays(t *testing.T, got []Date, err error, want []Date) {
 	}
 }
 
-// collectionAt is the paper collection of the example: moved from Tuesday
+// paperCollection is the paper collection of the example: moved from Tuesday
 // 5 January to Thursday 7 January, then Tuesday 12 and 19 January, plus
 // Monday 29 March, the day after the 2027 spring clock change. Due at 19:00
 // the evening before, yellow from 12:00 (OD-005).
