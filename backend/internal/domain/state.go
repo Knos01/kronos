@@ -29,11 +29,23 @@ func StateAt(now, due time.Time, yellowThreshold time.Duration) TaskState {
 
 // CurrentState derives the state of task at now from its latest effective
 // completion (nil if it was never done), as AD-009 asks: the state is never
-// stored. It returns false for a calendar task, whose due time needs the
-// collection calendar (increment 1.4).
-func CurrentState(task Task, latest *Completion, now time.Time) (TaskState, bool) {
-	if task.Schedule != ScheduleInterval {
-		return "", false
+// stored. A calendar task follows its schedule in calendar. With no
+// collection left it is up to date until the calendar's last valid day, and
+// has no state after it (FR-060) or without a schedule.
+func CurrentState(task Task, calendar Calendar, latest *Completion, now time.Time) (TaskState, bool) {
+	if task.Schedule == ScheduleCalendar {
+		schedule, ok := calendar[task.ID]
+		if !ok {
+			return "", false
+		}
+		due, ok := schedule.DueTime(latest, now)
+		if !ok {
+			if schedule.ValidAt(now) {
+				return UpToDate, true
+			}
+			return "", false
+		}
+		return StateAt(now, due, task.YellowThreshold), true
 	}
 	var lastCompletedAt time.Time
 	if latest != nil {

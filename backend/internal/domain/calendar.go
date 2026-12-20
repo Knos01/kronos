@@ -124,6 +124,9 @@ func (r CollectionRules) valid(day Date) bool {
 	return !day.before(r.ValidFrom) && !r.ValidUntil.before(day)
 }
 
+// Calendar holds the collection schedule of each calendar task, by task ID.
+type Calendar map[string]CollectionSchedule
+
 // ClockTime is a wall-clock time of day.
 type ClockTime struct{ Hour, Minute int }
 
@@ -134,6 +137,8 @@ type CollectionSchedule struct {
 	Days     []Date // in order, as CollectionRules.Days returns them
 	DueAt    ClockTime
 	Location *time.Location
+	// ValidUntil is the calendar's last valid day (FR-060).
+	ValidUntil Date
 }
 
 // DueTime returns the due time of the collection the household is working
@@ -151,6 +156,12 @@ func (s CollectionSchedule) DueTime(latest *Completion, now time.Time) (time.Tim
 		return time.Time{}, false
 	}
 	return s.Days[next].addDays(-1).at(s.DueAt, s.Location), true
+}
+
+// ValidAt reports whether instant falls on or before the calendar's last
+// valid day, in the schedule's location.
+func (s CollectionSchedule) ValidAt(instant time.Time) bool {
+	return instant.Before(s.ValidUntil.addDays(1).at(ClockTime{}, s.Location))
 }
 
 // firstNotEndedAt is the index of the first collection day that has not ended

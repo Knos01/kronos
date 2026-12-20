@@ -109,7 +109,7 @@ that touches the backend.
 | Static checks | `go vet ./...` | No output |
 | Build | `go build ./...` | No output; writes `kronos` (`kronos.exe` on Windows) in `backend/`, ignored by git |
 | Tests | `go test ./...` | `ok` for each package with tests |
-| Run locally | `go run ./cmd/kronos` with the variables below | JSON lines `backend_started`, `mqtt_connected`, `backend_ready` (with the task count), and one `state_published` per interval task; Ctrl+C prints `backend_stopped`. A missing variable prints `backend_failed` naming it, and exit code 1 |
+| Run locally | `go run ./cmd/kronos` with the variables below | JSON lines `backend_started`, `mqtt_connected`, `backend_ready` (with the task count), and one `state_published` per task; Ctrl+C prints `backend_stopped`. A missing variable prints `backend_failed` naming it, and exit code 1 |
 
 `go test ./...` includes integration tests against real PostgreSQL
 (`internal/store`, testcontainers-go, OD-013). They need Docker running; without
@@ -129,8 +129,9 @@ The backend reads its settings from environment variables (AD-017):
 | `KRONOS_MQTT_USERNAME` | no | `backend` | Broker user; empty for a broker without logins |
 | `KRONOS_MQTT_PASSWORD` | no | the `MQTT_BACKEND_PASSWORD` of `infra/.env` | Broker password |
 | `KRONOS_TASKS_FILE` | yes | `config/tasks.example.yaml` | The task file; [`backend/config/tasks.example.yaml`](../backend/config/tasks.example.yaml) documents its format. The real one is private configuration. |
+| `KRONOS_CALENDAR_FILE` | only with calendar tasks | `config/calendar.example.yaml` | The collection calendar; [`backend/config/calendar.example.yaml`](../backend/config/calendar.example.yaml) documents its format. The real one is private configuration, updated every year. |
 
-At start-up the backend checks the task file, applies the migrations, copies
+At start-up the backend checks the task file and the calendar, applies the migrations, copies
 the tasks into the database (new tasks are added and changed ones updated;
 none is deleted), and connects to the broker. **Verified 2026-12-20** on
 Windows against throwaway PostgreSQL and Mosquitto containers without broker

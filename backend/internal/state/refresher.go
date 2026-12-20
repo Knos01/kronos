@@ -37,21 +37,25 @@ const changeBuffer = 16
 type Refresher struct {
 	tasks       Tasks
 	completions Completions
+	calendar    domain.Calendar
 	now         func() time.Time
 	logger      *slog.Logger
 	published   map[string]domain.TaskState
+	expired     map[string]bool // calendar tasks already logged as expired
 	changed     chan struct{}
 }
 
 // NewRefresher returns a refresher that has published nothing yet, so its
 // first refresh publishes every state.
-func NewRefresher(tasks Tasks, completions Completions, now func() time.Time, logger *slog.Logger) *Refresher {
+func NewRefresher(tasks Tasks, completions Completions, calendar domain.Calendar, now func() time.Time, logger *slog.Logger) *Refresher {
 	return &Refresher{
 		tasks:       tasks,
 		completions: completions,
+		calendar:    calendar,
 		now:         now,
 		logger:      logger,
 		published:   make(map[string]domain.TaskState),
+		expired:     make(map[string]bool),
 		changed:     make(chan struct{}, changeBuffer),
 	}
 }
@@ -109,9 +113,20 @@ func (r *Refresher) refresh(ctx context.Context, publisher Publisher, task domai
 		r.logFailure(ctx, "state_refresh_failed", task.ID, err)
 		return
 	}
-	state, ok := domain.CurrentState(task, latest, now)
-	if !ok || r.published[task.ID] == state {
-		return // a calendar task (no rules yet), or nothing changed
+	state, ok := domain.CurrentState(task, r.calendar, latest, now)
+	if !ok {
+		// Only a calendar task past its calendar's last valid day gets here
+		// (the loader gives every calendar task a schedule).
+		// The panel keeps the last state it got (a known limit); the log
+		// tells the household to load the next calendar (FR-060).
+		if !r.expired[task.ID] {
+			r.expired[task.ID] = true
+			r.logger.Warn("calendar_expired", "task_id", task.ID)
+		}
+		return
+	}
+	if r.published[task.ID] == state {
+		return // nothing changed
 	}
 	if err := publisher.PublishState(task.ID, state); err != nil {
 		r.logger.Error("state_publish_failed", "task_id", task.ID, "state", string(state), "error", err)

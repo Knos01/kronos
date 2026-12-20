@@ -12,6 +12,9 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	// The time zone rules are built in, so a minimal container needs no
+	// time zone files for Europe/Rome.
+	_ "time/tzdata"
 
 	"github.com/Knos01/kronos/backend/internal/config"
 	"github.com/Knos01/kronos/backend/internal/mqtt"
@@ -46,9 +49,13 @@ func main() {
 func run(ctx context.Context, logger *slog.Logger, settings config.Config) error {
 	logger.Info("backend_started")
 
-	// The task file is checked first, so a mistake in it stops the backend
-	// before it touches the database or the broker.
+	// The task and calendar files are checked first, so a mistake in them
+	// stops the backend before it touches the database or the broker.
 	tasks, err := config.LoadTasks(settings.TasksFile)
+	if err != nil {
+		return err
+	}
+	calendar, err := config.LoadCalendar(settings.CalendarFile, tasks)
 	if err != nil {
 		return err
 	}
@@ -65,7 +72,7 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config) error
 		return err
 	}
 
-	states := state.NewRefresher(db, db, time.Now, logger)
+	states := state.NewRefresher(db, db, calendar, time.Now, logger)
 	handler := mqtt.NewDoneHandler(db, time.Now, logger, states.TaskChanged)
 	// The subscriber gets a context that the shutdown signal does not cancel.
 	// On Ctrl+C or SIGTERM ctx is cancelled before Close at the end of run;

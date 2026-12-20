@@ -6,8 +6,8 @@
 #   id                [a-z0-9-]+, also used in the MQTT topics home/task/{id}/...
 #   name              shown in notifications
 #   schedule          interval (due a fixed time after the latest completion)
-#                     or calendar (due before a collection day; the dates
-#                     come with the collection calendar, increment 1.4)
+#                     or calendar (due the evening before each collection
+#                     day in the calendar file, KRONOS_CALENDAR_FILE)
 #   interval          interval tasks only, a duration such as 72h (elapsed
 #                     time, AD-009)
 #   yellow_threshold  how long before the due time the task turns yellow
