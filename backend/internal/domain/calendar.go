@@ -85,10 +85,16 @@ func (r CollectionRules) Days() ([]Date, error) {
 		}
 		days[day] = true
 	}
+	targets := map[Date]bool{}
+	for _, move := range r.Moves {
+		targets[move.To] = true
+	}
 	movedFrom := map[Date]bool{}
 	movedTo := map[Date]bool{}
 	for _, move := range r.Moves {
 		switch {
+		case !days[move.From] && targets[move.From]:
+			return nil, fmt.Errorf("move from %s: moves cannot be chained", move.From)
 		case !days[move.From]:
 			return nil, fmt.Errorf("move from %s: not a collection day", move.From)
 		case movedFrom[move.From]:
