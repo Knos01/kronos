@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Knos01/kronos/backend/internal/domain"
 	paho "github.com/eclipse/paho.mqtt.golang"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
@@ -145,4 +146,36 @@ func TestSubscriberIgnoresARetainedDone(t *testing.T) {
 	// The broker sends the retained message first, so if it were handled it
 	// would arrive before this one.
 	expectTopic(t, topics, "home/task/fountain/done")
+}
+
+// TestPublishStateIsRetainedForLaterSubscribers is the contract's reconnect
+// case: a panel that subscribes after the publish still gets the state.
+func TestPublishStateIsRetainedForLaterSubscribers(t *testing.T) {
+	subscriber, _ := startSubscriber(t, newClientID("publish"))
+	defer subscriber.Close()
+	t.Cleanup(func() { publish(t, "home/task/publish-test/state", true, "") })
+
+	if err := subscriber.PublishState("publish-test", domain.DueSoon); err != nil {
+		t.Fatalf("PublishState: %v", err)
+	}
+
+	received := make(chan paho.Message, 1)
+	panel := paho.NewClient(paho.NewClientOptions().AddBroker(testBrokerURL).SetClientID(newClientID("panel")))
+	if token := panel.Connect(); !token.WaitTimeout(5*time.Second) || token.Error() != nil {
+		t.Fatalf("panel connect: %v", token.Error())
+	}
+	defer panel.Disconnect(250)
+	token := panel.Subscribe("home/task/publish-test/state", 1, func(_ paho.Client, m paho.Message) { received <- m })
+	if !token.WaitTimeout(5*time.Second) || token.Error() != nil {
+		t.Fatalf("panel subscribe: %v", token.Error())
+	}
+
+	select {
+	case m := <-received:
+		if string(m.Payload()) != "due_soon" || !m.Retained() || m.Qos() != 1 {
+			t.Errorf("got payload %q, retained %v, QoS %d; want \"due_soon\", retained, QoS 1", m.Payload(), m.Retained(), m.Qos())
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no retained state within 5 s")
+	}
 }

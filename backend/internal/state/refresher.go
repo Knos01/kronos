@@ -1,0 +1,135 @@
+// Package state keeps the retained task states on the broker in step with
+// the stored facts. It recomputes every task's state and publishes only the
+// states that changed since the last publish (AD-009: the state is derived,
+// and the last published one is kept in memory only).
+package state
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"github.com/Knos01/kronos/backend/internal/domain"
+)
+
+// Tasks reads the task list.
+type Tasks interface {
+	Tasks(ctx context.Context) ([]domain.Task, error)
+}
+
+// Completions reads a task's latest effective completion.
+type Completions interface {
+	LatestCompletion(ctx context.Context, taskID string) (*domain.Completion, error)
+}
+
+// Publisher sends a task's state to the broker.
+type Publisher interface {
+	PublishState(taskID string, state domain.TaskState) error
+}
+
+// changeBuffer is how many completion notices wait for the refresh loop.
+// More are dropped: they all ask for the same refresh, and the periodic
+// refresh catches up anyway.
+const changeBuffer = 16
+
+// Refresher recomputes and publishes task states. RefreshAll and Run must
+// not run at the same time; TaskChanged may be called from any goroutine.
+type Refresher struct {
+	tasks       Tasks
+	completions Completions
+	now         func() time.Time
+	logger      *slog.Logger
+	published   map[string]domain.TaskState
+	changed     chan struct{}
+}
+
+// NewRefresher returns a refresher that has published nothing yet, so its
+// first refresh publishes every state.
+func NewRefresher(tasks Tasks, completions Completions, now func() time.Time, logger *slog.Logger) *Refresher {
+	return &Refresher{
+		tasks:       tasks,
+		completions: completions,
+		now:         now,
+		logger:      logger,
+		published:   make(map[string]domain.TaskState),
+		changed:     make(chan struct{}, changeBuffer),
+	}
+}
+
+// TaskChanged asks the running loop for a refresh, for example after a
+// stored completion. It never blocks.
+func (r *Refresher) TaskChanged(taskID string) {
+	select {
+	case r.changed <- struct{}{}:
+	default: // a refresh is already pending
+	}
+}
+
+// Run refreshes at once, then after every TaskChanged and every interval
+// (which catches the clock moving a task to due soon or overdue), until ctx
+// is cancelled.
+func (r *Refresher) Run(ctx context.Context, publisher Publisher, every time.Duration) {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	r.RefreshAll(ctx, publisher)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-r.changed:
+		case <-ticker.C:
+		}
+		// select picks at random when a nudge and the shutdown are both
+		// ready; a refresh with a cancelled ctx would only log failures.
+		if ctx.Err() != nil {
+			return
+		}
+		r.RefreshAll(ctx, publisher)
+	}
+}
+
+// RefreshAll recomputes every task's state and publishes the changed ones.
+// Failures are logged; a state that was not published is tried again on the
+// next refresh.
+func (r *Refresher) RefreshAll(ctx context.Context, publisher Publisher) {
+	tasks, err := r.tasks.Tasks(ctx)
+	if err != nil {
+		r.logFailure(ctx, "state_refresh_failed", "", err)
+		return
+	}
+	now := r.now()
+	for _, task := range tasks {
+		r.refresh(ctx, publisher, task, now)
+	}
+}
+
+func (r *Refresher) refresh(ctx context.Context, publisher Publisher, task domain.Task, now time.Time) {
+	latest, err := r.completions.LatestCompletion(ctx, task.ID)
+	if err != nil {
+		r.logFailure(ctx, "state_refresh_failed", task.ID, err)
+		return
+	}
+	state, ok := domain.CurrentState(task, latest, now)
+	if !ok || r.published[task.ID] == state {
+		return // a calendar task (no rules yet), or nothing changed
+	}
+	if err := publisher.PublishState(task.ID, state); err != nil {
+		r.logger.Error("state_publish_failed", "task_id", task.ID, "state", string(state), "error", err)
+		return
+	}
+	r.published[task.ID] = state
+	r.logger.Info("state_published", "task_id", task.ID, "state", string(state))
+}
+
+// logFailure logs a failed read, unless the backend is shutting down: then
+// the failure is only the cancelled context, not a problem to report.
+func (r *Refresher) logFailure(ctx context.Context, event, taskID string, err error) {
+	if ctx.Err() != nil {
+		return
+	}
+	if taskID == "" {
+		r.logger.Error(event, "error", err)
+		return
+	}
+	r.logger.Error(event, "task_id", taskID, "error", err)
+}

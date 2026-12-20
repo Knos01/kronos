@@ -1,0 +1,253 @@
+package state
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/Knos01/kronos/backend/internal/domain"
+)
+
+var created = time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
+
+// The fakes below stand in for the store and the broker client, which have
+// their own tests against real PostgreSQL and Mosquitto.
+
+type fakeStore struct {
+	mu        sync.Mutex
+	tasks     []domain.Task
+	latest    map[string]*domain.Completion
+	failTasks error
+}
+
+func (f *fakeStore) Tasks(context.Context) ([]domain.Task, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.tasks, f.failTasks
+}
+
+func (f *fakeStore) LatestCompletion(_ context.Context, taskID string) (*domain.Completion, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.latest[taskID], nil
+}
+
+func (f *fakeStore) complete(taskID string, at time.Time) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.latest[taskID] = &domain.Completion{TaskID: taskID, CompletedAt: at, Source: domain.SourcePanel}
+}
+
+type fakePublisher struct {
+	mu        sync.Mutex
+	published []string // "task=state"
+	fail      error
+	notify    chan struct{}
+}
+
+func (f *fakePublisher) PublishState(taskID string, state domain.TaskState) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.fail != nil {
+		return f.fail
+	}
+	f.published = append(f.published, taskID+"="+string(state))
+	if f.notify != nil {
+		f.notify <- struct{}{}
+	}
+	return nil
+}
+
+func (f *fakePublisher) take() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	got := f.published
+	f.published = nil
+	return got
+}
+
+type fakeClock struct {
+	mu  sync.Mutex
+	now time.Time
+}
+
+func (c *fakeClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *fakeClock) set(now time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = now
+}
+
+type refresherUnderTest struct {
+	refresher *Refresher
+	store     *fakeStore
+	publisher *fakePublisher
+	clock     *fakeClock
+	logs      *bytes.Buffer
+}
+
+// newRefresherUnderTest has an interval task (72 h, yellow 12 h before) and
+// a calendar task, both created on 1 December at 08:00 UTC.
+func newRefresherUnderTest(t *testing.T) refresherUnderTest {
+	t.Helper()
+	store := &fakeStore{
+		tasks: []domain.Task{
+			{ID: "fountain", Schedule: domain.ScheduleInterval, Interval: 72 * time.Hour, YellowThreshold: 12 * time.Hour, CreatedAt: created},
+			{ID: "collect-paper", Schedule: domain.ScheduleCalendar, YellowThreshold: 7 * time.Hour, CreatedAt: created},
+		},
+		latest: map[string]*domain.Completion{},
+	}
+	clock := &fakeClock{now: created.Add(time.Hour)}
+	logs := &bytes.Buffer{}
+	refresher := NewRefresher(store, store, clock.Now, slog.New(slog.NewJSONHandler(logs, nil)))
+	return refresherUnderTest{refresher: refresher, store: store, publisher: &fakePublisher{}, clock: clock, logs: logs}
+}
+
+func assertPublished(t *testing.T, got []string, want ...string) {
+	t.Helper()
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("published %v, want %v", got, want)
+	}
+}
+
+func TestRefreshAllPublishesEveryIntervalTaskOnce(t *testing.T) {
+	r := newRefresherUnderTest(t)
+
+	r.refresher.RefreshAll(context.Background(), r.publisher)
+	assertPublished(t, r.publisher.take(), "fountain=up_to_date")
+
+	r.refresher.RefreshAll(context.Background(), r.publisher)
+	assertPublished(t, r.publisher.take()) // unchanged: nothing
+}
+
+func TestRefreshAllPublishesOnlyChangedStates(t *testing.T) {
+	r := newRefresherUnderTest(t)
+	r.refresher.RefreshAll(context.Background(), r.publisher)
+	r.publisher.take()
+
+	r.clock.set(created.Add(60 * time.Hour)) // yellow threshold reached
+	r.refresher.RefreshAll(context.Background(), r.publisher)
+	assertPublished(t, r.publisher.take(), "fountain=due_soon")
+
+	r.clock.set(created.Add(72 * time.Hour)) // due time reached
+	r.refresher.RefreshAll(context.Background(), r.publisher)
+	assertPublished(t, r.publisher.take(), "fountain=overdue")
+
+	r.store.complete("fountain", r.clock.Now())
+	r.refresher.RefreshAll(context.Background(), r.publisher)
+	assertPublished(t, r.publisher.take(), "fountain=up_to_date")
+}
+
+// TestRefreshAllRetriesAFailedPublish: a state the broker did not take is
+// not remembered as published, so the next refresh sends it again.
+func TestRefreshAllRetriesAFailedPublish(t *testing.T) {
+	r := newRefresherUnderTest(t)
+	r.publisher.fail = errors.New("not connected")
+
+	r.refresher.RefreshAll(context.Background(), r.publisher)
+	if !strings.Contains(r.logs.String(), `"msg":"state_publish_failed"`) {
+		t.Errorf("logs = %s, want state_publish_failed", r.logs)
+	}
+
+	r.publisher.fail = nil
+	r.refresher.RefreshAll(context.Background(), r.publisher)
+	assertPublished(t, r.publisher.take(), "fountain=up_to_date")
+}
+
+func TestRefreshAllLogsAStoreFailure(t *testing.T) {
+	r := newRefresherUnderTest(t)
+	r.store.failTasks = errors.New("connection refused")
+
+	r.refresher.RefreshAll(context.Background(), r.publisher)
+
+	assertPublished(t, r.publisher.take())
+	if !strings.Contains(r.logs.String(), `"msg":"state_refresh_failed"`) {
+		t.Errorf("logs = %s, want state_refresh_failed", r.logs)
+	}
+}
+
+func waitForPublish(t *testing.T, publisher *fakePublisher) {
+	t.Helper()
+	select {
+	case <-publisher.notify:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no publish within 5 s")
+	}
+}
+
+// TestRunPublishesAtStartAndAfterACompletion drives the loop the backend
+// runs: a refresh at start, then one for each stored completion, without
+// waiting for the periodic tick.
+func TestRunPublishesAtStartAndAfterACompletion(t *testing.T) {
+	r := newRefresherUnderTest(t)
+	r.clock.set(created.Add(80 * time.Hour)) // overdue
+	r.publisher.notify = make(chan struct{}, 10)
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() {
+		r.refresher.Run(ctx, r.publisher, time.Hour) // the tick never fires here
+		close(stopped)
+	}()
+
+	waitForPublish(t, r.publisher)
+	assertPublished(t, r.publisher.take(), "fountain=overdue")
+
+	r.store.complete("fountain", r.clock.Now())
+	r.refresher.TaskChanged("fountain")
+	waitForPublish(t, r.publisher)
+	assertPublished(t, r.publisher.take(), "fountain=up_to_date")
+
+	cancel()
+	select {
+	case <-stopped:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run did not stop within 5 s of cancel")
+	}
+}
+
+func TestRunRefreshesOnEveryTick(t *testing.T) {
+	r := newRefresherUnderTest(t)
+	r.publisher.notify = make(chan struct{}, 10)
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() {
+		r.refresher.Run(ctx, r.publisher, 20*time.Millisecond)
+		close(stopped)
+	}()
+	defer func() { cancel(); <-stopped }()
+
+	waitForPublish(t, r.publisher)
+	r.publisher.take()
+	r.clock.set(created.Add(60 * time.Hour)) // only the clock moves
+	waitForPublish(t, r.publisher)
+	assertPublished(t, r.publisher.take(), "fountain=due_soon")
+}
+
+// TestTaskChangedNeverBlocks: the MQTT handler calls it, and a blocked
+// handler would stop all MQTT traffic.
+func TestTaskChangedNeverBlocks(t *testing.T) {
+	r := newRefresherUnderTest(t)
+	done := make(chan struct{})
+	go func() {
+		for i := 0; i < 1000; i++ { // far more than the buffer, with no Run
+			r.refresher.TaskChanged("fountain")
+		}
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("TaskChanged blocked")
+	}
+}

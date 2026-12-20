@@ -26,3 +26,19 @@ func StateAt(now, due time.Time, yellowThreshold time.Duration) TaskState {
 		return UpToDate
 	}
 }
+
+// CurrentState derives the state of task at now from its latest effective
+// completion (nil if it was never done), as AD-009 asks: the state is never
+// stored. It returns false for a calendar task, whose due time needs the
+// collection calendar (increment 1.4).
+func CurrentState(task Task, latest *Completion, now time.Time) (TaskState, bool) {
+	if task.Schedule != ScheduleInterval {
+		return "", false
+	}
+	var lastCompletedAt time.Time
+	if latest != nil {
+		lastCompletedAt = latest.CompletedAt
+	}
+	due := IntervalSchedule{Interval: task.Interval}.DueTime(lastCompletedAt, task.CreatedAt)
+	return StateAt(now, due, task.YellowThreshold), true
+}

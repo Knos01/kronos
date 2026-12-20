@@ -109,7 +109,7 @@ that touches the backend.
 | Static checks | `go vet ./...` | No output |
 | Build | `go build ./...` | No output; writes `kronos` (`kronos.exe` on Windows) in `backend/`, ignored by git |
 | Tests | `go test ./...` | `ok` for each package with tests |
-| Run locally | `go run ./cmd/kronos` with the variables below | JSON lines `backend_started`, `mqtt_connected`, `backend_ready` (with the task count); Ctrl+C prints `backend_stopped`. A missing variable prints `backend_failed` naming it, and exit code 1 |
+| Run locally | `go run ./cmd/kronos` with the variables below | JSON lines `backend_started`, `mqtt_connected`, `backend_ready` (with the task count), and one `state_published` per interval task; Ctrl+C prints `backend_stopped`. A missing variable prints `backend_failed` naming it, and exit code 1 |
 
 `go test ./...` includes integration tests against real PostgreSQL
 (`internal/store`, testcontainers-go, OD-013). They need Docker running; without

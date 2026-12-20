@@ -1,7 +1,7 @@
 // Command kronos is the Kronos backend. It reads its settings and task file,
-// brings the database schema up to date, and stores the done events that
-// panels publish over MQTT (AD-017). State publishing and the scheduler are
-// added by later pull requests.
+// brings the database schema up to date, stores the done events that panels
+// publish over MQTT, and keeps each task's retained state on the broker
+// current (AD-017). Notifications are added by later pull requests.
 package main
 
 import (
@@ -15,8 +15,13 @@ import (
 
 	"github.com/Knos01/kronos/backend/internal/config"
 	"github.com/Knos01/kronos/backend/internal/mqtt"
+	"github.com/Knos01/kronos/backend/internal/state"
 	"github.com/Knos01/kronos/backend/internal/store"
 )
+
+// stateRefreshInterval is how often every state is recomputed, so a task
+// turns yellow or red at most this long after the clock reaches the time.
+const stateRefreshInterval = time.Minute
 
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
@@ -60,7 +65,8 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config) error
 		return err
 	}
 
-	handler := mqtt.NewDoneHandler(db, time.Now, logger)
+	states := state.NewRefresher(db, db, time.Now, logger)
+	handler := mqtt.NewDoneHandler(db, time.Now, logger, states.TaskChanged)
 	// The subscriber gets a context that the shutdown signal does not cancel.
 	// On Ctrl+C or SIGTERM ctx is cancelled before the deferred Close below
 	// runs; an event handled in between would fail its database calls, yet
@@ -77,8 +83,17 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config) error
 	// Deferred after db.Close, so it runs first: no event reaches a closed store.
 	defer subscriber.Close()
 
+	// The state loop publishes through the subscriber's connection. It stops
+	// with ctx, and run waits for it before the deferred closes.
+	refreshing := make(chan struct{})
+	go func() {
+		defer close(refreshing)
+		states.Run(ctx, subscriber, stateRefreshInterval)
+	}()
+
 	logger.Info("backend_ready", "tasks", len(tasks))
 	<-ctx.Done()
+	<-refreshing
 	logger.Info("backend_stopped")
 	return nil
 }

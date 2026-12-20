@@ -176,3 +176,42 @@ On Windows, a full `go test ./...` sometimes fails in a package's `TestMain`
 with `rootless Docker is not supported on Windows` while three packages start
 containers at once (2 of 5 runs in the review). The development guide now
 gives `go test -p 1 ./...` for that case.
+
+## 2026-12-20: retained state publishing, Windows PC (owner's machine), run by the agent
+
+**Change verified:** `domain.CurrentState`, `Store.Tasks`,
+`Subscriber.PublishState`, the `onStored` hook of `DoneHandler`, the new
+`internal/state` package (`Refresher`) and its wiring in `cmd/kronos`, on
+branch `feat/step-1-state-publish`. This starts increment 1.5's "scheduler
+publishing retained state" for interval tasks; calendar tasks follow 1.4.
+
+**Environment:** as the runs above.
+
+**Boundary:** `Refresher` tests use a fake store, a fake publisher and a
+fake clock; `PublishState` is tested against real Mosquitto with a separate
+subscriber; `Store.Tasks` against real PostgreSQL; `cmd/kronos` runs the
+whole backend against both and reads the retained state as a panel would.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 ./...` with stub functions (commit `82e2200`) | `FAIL`: `cmd/kronos` (`timed out waiting for the retained state of fountain`); `TestCurrentState` (6 cases); `TestDoneHandlerReportsOnlyStoredCompletions`; `TestPublishStateIsRetainedForLaterSubscribers` (`no retained state within 5 s`); 6 of 7 `internal/state` tests; `TestTasksReadsEveryTaskInIDOrder`. Three tests pass against the stubs because the stubs already do what they check: a calendar task has no state, `TaskChanged` does not block, and a handler without a hook stores the completion |
+| GREEN | `go test -count=1 ./...` after the rebase on `main` (`01bf59e`) | `ok` for all six packages: 2 `cmd/kronos`, 8 config, 8 domain, 14 MQTT, 7 state and 9 store tests |
+| Repeat | `go test -count=5 ./internal/state/` | `ok` |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+Covered: the derived state of an interval task before and after its first
+completion, at both thresholds; no state for a calendar task; tasks read in
+ID order with their schedule type; a retained QoS 1 state received by a
+subscriber that connects afterwards; the hook called only for a stored
+completion; every interval task published once, then only on change;
+due soon and overdue as the clock moves, and up to date after a completion;
+a failed publish retried on the next refresh; a store failure logged; the
+loop publishing at start, after `TaskChanged` and on its tick, and stopping
+on cancel; `TaskChanged` never blocking; end to end, the retained
+`up_to_date` of a new task at start-up.
+
+**Not verified:** the Mac; a real clock transition in the running backend
+(the loop ticks every minute; the transition itself is tested with a fake
+clock); republishing after the broker lost its retained messages (the
+in-memory cache assumes the broker keeps them, which `persistence true` in
+`infra/mosquitto` does).

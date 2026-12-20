@@ -44,8 +44,8 @@ require discovery; this map does not narrow the common core or step-boundary aud
   decisions resolved.
 - Owner direction that authorizes Step 1.
 - Hardware for 1.2 onwards: ordered and delivered by the owner (increment 1.1).
-- Docker and Go on the development machine (AD-017). Versions are recorded in
-  [development](../development.md).
+- Docker and Go on the development machine (AD-017). The Go version is set
+  in `backend/go.mod`.
 
 ## Start decisions
 

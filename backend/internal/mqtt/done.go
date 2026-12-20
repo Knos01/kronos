@@ -22,17 +22,21 @@ type DoneHandler struct {
 	policy      domain.CompletionPolicy
 	now         func() time.Time
 	logger      *slog.Logger
+	onStored    func(taskID string)
 }
 
 // NewDoneHandler returns a handler with the contract's 60-second duplicate
 // window. now gives the receive time: devices send no clock, so the backend
-// timestamps each event when it arrives.
-func NewDoneHandler(completions Completions, now func() time.Time, logger *slog.Logger) *DoneHandler {
+// timestamps each event when it arrives. onStored, if not nil, is called
+// after each stored completion, so the task's state can be republished; it
+// must not block, because it runs on the MQTT client's delivery goroutine.
+func NewDoneHandler(completions Completions, now func() time.Time, logger *slog.Logger, onStored func(taskID string)) *DoneHandler {
 	return &DoneHandler{
 		completions: completions,
 		policy:      domain.NewCompletionPolicy(),
 		now:         now,
 		logger:      logger,
+		onStored:    onStored,
 	}
 }
 
@@ -65,5 +69,8 @@ func (h *DoneHandler) Handle(ctx context.Context, topic string) {
 		h.logger.Error("done_event_failed", "task_id", taskID, "error", err)
 	default:
 		h.logger.Info("done_event_received", "task_id", taskID)
+		if h.onStored != nil {
+			h.onStored(taskID)
+		}
 	}
 }
