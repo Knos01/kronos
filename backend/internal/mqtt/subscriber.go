@@ -1,0 +1,129 @@
+package mqtt
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	paho "github.com/eclipse/paho.mqtt.golang"
+)
+
+// DefaultClientID is the backend's fixed client ID (AD-017). The broker keys
+// the persistent session on it, so it must stay the same across restarts.
+const DefaultClientID = "kronos-backend"
+
+// atLeastOnce is QoS 1, the level of every Kronos topic.
+const atLeastOnce = 1
+
+// connectTimeout bounds the first connection and subscription at start-up.
+const connectTimeout = 10 * time.Second
+
+// handleTimeout bounds the work for one event, such as the database calls.
+const handleTimeout = 10 * time.Second
+
+// Config says how to reach the broker. Username and Password may be empty
+// for a broker without logins.
+type Config struct {
+	BrokerURL string // for example tcp://localhost:1883
+	ClientID  string // DefaultClientID when empty
+	Username  string
+	Password  string
+}
+
+// HandleFunc processes one done event, given its topic.
+type HandleFunc func(ctx context.Context, topic string)
+
+// Subscriber receives done events from the broker.
+type Subscriber struct {
+	client paho.Client
+}
+
+// Start connects to the broker and subscribes to the done events of every
+// task. Events are handled one at a time in arrival order, which also
+// serializes the completions of each task.
+//
+// The session is persistent: while the backend is offline the broker queues
+// QoS 1 done events, and delivers them in order when it reconnects.
+//
+// ctx must live as long as the subscriber: each event is handled with a
+// context derived from it, so cancelling ctx makes all later handling fail.
+// Pass the backend's lifetime context, not a start-up timeout.
+func Start(ctx context.Context, config Config, handle HandleFunc, logger *slog.Logger) (*Subscriber, error) {
+	onMessage := func(_ paho.Client, message paho.Message) {
+		if message.Retained() {
+			// A done is an event, never a state: a retained one would
+			// complete the task again on every reconnect.
+			logger.Warn("done_event_rejected", "reason", "retained", "topic", message.Topic())
+			return
+		}
+		handleCtx, cancel := context.WithTimeout(ctx, handleTimeout)
+		defer cancel()
+		handle(handleCtx, message.Topic())
+	}
+
+	clientID := config.ClientID
+	if clientID == "" {
+		clientID = DefaultClientID
+	}
+	subscribed := make(chan error, 1)
+	options := paho.NewClientOptions().
+		AddBroker(config.BrokerURL).
+		SetClientID(clientID).
+		SetUsername(config.Username).
+		SetPassword(config.Password).
+		SetProtocolVersion(4). // MQTT 3.1.1
+		SetCleanSession(false).
+		SetOrderMatters(true).
+		SetAutoReconnect(true).
+		// Events queued in the session can arrive before the subscription
+		// below is renewed; they have no route yet and come here.
+		SetDefaultPublishHandler(onMessage).
+		SetOnConnectHandler(func(client paho.Client) {
+			token := client.Subscribe(DoneTopicFilter, atLeastOnce, onMessage)
+			token.Wait()
+			if err := token.Error(); err != nil {
+				logger.Error("mqtt_subscribe_failed", "error", err)
+			} else {
+				logger.Info("mqtt_connected")
+			}
+			// Only the first connection waits for this; reconnects drop it.
+			select {
+			case subscribed <- token.Error():
+			default:
+			}
+		}).
+		SetConnectionLostHandler(func(_ paho.Client, err error) {
+			logger.Warn("mqtt_connection_lost", "error", err)
+		})
+
+	client := paho.NewClient(options)
+	token := client.Connect()
+	if !token.WaitTimeout(connectTimeout) {
+		client.Disconnect(0)
+		return nil, errors.New("connect to the MQTT broker: timed out")
+	}
+	if err := token.Error(); err != nil {
+		return nil, fmt.Errorf("connect to the MQTT broker: %w", err)
+	}
+
+	select {
+	case err := <-subscribed:
+		if err != nil {
+			client.Disconnect(0)
+			return nil, fmt.Errorf("subscribe to %s: %w", DoneTopicFilter, err)
+		}
+	case <-time.After(connectTimeout):
+		client.Disconnect(0)
+		return nil, errors.New("subscribe to done events: timed out")
+	}
+	return &Subscriber{client: client}, nil
+}
+
+// Close disconnects without unsubscribing, so the broker keeps the session
+// and queues the done events that arrive until the next start.
+func (s *Subscriber) Close() {
+	const quiesceMillis = 250 // time to finish the work in progress
+	s.client.Disconnect(quiesceMillis)
+}

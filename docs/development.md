@@ -113,8 +113,8 @@ that touches the backend.
 
 `go test ./...` includes integration tests against real PostgreSQL
 (`internal/store`, testcontainers-go, OD-013). They need Docker running; without
-it they fail instead of being skipped. The MQTT tests against real Mosquitto
-arrive with the subscriber pull request.
+it they fail instead of being skipped. The `internal/mqtt` tests run the same
+way against real Mosquitto 2.0.22, with anonymous access in a throwaway broker.
 
 ## Add project-specific development guidance
 
