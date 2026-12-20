@@ -44,8 +44,8 @@ require discovery; this map does not narrow the common core or step-boundary aud
   decisions resolved.
 - Owner direction that authorizes Step 1.
 - Hardware for 1.2 onwards: ordered and delivered by the owner (increment 1.1).
-- Docker and a JDK on the owner's Mac. Versions are recorded in
-  [development](../development.md) when the scaffold exists.
+- Docker and Go on the development machine (AD-017). Versions are recorded in
+  [development](../development.md).
 
 ## Start decisions
 
@@ -118,7 +118,7 @@ uses an injected clock (owner answer, 2026-11-24); since 2026-12-18 in Go
 
 No PWA or REST API (Step 6). No more tasks (Step 2). No enclosure (Step 3).
 No sensors (Steps 4, 5, 7, 8). No offline queue on the panel. No undo beyond the long press.
-No calendar import. No HA. No code merged without the owner's review.
+No calendar import. No HA. No code merged without an agent review, and one-way doors only by the owner or with the owner's explicit permission (AD-018).
 
 ## Exit criteria
 

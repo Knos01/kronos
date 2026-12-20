@@ -1,7 +1,7 @@
 # AD-008: Persistence library and migrations
 
 - Decision status: superseded by [AD-014](AD-014-spring-boot-backend.md) on 2026-11-18
-- Implementation status: planned
+- Implementation status: not applicable (superseded; the Go backend uses pgx and goose, AD-017)
 - Date: 2026-11-15
 - Owner / decision authority: project owner
 - Decide by: not applicable (accepted 2026-11-15)
