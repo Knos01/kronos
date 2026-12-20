@@ -86,7 +86,7 @@ to a place.
    Then render it to a PNG with `-t dark -b "#0d1117"` and look at it: all
    text must stand out from its background in GitHub's dark theme too.
 2. After the PR is opened, the agent cannot look at the page itself: rely on
-   the `mmdc` render above, and ask the owner to glance at the PR page only
+   the renders above, and ask the owner to glance at the PR page only
    if the render could not run. Fix any "Unable to render rich display"
    error reported.
 3. Re-read the diagram against the diff: every node and arrow must exist in
