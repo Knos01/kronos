@@ -96,3 +96,30 @@ index allows one first message per red period; `MarkDelivered` fails with
 most one resend": which undelivered rows to send again (for example only
 today's, for tasks still red, outside the quiet hours) is decided in the
 wiring.
+
+## 2026-12-21: calendar renewal warnings, Windows PC (owner's machine), run by the agent
+
+**Change verified:** `domain.RenewalNotice` and
+`NotificationPolicy.RenewalOwed` (FR-060), on branch
+`feat/step-1-calendar-renewal`. Nothing sends them yet.
+
+**Environment:** Windows 11, Go 1.27.5. **Boundary:** unit tests with an
+injected clock.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 ./internal/domain/` with a stub that owes nothing (commit `cd07ab7`) | `FAIL`: `TestRenewalOwed`, 4 of its 10 cases (the warnings at 30 and 7 days, the late starts); the cases that expect nothing pass, as does the new-calendar test |
+| GREEN | same | `ok`, 26 top-level tests in `internal/domain` |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+Covered, against FR-060's acceptance check: nothing before 30 days; the first
+warning on the 30th day before at 08:00, not in the quiet hours; once; the
+second on the 7th day before; nothing after the last valid day; a warning for
+the old calendar does not count for a new one, which warns only when its own
+end comes near. A backend that was down on the day sends the latest stage it
+has reached, once.
+
+**Not verified:** delivery and the record of sent warnings. The notification
+log's rows belong to a task (`task_id` is required), so renewal warnings need
+their own small table or a change to the log: a schema change, left for the
+wiring PR and the owner.
