@@ -115,8 +115,8 @@ that touches the backend.
 (`internal/store`, testcontainers-go, OD-013). They need Docker running; without
 it they fail instead of being skipped. On Windows, if a package fails in
 `TestMain` with `rootless Docker is not supported on Windows`, rerun with
-`go test -p 1 ./...` so the packages start their containers one at a time. The `internal/mqtt` tests run the same
-way against real Mosquitto 2.0.22, with anonymous access in a throwaway broker,
+`go test -p 1 ./...` so the packages start their containers one at a time.
+The `internal/mqtt` tests run the same way against real Mosquitto 2.0.22, with anonymous access in a throwaway broker,
 and `cmd/kronos` runs the whole backend against both.
 
 The backend reads its settings from environment variables (AD-017):
