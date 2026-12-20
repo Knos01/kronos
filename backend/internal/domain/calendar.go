@@ -158,6 +158,12 @@ func (s CollectionSchedule) DueTime(latest *Completion, now time.Time) (time.Tim
 	return s.Days[next].addDays(-1).at(s.DueAt, s.Location), true
 }
 
+// ValidAt reports whether instant falls on or before the calendar's last
+// valid day, in the schedule's location.
+func (s CollectionSchedule) ValidAt(instant time.Time) bool {
+	return instant.Before(s.ValidUntil.addDays(1).at(ClockTime{}, s.Location))
+}
+
 // firstNotEndedAt is the index of the first collection day that has not ended
 // at instant, or len(s.Days) if all have.
 func (s CollectionSchedule) firstNotEndedAt(instant time.Time) int {

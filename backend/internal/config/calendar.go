@@ -102,7 +102,7 @@ func (f calendarFile) toCalendar(calendarTasks []string) (domain.Calendar, error
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", taskID, err)
 		}
-		calendar[taskID] = domain.CollectionSchedule{Days: days, DueAt: dueAt, Location: location}
+		calendar[taskID] = domain.CollectionSchedule{Days: days, DueAt: dueAt, Location: location, ValidUntil: validUntil}
 	}
 	return calendar, nil
 }
