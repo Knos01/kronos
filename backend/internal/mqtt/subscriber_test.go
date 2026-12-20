@@ -2,6 +2,7 @@ package mqtt
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -53,9 +54,15 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
+// newClientID returns a client ID used by no earlier test or run. The broker
+// keeps a persistent session per client ID after its client disconnects, with
+// its subscription, so a reused ID would receive messages queued by others.
+func newClientID(name string) string {
+	return fmt.Sprintf("test-%s-%d", name, time.Now().UnixNano())
+}
+
 // startSubscriber starts a subscriber whose handler sends every topic it gets
-// to the returned channel. Each test uses its own client ID, so the
-// persistent sessions of different tests never share queued messages.
+// to the returned channel.
 func startSubscriber(t *testing.T, clientID string) (*Subscriber, <-chan string) {
 	t.Helper()
 	topics := make(chan string, 10)
@@ -102,7 +109,7 @@ func expectTopic(t *testing.T, topics <-chan string, want string) {
 }
 
 func TestSubscriberHandsADoneEventToTheHandler(t *testing.T) {
-	subscriber, topics := startSubscriber(t, "test-backend-done")
+	subscriber, topics := startSubscriber(t, newClientID("done"))
 	defer subscriber.Close()
 
 	publishAsPanel(t, "home/task/fountain/done")
@@ -114,12 +121,13 @@ func TestSubscriberHandsADoneEventToTheHandler(t *testing.T) {
 // "backend offline" case: with a persistent session and QoS 1 the broker
 // keeps the done events and delivers them when the backend is back.
 func TestSubscriberGetsDoneEventsQueuedWhileItWasOffline(t *testing.T) {
-	first, _ := startSubscriber(t, "test-backend-restart")
+	clientID := newClientID("restart")
+	first, _ := startSubscriber(t, clientID)
 	first.Close()
 
 	publishAsPanel(t, "home/task/trash/done")
 
-	restarted, topics := startSubscriber(t, "test-backend-restart")
+	restarted, topics := startSubscriber(t, clientID)
 	defer restarted.Close()
 	expectTopic(t, topics, "home/task/trash/done")
 }
@@ -130,7 +138,7 @@ func TestSubscriberIgnoresARetainedDone(t *testing.T) {
 	publish(t, "home/task/retained-by-mistake/done", true, "pressed")
 	t.Cleanup(func() { publish(t, "home/task/retained-by-mistake/done", true, "") })
 
-	subscriber, topics := startSubscriber(t, "test-backend-retained")
+	subscriber, topics := startSubscriber(t, newClientID("retained"))
 	defer subscriber.Close()
 	publishAsPanel(t, "home/task/fountain/done")
 
