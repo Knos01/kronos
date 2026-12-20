@@ -87,9 +87,10 @@ func TestFromEnvKeepsSecretsOutOfErrors(t *testing.T) {
 	}
 }
 
-func writeTasksFile(t *testing.T, content string) string {
+// writeFile writes a task or calendar file into a temporary folder.
+func writeFile(t *testing.T, content string) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "tasks.yaml")
+	path := filepath.Join(t.TempDir(), "config.yaml")
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +98,7 @@ func writeTasksFile(t *testing.T, content string) string {
 }
 
 func TestLoadTasksReadsIntervalAndCalendarTasks(t *testing.T) {
-	path := writeTasksFile(t, `
+	path := writeFile(t, `
 tasks:
   - id: fountain
     name: Refill the fountain
@@ -152,7 +153,7 @@ func TestLoadTasksRejectsInvalidFiles(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			path := writeTasksFile(t, tt.content)
+			path := writeFile(t, tt.content)
 			_, err := LoadTasks(path)
 			if err == nil {
 				t.Fatalf("LoadTasks succeeded, want an error mentioning %q", tt.wantErr)

@@ -32,7 +32,7 @@ func calendarTasks() []domain.Task {
 }
 
 func TestLoadCalendarReadsTheRulesOfEachCollectionTask(t *testing.T) {
-	calendar, err := LoadCalendar(writeTasksFile(t, paperCalendar), calendarTasks())
+	calendar, err := LoadCalendar(writeFile(t, paperCalendar), calendarTasks())
 	if err != nil {
 		t.Fatalf("LoadCalendar: %v", err)
 	}
@@ -75,6 +75,8 @@ func TestLoadCalendarRejectsInvalidFiles(t *testing.T) {
 		{"an unknown field", header + "colour: red\n" + paper, "colour"},
 		{"a second YAML document", header + paper + "---\ncollections: {}\n", "one YAML document"},
 		{"an unknown time zone", strings.Replace(header, "Europe/Rome", "Europe/Atlantis", 1) + paper, "time_zone"},
+		// Local would follow the host, often UTC in a container.
+		{"the host's time zone", strings.Replace(header, "Europe/Rome", "Local", 1) + paper, "time_zone"},
 		{"a due time that is not HH:MM", strings.Replace(header, `"19:00"`, "7pm", 1) + paper, "due_time"},
 		{"a due time past midnight", strings.Replace(header, `"19:00"`, `"24:00"`, 1) + paper, "due_time"},
 		{"a missing validity start", strings.Replace(header, "valid_from: 2027-01-01\n", "", 1) + paper, "valid_from"},
@@ -87,7 +89,7 @@ func TestLoadCalendarRejectsInvalidFiles(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			path := writeTasksFile(t, tt.content)
+			path := writeFile(t, tt.content)
 			_, err := LoadCalendar(path, calendarTasks())
 			if err == nil {
 				t.Fatalf("LoadCalendar succeeded, want an error mentioning %q", tt.wantErr)

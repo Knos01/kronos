@@ -168,6 +168,27 @@ func TestRefreshAllPublishesACalendarTask(t *testing.T) {
 	assertPublished(t, r.publisher.take(), "collect-paper=due_soon")
 }
 
+// TestRefreshAllLogsAnExpiredCalendarOnce: after the calendar's last valid
+// day a calendar task has no state; the household needs a new calendar, so
+// the refresher says so once.
+func TestRefreshAllLogsAnExpiredCalendarOnce(t *testing.T) {
+	r := newRefresherUnderTest(t)
+	calendar := domain.Calendar{"collect-paper": {
+		Days:       []domain.Date{{Year: 2026, Month: time.November, Day: 3}},
+		DueAt:      domain.ClockTime{Hour: 19},
+		Location:   time.UTC,
+		ValidUntil: domain.Date{Year: 2026, Month: time.November, Day: 30},
+	}}
+	refresher := NewRefresher(r.store, r.store, calendar, r.clock.Now, slog.New(slog.NewJSONHandler(r.logs, nil)))
+
+	refresher.RefreshAll(context.Background(), r.publisher)
+	refresher.RefreshAll(context.Background(), r.publisher)
+
+	if got := strings.Count(r.logs.String(), `"msg":"calendar_expired"`); got != 1 {
+		t.Errorf("calendar_expired logged %d times, want once; logs = %s", got, r.logs)
+	}
+}
+
 // TestRefreshAllRetriesAFailedPublish: a state the broker did not take is
 // not remembered as published, so the next refresh sends it again.
 func TestRefreshAllRetriesAFailedPublish(t *testing.T) {
