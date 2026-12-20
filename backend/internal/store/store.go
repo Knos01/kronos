@@ -13,6 +13,7 @@ import (
 
 	"github.com/Knos01/kronos/backend/internal/domain"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" driver that goose uses
 	"github.com/pressly/goose/v3"
@@ -92,7 +93,12 @@ func (s *Store) LatestCompletion(ctx context.Context, taskID string) (*domain.Co
 	return &completion, nil
 }
 
-// SaveCompletion stores an effective completion. The task must exist.
+// foreignKeyViolation is the PostgreSQL error code for a reference to a
+// missing row, here a completion of a task that does not exist.
+const foreignKeyViolation = "23503"
+
+// SaveCompletion stores an effective completion. The task must exist, or the
+// error wraps domain.ErrUnknownTask.
 // PostgreSQL keeps microseconds, so the time is stored in UTC truncated to
 // the microsecond, and LatestCompletion returns exactly that value.
 func (s *Store) SaveCompletion(ctx context.Context, completion domain.Completion) error {
@@ -102,6 +108,10 @@ func (s *Store) SaveCompletion(ctx context.Context, completion domain.Completion
 
 	completedAt := completion.CompletedAt.UTC().Truncate(time.Microsecond)
 	_, err := s.pool.Exec(ctx, statement, completion.TaskID, completedAt, completion.Source)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
+		return fmt.Errorf("save completion of %q: %w", completion.TaskID, domain.ErrUnknownTask)
+	}
 	if err != nil {
 		return fmt.Errorf("save completion of %q: %w", completion.TaskID, err)
 	}

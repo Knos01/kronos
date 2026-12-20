@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"os"
 	"testing"
 	"time"
@@ -133,8 +134,9 @@ func TestSaveCompletionRejectsAnUnknownTask(t *testing.T) {
 	store := openStore(t)
 
 	err := store.SaveCompletion(context.Background(), completionAt(t, "no-such-task", "2026-11-22T09:00:00Z"))
-	if err == nil {
-		t.Error("SaveCompletion of an unknown task succeeded, want an error")
+	// The MQTT handler tells an unknown task from a database failure by this error.
+	if !errors.Is(err, domain.ErrUnknownTask) {
+		t.Errorf("SaveCompletion of an unknown task: error = %v, want domain.ErrUnknownTask", err)
 	}
 }
 

@@ -7,7 +7,7 @@
   details the owner may settle while coding.
 - Authority: project owner
 - Related requirements / journeys / ADRs: FR-003–FR-016, FR-021; J-001–J-010; AD-001, AD-003, AD-009, AD-011
-- Implementation / conformance evidence: none
+- Implementation / conformance evidence: partial, in the [increment 1.3 record](../roadmap/records/step-1/increment-1.3-domain.md). The `done` topic format, the persistent QoS 1 session and the retained-message filter are tested against real Mosquitto; the duplicate window and the unknown task in handler tests with a fake store and in store tests against real PostgreSQL. No end-to-end test joins broker, handler and database yet (the wiring pull request), and no QoS 1 redelivery over the broker is exercised. `state` publishing, `undo` and the firmware are not implemented yet.
 
 ## Purpose and boundary
 
@@ -47,13 +47,13 @@ version of this contract.
 
 | From | Trigger | Guard | To | Effects (in order) |
 | --- | --- | --- | --- | --- |
-| any | effective completion | valid task, not a duplicate | `up_to_date` | 1) insert completion (transaction) 2) recompute 3) publish retained `state` 4) log `done.received` |
+| any | effective completion | valid task, not a duplicate | `up_to_date` | 1) insert completion (transaction) 2) recompute 3) publish retained `state` 4) log `done_event_received` |
 | `up_to_date` | clock reaches due time − yellow threshold | — | `due_soon` | publish retained `state`; no notification |
 | `due_soon` or `up_to_date` | clock reaches due time | — | `overdue` | publish retained `state`; insert a notification-log row; send Telegram; mark it sent |
 | `overdue` | 19:00 daily reminder (OD-008) | still overdue; not in quiet hours 22:00–08:00; at most one per task per day | `overdue` | reminder notification (logged as above) |
 | `overdue` (calendar task) | collection day ended | OD-005 rule | next cycle's state | publish retained `state`; log the missed collection |
-| any | effective `undo` | latest effective completion is less than 10 minutes old | recomputed state | 1) mark that completion cancelled (transaction) 2) recompute 3) publish retained `state` if changed 4) log `undo.applied`. A notification already sent is not withdrawn. |
-| any | `undo` without an eligible completion | none less than 10 minutes old | unchanged | log `undo.ignored`; nothing persisted |
+| any | effective `undo` | latest effective completion is less than 10 minutes old | recomputed state | 1) mark that completion cancelled (transaction) 2) recompute 3) publish retained `state` if changed 4) log `undo_event_applied`. A notification already sent is not withdrawn. |
+| any | `undo` without an eligible completion | none less than 10 minutes old | unchanged | log `undo_event_ignored`; nothing persisted |
 
 For calendar (collection) tasks, the due time is 19:00 local time the evening
 before the next collection day, and the yellow threshold starts at 12:00 that
@@ -66,7 +66,7 @@ time rules are in [AD-009](../arc42/decisions/AD-009-derived-state-and-time.md).
   same task within **60 seconds** (accepted; a configurable window) of the
   latest effective completion is recorded as a duplicate or only logged. It has
   no state or notification effect.
-- **Unknown task ID or malformed topic:** rejected and logged as `done.rejected`. Nothing is persisted.
+- **Unknown task ID or malformed topic:** rejected and logged as `done_event_rejected`. Nothing is persisted.
 - **Backend offline:** the backend uses a persistent session with QoS 1
   subscriptions, so the broker queues `done` events. On reconnect they are
   processed in arrival order with their **receive** time. Their real press time
