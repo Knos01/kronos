@@ -60,7 +60,7 @@ func openStore(t *testing.T) *Store {
 	t.Cleanup(store.Close)
 
 	_, err = store.pool.Exec(ctx, `
-		TRUNCATE completion, task;
+		TRUNCATE notification, completion, task;
 		INSERT INTO task (id, name, interval_seconds, yellow_threshold_seconds, created_at) VALUES
 			('fountain', 'Refill the fountain', 259200, 14400, '2026-11-20T08:00:00Z'),
 			('trash', 'Take out the trash', NULL, 14400, '2026-11-20T08:00:00Z');`)
