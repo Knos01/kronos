@@ -18,7 +18,7 @@ func TestRenewalOwed(t *testing.T) {
 		sent []RenewalNotice
 		want []RenewalNotice
 	}{
-		{"nothing before 30 days", "2027-11-30 23:59", nil, nil},
+		{"nothing the day before the 30th day before", "2027-11-30 21:59", nil, nil},
 		{"not in the quiet hours of the 30th day before", "2027-12-01 07:59", nil, nil},
 		{"the first warning 30 days before", "2027-12-01 08:00", nil, []RenewalNotice{at30}},
 		{"once", "2027-12-01 12:00", []RenewalNotice{at30}, nil},
@@ -27,6 +27,7 @@ func TestRenewalOwed(t *testing.T) {
 		{"once too", "2027-12-31 12:00", []RenewalNotice{at30, at7}, nil},
 		{"a late start sends only the latest warning", "2027-12-26 10:00", nil, []RenewalNotice{at7}},
 		{"a start between the two catches up the first", "2027-12-10 10:00", nil, []RenewalNotice{at30}},
+		{"a start on the last valid day still warns", "2027-12-31 10:00", nil, []RenewalNotice{at7}},
 		{"nothing after the last valid day", "2028-01-01 10:00", nil, nil},
 	}
 	for _, c := range cases {
@@ -36,6 +37,19 @@ func TestRenewalOwed(t *testing.T) {
 				t.Errorf("RenewalOwed at %s = %v, want %v", c.now, got, c.want)
 			}
 		})
+	}
+}
+
+// A warning that falls on the autumn clock change still comes at 08:00 local
+// time on its day.
+func TestRenewalOwedAcrossTheClockChange(t *testing.T) {
+	lastDay := date(t, "2027-11-30") // 30 days before is 2027-10-31
+	if got := policy(t).RenewalOwed(lastDay, romeTime(t, "2027-10-31 07:59"), nil); got != nil {
+		t.Errorf("RenewalOwed at 07:59 = %v, want nothing", got)
+	}
+	want := []RenewalNotice{{ValidUntil: lastDay, DaysBefore: 30}}
+	if got := policy(t).RenewalOwed(lastDay, romeTime(t, "2027-10-31 08:00"), nil); !slices.Equal(got, want) {
+		t.Errorf("RenewalOwed at 08:00 = %v, want %v", got, want)
 	}
 }
 

@@ -123,3 +123,8 @@ has reached, once.
 log's rows belong to a task (`task_id` is required), so renewal warnings need
 their own small table or a change to the log: a schema change, left for the
 wiring PR and the owner.
+
+After the agent review: the "nothing before" case now runs at 21:59 the day
+before, outside the quiet hours, so it checks the 30-day boundary itself. Two
+cases were added: a start on the last valid day, and a warning on the autumn
+clock change. `ok`, 27 top-level tests in `internal/domain`.
