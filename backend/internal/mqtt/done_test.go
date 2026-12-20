@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"strings"
 	"testing"
@@ -55,6 +56,7 @@ type handlerUnderTest struct {
 	completions *fakeCompletions
 	clock       *fakeClock
 	logs        *bytes.Buffer
+	stored      *[]string // task IDs passed to the onStored hook
 }
 
 func newHandlerUnderTest(t *testing.T) handlerUnderTest {
@@ -67,11 +69,14 @@ func newHandlerUnderTest(t *testing.T) handlerUnderTest {
 	clock := &fakeClock{now: start}
 	logs := &bytes.Buffer{}
 	logger := slog.New(slog.NewJSONHandler(logs, nil))
+	stored := &[]string{}
+	onStored := func(taskID string) { *stored = append(*stored, taskID) }
 	return handlerUnderTest{
-		handler:     NewDoneHandler(completions, clock.Now, logger),
+		handler:     NewDoneHandler(completions, clock.Now, logger, onStored),
 		completions: completions,
 		clock:       clock,
 		logs:        logs,
+		stored:      stored,
 	}
 }
 
@@ -189,4 +194,30 @@ func TestDoneHandlerLogsAStoreFailure(t *testing.T) {
 		t.Fatalf("saved = %+v, want nothing", h.completions.saved)
 	}
 	h.assertEvents(t, logEvent{Msg: "done_event_failed", TaskID: "fountain"})
+}
+
+// TestDoneHandlerReportsOnlyStoredCompletions: the hook triggers the state
+// publish, which only an effective completion may cause (contract).
+func TestDoneHandlerReportsOnlyStoredCompletions(t *testing.T) {
+	h := newHandlerUnderTest(t)
+
+	h.handler.Handle(context.Background(), "home/task/fountain/done")
+	h.handler.Handle(context.Background(), "home/task/fountain/done") // duplicate
+	h.handler.Handle(context.Background(), "home/task/no-such-task/done")
+	h.handler.Handle(context.Background(), "home/task/Fountain/done")
+
+	if fmt.Sprint(*h.stored) != "[fountain]" {
+		t.Errorf("onStored calls = %v, want [fountain]", *h.stored)
+	}
+}
+
+func TestDoneHandlerAcceptsNoHook(t *testing.T) {
+	completions := &fakeCompletions{}
+	handler := NewDoneHandler(completions, time.Now, slog.New(slog.NewJSONHandler(io.Discard, nil)), nil)
+
+	handler.Handle(context.Background(), "home/task/fountain/done")
+
+	if len(completions.saved) != 1 {
+		t.Errorf("saved %d completions, want 1", len(completions.saved))
+	}
 }

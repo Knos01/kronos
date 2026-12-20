@@ -52,3 +52,44 @@ func mustParse(t *testing.T, value string) time.Time {
 	}
 	return parsed
 }
+
+func TestCurrentState(t *testing.T) {
+	fountain := Task{
+		ID: "fountain", Name: "Refill the fountain", Schedule: ScheduleInterval,
+		Interval: 72 * time.Hour, YellowThreshold: 12 * time.Hour,
+		CreatedAt: mustParse(t, "2026-12-01T08:00:00Z"),
+	}
+	doneAt := mustParse(t, "2026-12-10T09:00:00Z")
+	done := &Completion{TaskID: "fountain", CompletedAt: doneAt, Source: SourcePanel}
+
+	tests := []struct {
+		name   string
+		latest *Completion
+		now    string
+		want   TaskState
+	}{
+		{"never done counts from creation: up to date", nil, "2026-12-03T19:59:59Z", UpToDate},
+		{"never done counts from creation: due soon", nil, "2026-12-03T20:00:00Z", DueSoon},
+		{"never done counts from creation: overdue", nil, "2026-12-04T08:00:00Z", Overdue},
+		{"just done is up to date", done, "2026-12-10T09:00:00Z", UpToDate},
+		{"done counts from the completion: due soon", done, "2026-12-12T21:00:00Z", DueSoon},
+		{"done counts from the completion: overdue", done, "2026-12-13T09:00:00Z", Overdue},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := CurrentState(fountain, tt.latest, mustParse(t, tt.now))
+			if !ok || got != tt.want {
+				t.Errorf("CurrentState at %s = (%q, %v), want (%q, true)", tt.now, got, ok, tt.want)
+			}
+		})
+	}
+}
+
+// TestCurrentStateOfACalendarTaskIsUnknown: calendar due times come with the
+// collection calendar (increment 1.4); until then no state is computed.
+func TestCurrentStateOfACalendarTaskIsUnknown(t *testing.T) {
+	paper := Task{ID: "collect-paper", Schedule: ScheduleCalendar, YellowThreshold: 7 * time.Hour}
+	if state, ok := CurrentState(paper, nil, mustParse(t, "2026-12-10T09:00:00Z")); ok {
+		t.Errorf("CurrentState of a calendar task = (%q, true), want ok = false", state)
+	}
+}

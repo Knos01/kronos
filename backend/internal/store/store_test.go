@@ -263,3 +263,26 @@ func TestSyncTasksUpdatesExistingTasksAndKeepsTheirHistory(t *testing.T) {
 		t.Error("trash was removed, want tasks left out of the file kept")
 	}
 }
+
+func TestTasksReadsEveryTaskInIDOrder(t *testing.T) {
+	store := openStore(t)
+
+	tasks, err := store.Tasks(context.Background())
+	if err != nil {
+		t.Fatalf("Tasks: %v", err)
+	}
+
+	created := time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)
+	want := []domain.Task{
+		{ID: "fountain", Name: "Refill the fountain", Schedule: domain.ScheduleInterval, Interval: 72 * time.Hour, YellowThreshold: 4 * time.Hour, CreatedAt: created},
+		{ID: "trash", Name: "Take out the trash", Schedule: domain.ScheduleCalendar, YellowThreshold: 4 * time.Hour, CreatedAt: created},
+	}
+	if len(tasks) != len(want) {
+		t.Fatalf("Tasks = %+v, want %+v", tasks, want)
+	}
+	for i := range want {
+		if tasks[i] != want[i] {
+			t.Errorf("task %d = %+v, want %+v", i, tasks[i], want[i])
+		}
+	}
+}

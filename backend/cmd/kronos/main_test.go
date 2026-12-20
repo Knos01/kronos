@@ -147,6 +147,34 @@ func publishDone(t *testing.T, taskID string) {
 	}
 }
 
+// retainedState subscribes like a panel that just connected and returns the
+// retained state of the task, waiting up to 10 seconds for the backend to
+// publish it.
+func retainedState(t *testing.T, taskID string) string {
+	t.Helper()
+	var state string
+	waitFor(t, "the retained state of "+taskID, func() bool {
+		received := make(chan string, 1)
+		panel := paho.NewClient(paho.NewClientOptions().AddBroker(testBrokerURL).SetClientID("test-panel-state"))
+		if token := panel.Connect(); !token.WaitTimeout(5*time.Second) || token.Error() != nil {
+			t.Fatalf("panel connect: %v", token.Error())
+		}
+		defer panel.Disconnect(250)
+		panel.Subscribe("home/task/"+taskID+"/state", 1, func(_ paho.Client, m paho.Message) {
+			if m.Retained() {
+				received <- string(m.Payload())
+			}
+		}).WaitTimeout(5 * time.Second)
+		select {
+		case state = <-received:
+			return true
+		case <-time.After(500 * time.Millisecond):
+			return false
+		}
+	})
+	return state
+}
+
 // TestBackendStoresADonePressedOnThePanel runs the whole backend against
 // real PostgreSQL and Mosquitto: a press published by the panel becomes one
 // stored completion, and a second press right after it is a duplicate.
@@ -170,6 +198,10 @@ tasks:
 	go func() { stopped <- run(ctx, slog.New(slog.NewJSONHandler(logs, nil)), settings) }()
 
 	waitFor(t, "backend_ready", func() bool { return slices.Contains(logs.events(t), "backend_ready") })
+	// A panel that connects now gets the retained state published at start-up.
+	if got := retainedState(t, "fountain"); got != "up_to_date" {
+		t.Errorf("retained state of fountain = %q, want up_to_date", got)
+	}
 	pressedAfter := time.Now()
 	publishDone(t, "fountain")
 

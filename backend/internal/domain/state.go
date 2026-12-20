@@ -26,3 +26,6 @@ func StateAt(now, due time.Time, yellowThreshold time.Duration) TaskState {
 		return UpToDate
 	}
 }
+
+// CurrentState RED stub.
+func CurrentState(task Task, latest *Completion, now time.Time) (TaskState, bool) { return "", false }

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Knos01/kronos/backend/internal/domain"
 	paho "github.com/eclipse/paho.mqtt.golang"
 )
 
@@ -128,3 +129,6 @@ func (s *Subscriber) Close() {
 	const quiesceMillis = 250 // time to finish the work in progress
 	s.client.Disconnect(quiesceMillis)
 }
+
+// PublishState RED stub.
+func (s *Subscriber) PublishState(taskID string, state domain.TaskState) error { return nil }

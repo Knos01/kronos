@@ -60,7 +60,7 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config) error
 		return err
 	}
 
-	handler := mqtt.NewDoneHandler(db, time.Now, logger)
+	handler := mqtt.NewDoneHandler(db, time.Now, logger, nil)
 	// The subscriber gets a context that the shutdown signal does not cancel.
 	// On Ctrl+C or SIGTERM ctx is cancelled before the deferred Close below
 	// runs; an event handled in between would fail its database calls, yet

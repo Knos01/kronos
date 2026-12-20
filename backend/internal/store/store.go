@@ -159,3 +159,6 @@ func intervalSeconds(task domain.Task) *int64 {
 	seconds := int64(task.Interval / time.Second)
 	return &seconds
 }
+
+// Tasks RED stub.
+func (s *Store) Tasks(ctx context.Context) ([]domain.Task, error) { return nil, nil }

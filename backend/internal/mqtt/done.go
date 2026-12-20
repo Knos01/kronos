@@ -27,7 +27,7 @@ type DoneHandler struct {
 // NewDoneHandler returns a handler with the contract's 60-second duplicate
 // window. now gives the receive time: devices send no clock, so the backend
 // timestamps each event when it arrives.
-func NewDoneHandler(completions Completions, now func() time.Time, logger *slog.Logger) *DoneHandler {
+func NewDoneHandler(completions Completions, now func() time.Time, logger *slog.Logger, onStored func(taskID string)) *DoneHandler {
 	return &DoneHandler{
 		completions: completions,
 		policy:      domain.NewCompletionPolicy(),
