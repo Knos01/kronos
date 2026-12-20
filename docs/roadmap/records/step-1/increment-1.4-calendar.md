@@ -52,3 +52,44 @@ backend's persistent session; use `-count=1` there.
 
 **Not verified:** the Mac; the real municipal calendar (private
 configuration); the calendar renewal warning (1.5).
+
+## 2026-12-20: calendar file and calendar task states, Windows PC (owner's machine), run by the agent
+
+**Change verified:** `config.LoadCalendar`, `config/calendar.example.yaml`,
+`domain.Calendar`, `CollectionSchedule.ValidUntil` and `ValidAt`,
+`CurrentState` for calendar tasks, the calendar in `state.Refresher`, and
+`KRONOS_CALENDAR_FILE` with the time zone rules built in (`time/tzdata`) in
+`cmd/kronos`, on branch `feat/step-1-calendar-file`.
+
+**Environment:** as the run above.
+
+**Boundary:** the loader reads real files from a temporary folder; the
+domain and refresher tests use fixed instants and fakes; `cmd/kronos` runs
+the whole backend against real PostgreSQL and Mosquitto with a calendar
+whose only collection is 10 days ahead.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 ./...` with stub functions (commit `e71d3c1` after the rebase) | `FAIL`: `cmd/kronos` (`timed out waiting for the retained state of collect-paper`); `TestLoadCalendarReadsTheRulesOfEachCollectionTask`, `TestLoadCalendarIsRequiredForCalendarTasks`, all 13 cases of `TestLoadCalendarRejectsInvalidFiles`, `TestFromEnvReadsEverySetting`; `TestCurrentStateOfACalendarTask`; `TestRefreshAllPublishesACalendarTask`. `TestLoadCalendarWithoutCalendarTasksNeedsNoFile`, `TestTheExampleCalendarFileLoads`, `TestFromEnvTreatsTheCalendarFileAsOptional` and `TestCurrentStateOfACalendarTaskWithoutACollectionIsUnknown` pass against the stubs, whose answers (no error, no calendar, no state) are already right for them |
+| RED | `go test -count=1 ./internal/domain/` (commit `eec2883`) | `FAIL`: `CurrentState on the last valid day = ("", false), want (up_to_date, true)` |
+| GREEN | `go test -count=1 -p 1 ./...` | `ok` for all six packages; 64 top-level tests: 2 `cmd/kronos`, 14 config, 17 domain, 14 MQTT, 8 state, 9 store |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+Covered: the example calendar loads with the example tasks; a calendar file
+read into the collection days, due time, time zone and validity end; no file
+needed without calendar tasks, and one required, by name, with them; 13 kinds
+of invalid file rejected (empty, unknown field, second document, unknown time
+zone, a due time that is not HH:MM or past midnight, a missing or impossible
+date, an unknown weekday, a collection for an unknown or interval task, a
+calendar task without a collection, contradicting rules named by task); the
+state of a calendar task before and after a completion; up to date after the
+last collection while the calendar is valid, and no state after it ends; a
+calendar task published by the refresher, and turning yellow at its time;
+end to end, the retained `up_to_date` of a calendar task at start-up.
+
+Ticked in the README: "calendar for five waste types in YAML" (the format
+holds one collection per waste type; the real five are the owner's private
+file) and "holiday overrides" (a configured move, FR-010).
+
+**Not verified:** the owner's real calendar; the Mac; a calendar task turning
+red in the running backend (tested with a fixed clock).
