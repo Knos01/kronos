@@ -130,7 +130,7 @@ fixed environment map. Store tests use real PostgreSQL.
 
 | Phase | Command (in `backend/`) | Result |
 | --- | --- | --- |
-| RED | `go test -count=1 ./...` with stub functions (commit `12aa661`) | `FAIL`: `cmd/kronos` 2 of 2 (`timed out waiting for backend_ready`; `run = <nil>, want an error about the task file`); `internal/config` 7 of 8 (the eighth expects no error and passes against the stub); `TestValidTaskID`; both `SyncTasks` store tests (`kibble ... (found false)`) |
+| RED | `go test -count=1 ./...` with stub functions (commit `79c3790`) | `FAIL`: `cmd/kronos` 2 of 2 (`timed out waiting for backend_ready`; `run = <nil>, want an error about the task file`); `internal/config` 7 of 8 (the eighth expects no error and passes against the stub); `TestValidTaskID`; both `SyncTasks` store tests (`kibble ... (found false)`) |
 | GREEN | `go test -count=1 -v ./...` | `ok` for all five packages: 2 `cmd/kronos`, 8 `internal/config`, 6 `internal/domain`, 11 `internal/mqtt` and 8 `internal/store` tests |
 | Smoke | the built binary with the three required variables, against throwaway `postgres:17.12` and `eclipse-mosquitto:2.0.22` containers | `backend_started`, `mqtt_connected`, `backend_ready` with `"tasks":3` from the example file; without variables: `backend_failed` naming `KRONOS_DATABASE_URL` and `KRONOS_TASKS_FILE`, exit code 1 |
 | Format and vet | `gofmt -l .`, `go vet ./...` | no output |
