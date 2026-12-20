@@ -92,13 +92,26 @@ func TestCollectionRulesRejectsInconsistentRules(t *testing.T) {
 		{"explicit date outside validity", func(r *CollectionRules) { r.Dates = dates(t, "2027-02-02") }, "2027-02-02 is outside"},
 		{"move from a day without collection", func(r *CollectionRules) {
 			r.Moves = []Move{{From: date(t, "2027-01-06"), To: date(t, "2027-01-07")}}
-		}, "2027-01-06 is not a collection day"},
+		}, "move from 2027-01-06: not a collection day"},
 		{"move to a day outside validity", func(r *CollectionRules) {
 			r.Moves = []Move{{From: date(t, "2027-01-26"), To: date(t, "2027-02-01")}}
 		}, "2027-02-01 is outside"},
 		{"move to a day that already has a collection", func(r *CollectionRules) {
 			r.Moves = []Move{{From: date(t, "2027-01-05"), To: date(t, "2027-01-12")}}
 		}, "2027-01-12 is already a collection day"},
+		// The meaning of the moves must not depend on their order in the file.
+		{"move onto a day that another move vacates", func(r *CollectionRules) {
+			r.Moves = []Move{{From: date(t, "2027-01-12"), To: date(t, "2027-01-14")}, {From: date(t, "2027-01-05"), To: date(t, "2027-01-12")}}
+		}, "2027-01-12 is already a collection day"},
+		{"a chain of moves", func(r *CollectionRules) {
+			r.Moves = []Move{{From: date(t, "2027-01-05"), To: date(t, "2027-01-07")}, {From: date(t, "2027-01-07"), To: date(t, "2027-01-08")}}
+		}, "move from 2027-01-07: not a collection day"},
+		{"the same day moved twice", func(r *CollectionRules) {
+			r.Moves = []Move{{From: date(t, "2027-01-05"), To: date(t, "2027-01-07")}, {From: date(t, "2027-01-05"), To: date(t, "2027-01-08")}}
+		}, "2027-01-05 is moved twice"},
+		{"two moves to the same day", func(r *CollectionRules) {
+			r.Moves = []Move{{From: date(t, "2027-01-05"), To: date(t, "2027-01-07")}, {From: date(t, "2027-01-12"), To: date(t, "2027-01-07")}}
+		}, "two moves to 2027-01-07"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -183,6 +196,14 @@ func TestCollectionDueTimeKeepsWallClockAcrossTheClockChange(t *testing.T) {
 		t.Fatal("DueTime: no collection")
 	}
 	assertSameInstant(t, due, romeTime(t, "2027-03-28 19:00")) // 17:00 UTC, summer time
+}
+
+// When the last collection is already done, no due time is left either; what
+// the task shows then is decided where the calendar is read.
+func TestCollectionScheduleHasNoDueTimeWhenTheLastCollectionIsDone(t *testing.T) {
+	if due, ok := paperCollection(t).DueTime(completedAt(t, "2027-03-28 20:00"), romeTime(t, "2027-03-29 08:00")); ok {
+		t.Errorf("DueTime after the last collection was done = %s, want none", due.UTC())
+	}
 }
 
 // FR-060: after the last collection of the calendar no date is computed.

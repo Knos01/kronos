@@ -7,7 +7,8 @@ import (
 )
 
 // Date is a calendar day with no time zone, as the municipal collection
-// calendar writes it.
+// calendar writes it. Build it with ParseDate, which rejects days that do not
+// exist.
 type Date struct {
 	Year  int
 	Month time.Month
@@ -64,7 +65,10 @@ type CollectionRules struct {
 
 // Days returns the collection days in order, with the moves applied. It
 // rejects rules that contradict themselves, so a mistake in the calendar file
-// stops the backend at start-up instead of producing a wrong reminder.
+// stops the backend at start-up instead of producing a wrong reminder. Every
+// move is checked against the days before any move, so the order of the moves
+// never changes the result: a move starts on a regular collection day and
+// lands on a day without one, and no day is moved twice or receives two moves.
 func (r CollectionRules) Days() ([]Date, error) {
 	if r.ValidUntil.before(r.ValidFrom) {
 		return nil, fmt.Errorf("the validity period ends before it starts (%s to %s)", r.ValidFrom, r.ValidUntil)
@@ -81,17 +85,29 @@ func (r CollectionRules) Days() ([]Date, error) {
 		}
 		days[day] = true
 	}
+	movedFrom := map[Date]bool{}
+	movedTo := map[Date]bool{}
 	for _, move := range r.Moves {
 		switch {
 		case !days[move.From]:
-			return nil, fmt.Errorf("move from %s: %s is not a collection day", move.From, move.From)
+			return nil, fmt.Errorf("move from %s: not a collection day", move.From)
+		case movedFrom[move.From]:
+			return nil, fmt.Errorf("%s is moved twice", move.From)
 		case !r.valid(move.To):
 			return nil, fmt.Errorf("move from %s: %s is outside the validity period", move.From, move.To)
 		case days[move.To]:
 			return nil, fmt.Errorf("move from %s: %s is already a collection day", move.From, move.To)
+		case movedTo[move.To]:
+			return nil, fmt.Errorf("two moves to %s", move.To)
 		}
-		delete(days, move.From)
-		days[move.To] = true
+		movedFrom[move.From] = true
+		movedTo[move.To] = true
+	}
+	for day := range movedFrom {
+		delete(days, day)
+	}
+	for day := range movedTo {
+		days[day] = true
 	}
 	if len(days) == 0 {
 		return nil, fmt.Errorf("no collection day between %s and %s", r.ValidFrom, r.ValidUntil)
@@ -124,7 +140,7 @@ type CollectionSchedule struct {
 // towards at now. A completion counts for the first collection whose day had
 // not ended when it was made; once a collection day ends, the task moves to
 // the next collection, done or not. It returns false when no collection is
-// left in the calendar (FR-060).
+// left: the calendar has ended (FR-060), or its last collection is done.
 func (s CollectionSchedule) DueTime(latest *Completion, now time.Time) (time.Time, bool) {
 	covered := -1
 	if latest != nil {

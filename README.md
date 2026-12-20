@@ -32,14 +32,14 @@ nine tasks, the panel, and Telegram. Later steps are not counted. The percentage
 is the share of checked items, so it moves only when a pull request is merged. The step
 document stays the source of truth; update this section in the PR that completes an item.
 
-**Step 1: 9 of 26 items, 35%**
+**Step 1: 8 of 26 items, 31%**
 
 | Increment | Done | Items |
 | --- | --- | --- |
 | 1.1 Hardware | 50% | [x] parts received<br>[ ] DC adapter for the breadboard power module (open purchase) |
 | 1.2 Walking skeleton | 50% | [x] Mosquitto and PostgreSQL in Docker Compose<br>[x] backend receives and logs `done`<br>[ ] firmware project and button logic<br>[ ] ESP32 publishes a message on the bench |
 | 1.3 Domain model | 100% | [x] task state and thresholds<br>[x] interval schedule across clock changes<br>[x] idempotent completion<br>[x] persistence and migrations |
-| 1.4 Collection calendar | 67% | [ ] calendar for five waste types in YAML<br>[x] holiday overrides<br>[x] trash due-time rules |
+| 1.4 Collection calendar | 33% | [ ] calendar for five waste types in YAML<br>[ ] holiday overrides<br>[x] trash due-time rules |
 | 1.5 Scheduler and notifications | 0% | [ ] scheduler publishing retained state<br>[ ] Telegram adapter<br>[ ] notification log<br>[ ] escalation<br>[ ] calendar renewal reminder |
 | 1.6 Firmware | 0% | [ ] nine buttons and LEDs mapped by configuration, two groups<br>[ ] disconnected indication<br>[ ] long-press undo |
 | 1.7 Deploy | 0% | [ ] stack on the production host<br>[ ] broker authentication and ACLs<br>[ ] backup and restore<br>[ ] runbooks |
