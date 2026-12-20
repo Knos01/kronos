@@ -2,8 +2,11 @@
 
 - Architecture status: target architecture accepted by the owner as the baseline on
   2026-11-11. Proposed ADRs inside it remain proposed.
-- Current system: documentation and a structural checker only. No backend,
-  firmware, broker, database, or deployment exists.
+- Current system: a Go backend (`backend/`) that reads its settings and task
+  file, migrates PostgreSQL and stores the `done` presses it receives over
+  MQTT, once per press; local Mosquitto and PostgreSQL in `infra/`; and a
+  Python documentation checker. No state publishing, firmware, scheduler,
+  notifications, or deployment exists yet.
 - Target application architecture: event-only ESP32 devices, an MQTT broker,
   and a Go backend that owns all task state, with PostgreSQL and Telegram
 - Related: [product baseline](../product/project-specification.md),
@@ -149,13 +152,13 @@ flowchart TB
 
 | Component | Responsibility / interface | Dependencies / data owner | Current vs target |
 | --- | --- | --- | --- |
-| Domain core | `Task`, `Schedule` (interval or calendar), `Completion`, `TaskState` sealed class (`UpToDate`, `DueSoon`, `Overdue`), and a pure state calculation `(task, latestCompletion, calendar, now) → state + nextDue` | No framework or I/O. Owns the business rules. | Target (Step 1) |
+| Domain core | `Task`, `Schedule` (interval or calendar), `Completion`, `TaskState` sealed class (`UpToDate`, `DueSoon`, `Overdue`), and a pure state calculation `(task, latestCompletion, calendar, now) → state + nextDue` | No framework or I/O. Owns the business rules. | Partial: `backend/internal/domain` has the states, the interval schedule and duplicate completion; calendar rules are target (1.4) |
 | Collection calendar | Answers "next collection day(s) after instant X" for the trash task, including holiday moves | Loaded from owner configuration (OD-006) | Target (Step 1, OD-007) |
-| Completion service | Validates `done` events, deduplicates, persists the completion, triggers a recompute | Persistence, domain | Target (Step 1) |
+| Completion service | Validates `done` events, deduplicates, persists the completion, triggers a recompute | Persistence, domain | Partial: `mqtt.DoneHandler` validates, deduplicates and persists; the recompute is target |
 | State scheduler | Coroutine loop that recomputes states periodically or at the next transition, publishes changed retained states, and asks the notification policy what to send | Clock, MQTT out, notification policy | Target (Step 1) |
 | Notification policy | Decides which notifications are owed (overdue transition, escalation per OD-008), records them as sent, and prevents duplicates | Persistence (notification log), Telegram port | Target (Step 1) |
-| MQTT adapter | Subscribes to `home/task/+/done` and publishes `home/task/{id}/state` retained | HiveMQ MQTT Client (AD-013, AD-016) | Partial: subscribes and logs `done` (`dev.kronos.mqtt`); state publishing is still target (Step 1) |
-| Persistence adapter | Tasks, completions, notification log; schema migrations | PostgreSQL; library per AD-008 | Target (Step 1) |
+| MQTT adapter | Subscribes to `home/task/+/done` and publishes `home/task/{id}/state` retained | Eclipse Paho for Go (AD-017) | Partial: `backend/internal/mqtt` subscribes to `done` with a persistent QoS 1 session; state publishing is target (Step 1) |
+| Persistence adapter | Tasks, completions, notification log; schema migrations | PostgreSQL; pgx and goose (AD-017) | Partial: `backend/internal/store` with tasks, completions and migrations applied at start-up; the notification log is target |
 | Telegram adapter | Sends messages to configured chats with retry | Bot token (secret) | Target (Step 1) |
 | Panel firmware | Reads mapping config, publishes `done` on press (debounced), and sets LEDs from retained state | ESPHome or Arduino (AD-006) | Target (Step 1) |
 | REST API + Svelte PWA | Current state, history, who did what | Application layer | Target (Step 6, proposal) |
@@ -269,13 +272,13 @@ decisions the owner stated in the brief. AD-006–AD-009 and AD-011 are
 
 ## 10. Quality requirements
 
-All targets are **unmeasured**. No implementation exists.
+All targets are **unmeasured** unless their row says otherwise. Evidence for the backend so far is in the [increment 1.3 record](../roadmap/records/step-1/increment-1.3-domain.md).
 
 | ID | Stimulus / environment | Required response | Verification / status |
 | --- | --- | --- | --- |
 | QA-001 | A button is pressed with the panel, broker, and backend connected (LAN in development, internet in production) | The LED turns green promptly. Owner phrase: "in a second". Proposed target: ≤ 1 s on LAN and ≤ 2 s in production, on 10 consecutive presses. | Bench measurement in Step 1. Unmeasured. |
 | QA-002 | The panel reboots or reconnects after an outage during which states changed | The LEDs show current backend states before any new change, with no button press needed | Bench test with the real broker. Unmeasured. |
-| QA-003 | A duplicate `done` (double press or QoS 1 redelivery) | One effective completion and no extra notification | Unit and real-broker integration test. Unmeasured. |
+| QA-003 | A duplicate `done` (double press or QoS 1 redelivery) | One effective completion and no extra notification | Unit and real-broker integration test. Partly verified: unit tests and an end-to-end test with real Mosquitto and PostgreSQL (2026-12-20); a QoS 1 redelivery is not exercised yet. |
 | QA-004 | Interval and calendar computations across the DST transitions in March and October | No skipped or duplicated transition or notification. Calendar times keep local wall-clock time. | Unit tests with a fixed clock. Unmeasured. |
 | QA-005 | A task stays overdue for N cycles or days | Notifications follow the OD-008 policy, with a hard upper bound per day (proposal: ≤ 1 per task per day after the first) | Unit test with a simulated clock. Unmeasured. |
 | QA-006 | Backend restart or crash at any point | No lost completion that the broker or database accepted. States are republished on start. Owed notifications are sent at most once more. | Integration test with real PostgreSQL and Mosquitto. Unmeasured. |
@@ -286,7 +289,7 @@ All targets are **unmeasured**. No implementation exists.
 
 ## 11. Risks and technical debt
 
-No technical debt exists yet, because no code exists. The risks are:
+No technical debt is recorded yet; the backend is early and follows AD-017. The risks are:
 
 | Risk | Impact | Mitigation / owner of resolution |
 | --- | --- | --- |

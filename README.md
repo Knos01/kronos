@@ -58,15 +58,17 @@ document stays the source of truth; update this section in the PR that completes
 
 ## Checks
 
-The backend checks need Go and Docker Desktop (the tests start real
+The backend checks need Go and a running Docker engine (the tests start real
 PostgreSQL and Mosquitto); the [development guide](docs/development.md#backend-commands)
-has every command and the settings to run the backend.
+has every command, the settings to run the backend, and a workaround for a
+Docker error on Windows.
 
 ```sh
 cd backend
 gofmt -l .
 go vet ./...
 go test ./...
+cd ..
 ```
 
 The documentation checks are a small Python tool (Python 3.11 or newer), run
