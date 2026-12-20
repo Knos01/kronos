@@ -1,0 +1,55 @@
+# Increment 1.5: scheduler and notifications verification
+
+- Record type: dated evidence record. Add new runs at the end; do not rewrite earlier ones.
+- Step: [Step 1](../../step-1-mvp-trash-and-fountain.md), increment 1.5 (scheduler and notifications)
+- Decisions: OD-008 and OD-032 in the [OD register](../../../open-decisions.md), [AD-009](../../../arc42/decisions/AD-009-derived-state-and-time.md), [AD-017](../../../arc42/decisions/AD-017-go-backend.md); FR-011 and FR-012 in the [product specification](../../../product/project-specification.md)
+
+## 2026-12-20: notification policy in the domain, Windows PC (owner's machine), run by the agent
+
+**Change verified:** `backend/internal/domain/notification.go`
+(`NotificationPolicy`, `Notification`) on branch
+`feat/step-1-notification-policy`. Nothing calls it yet: the notification log,
+the Telegram port and their wiring come in later pull requests.
+
+**Environment:** Windows 11, Go 1.27.5 (windows/amd64); the Europe/Rome
+rules come from the Go installation's time zone data.
+
+**Boundary:** pure unit tests with fixed instants. No clock, no I/O, no fakes.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 ./internal/domain/` with a stub that owes nothing (commit `d109447`) | `FAIL`: all 4 new tests; in `TestNotificationPolicyOwed` the 3 cases that owe a message fail, the 6 that owe nothing pass against the stub |
+| GREEN | `go test -count=1 ./internal/domain/` | `ok`; 21 top-level tests in `internal/domain` |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+Covered (OD-008): nothing before the due time; one message when the task
+turns red, never twice; no reminder on the day of the first message, also
+for a collection task that turns red at 19:00; one reminder a day from 19:00
+while red, and again the next day; a reminder missed on its day is not sent
+later; a task that turns red in the quiet hours (22:00–08:00) is announced
+at 08:00; the reminder follows the wall clock across the 2027 spring clock
+change.
+
+**Not verified:** grouping several messages into one (OD-032, open);
+delivery and the notification log.
+
+**After the agent review:** each notification now carries the due time of
+its red period, and `Owed` counts only the messages of the same task and red
+period, so an earlier period or another task can never hide a message owed
+now. New tests: those two cases, the start of the quiet hours at 22:00, and
+FR-012's own check (QA-005): over 5 days, minute by minute, for due times
+before both 2027 clock changes and at 19:00, 21:59, 23:00 and 07:59, there is
+one first message, at most one message a day, none in the quiet hours, and
+reminders at 19:00 local time. RED at `91541b4`: 6 of the 7 notification
+tests fail (the due time missing from the owed messages, and the earlier
+period hiding the first message); the bound test passes, because the
+existing behavior already met the bound. GREEN: `ok`, 24 top-level
+tests in `internal/domain`.
+
+"No reminder on the day of the first message" is a product choice, not what
+the "1 + 1 per day" bound requires; it is in OD-034 for the owner, together
+with reminders for collection tasks.
+
+The first RED commit, `d109447`, was rebased as `1f2a98b` with the same
+content when the branch moved onto `main` after #16. The bound test now also
+counts exactly one first message.
