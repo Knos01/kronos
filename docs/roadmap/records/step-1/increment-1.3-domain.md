@@ -1,7 +1,7 @@
 # Increment 1.3: domain rules and store verification
 
 - Record type: dated evidence record. Add new runs at the end; do not rewrite earlier ones.
-- Step: [Step 1](../../step-1-mvp-trash-and-fountain.md), increment 1.3, parts 1.3a (pure domain), 1.3b (idempotent completion) and 1.3c (persistence)
+- Step: [Step 1](../../step-1-mvp-trash-and-fountain.md), increment 1.3, parts 1.3a (pure domain), 1.3b (idempotent completion, also over MQTT) and 1.3c (persistence)
 - Decisions: [AD-009](../../../arc42/decisions/AD-009-derived-state-and-time.md), [AD-017](../../../arc42/decisions/AD-017-go-backend.md); [task state and MQTT contract](../../../workflows/task-state-and-mqtt.md)
 
 ## 2026-12-19: Go domain package, Windows PC (owner's machine), run by the agent
@@ -67,3 +67,44 @@ configuration in a later pull request).
 
 The store now saves completion times in UTC truncated to microseconds, the
 precision PostgreSQL keeps, and returns them in UTC.
+
+## 2026-12-20: MQTT done subscriber, Windows PC (owner's machine), run by the agent
+
+**Change verified:** `backend/internal/mqtt`, and the store's unknown-task
+error, on branch `feat/step-1-mqtt-subscriber` (increment 1.3b, idempotent
+completion over MQTT). The package is not wired into `cmd/kronos` yet; that
+comes with the configuration pull request.
+
+**Environment:** Windows 11, Go 1.27.5, Docker Desktop (engine 29.9.3),
+`eclipse-mosquitto:2.0.22` and `postgres:17.12` started by testcontainers-go
+0.45.0, `paho.mqtt.golang` 1.5.2.
+
+**Boundary:** the subscriber tests use real Mosquitto with anonymous access
+(the users and ACLs of `infra/mosquitto` are not under test) and a recording
+handler. The done-handler tests use a fake store at the `Completions`
+interface; the store's side of that interface, including the unknown-task
+error, is tested against real PostgreSQL.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 ./...` with stub functions (commit `ac21e4d`) | `FAIL`: all 11 `internal/mqtt` tests fail on their assertions (for example `no done event within 5 s, want "home/task/fountain/done"` and `saved = [], want [{TaskID:fountain ...}]`); in `internal/store` only `TestSaveCompletionRejectsAnUnknownTask` fails, with the raw `SQLSTATE 23503` error instead of `domain.ErrUnknownTask` |
+| GREEN | `go test -count=1 -v ./...` | `ok` for all four packages: 11 `internal/mqtt` tests and 6 `internal/store` tests pass |
+| Repeat | `go test -count=5 ./internal/mqtt/` | `ok` |
+| Mutation | `SetCleanSession(true)`; then the retained filter disabled | each fails exactly one test: `TestSubscriberGetsDoneEventsQueuedWhileItWasOffline` (timeout), then `TestSubscriberIgnoresARetainedDone` (`handled topic "home/task/retained-by-mistake/done"`) |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+The first `-count=5` run failed: tests that reused a client ID received
+messages queued in an earlier run's persistent session. The tests now use a
+new client ID per run; the subscriber code did not change.
+
+Covered: the done topic format and task ID pattern; one completion stamped
+with the receive time; a double press within the 60-second window logged as
+a duplicate and not stored; a press at the window end stored; tasks kept
+apart; an unknown task and a malformed topic rejected with nothing stored; a
+store failure logged; a done delivered from the broker to the handler; done
+events queued by the broker while the backend was offline and delivered after
+its restart (persistent session, QoS 1); a retained done ignored.
+
+**Not verified:** the Mac; broker logins and ACLs; publishing the retained
+`state` after a completion (needs the task configuration); the backend
+process connecting at start-up.

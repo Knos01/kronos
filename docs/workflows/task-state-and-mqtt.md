@@ -7,7 +7,7 @@
   details the owner may settle while coding.
 - Authority: project owner
 - Related requirements / journeys / ADRs: FR-003–FR-016, FR-021; J-001–J-010; AD-001, AD-003, AD-009, AD-011
-- Implementation / conformance evidence: none
+- Implementation / conformance evidence: partial. The backend's `done` path (topic format, duplicate window, unknown task, persistent QoS 1 session) is tested against real Mosquitto and PostgreSQL in the [increment 1.3 record](../roadmap/records/step-1/increment-1.3-domain.md); `state` publishing, `undo` and the firmware are not implemented yet.
 
 ## Purpose and boundary
 

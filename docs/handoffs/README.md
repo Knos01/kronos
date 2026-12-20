@@ -7,7 +7,7 @@ contain session acceptance.
 
 | Workstream / branch | Current handoff | Canonical scope / step link |
 | --- | --- | --- |
-| Backend rebuild in Go / `feat/step-1-store` | [2026-12-19-go-rebuild-03](2026-12-19-go-rebuild-03.md) | [Step 1](../roadmap/step-1-mvp-trash-and-fountain.md) |
+| Backend rebuild in Go / `feat/step-1-mqtt-subscriber` | [2026-12-20-go-rebuild-04](2026-12-20-go-rebuild-04.md) | [Step 1](../roadmap/step-1-mvp-trash-and-fountain.md) |
 
 Keep one current pointer per authorized workstream. Multiple rows do not
 authorize parallel writers or additional active steps. Use the
@@ -26,6 +26,7 @@ and stay in the owner's archive: they reference its history and branches.
 
 - [2026-12-18-go-rebuild-01](2026-12-18-go-rebuild-01.md): the guideline pull request; superseded by 2026-12-19-go-rebuild-02.
 - [2026-12-19-go-rebuild-02](2026-12-19-go-rebuild-02.md): the Go skeleton; superseded by 2026-12-19-go-rebuild-03.
+- [2026-12-19-go-rebuild-03](2026-12-19-go-rebuild-03.md): the domain and store stack; superseded by 2026-12-20-go-rebuild-04.
 
 When continuation ends, move its pointer here with the relevant completion,
 acceptance or stopping record. Keep the record paths stable. Do not rewrite an
