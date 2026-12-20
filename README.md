@@ -10,9 +10,10 @@ hardware.
 
 **Current capability:** a Go backend (`backend/`) that reads its settings and
 task file, migrates PostgreSQL, and stores the `done` presses it receives over
-MQTT, once per press; local development services (MQTT broker and database in
-`infra/`); and the documentation baseline. No state publishing, firmware,
-scheduler, notifications, or deployment exists yet.
+MQTT, once per press, and keeps each interval task's state (green, yellow,
+red) retained on the broker; local development services (MQTT broker and
+database in `infra/`); and the documentation baseline. No collection
+calendar, firmware, notifications, or deployment exists yet.
 Step 1 is active; the current checkpoint is in the
 [handoff index](docs/handoffs/README.md).
 

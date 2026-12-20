@@ -4,9 +4,10 @@
   2026-11-11. Proposed ADRs inside it remain proposed.
 - Current system: a Go backend (`backend/`) that reads its settings and task
   file, migrates PostgreSQL and stores the `done` presses it receives over
-  MQTT, once per press; local Mosquitto and PostgreSQL in `infra/`; and a
-  Python documentation checker. No state publishing, firmware, scheduler,
-  notifications, or deployment exists yet.
+  MQTT, once per press, and publishes each interval task's retained state;
+  local Mosquitto and PostgreSQL in `infra/`; and a Python documentation
+  checker. No collection calendar, firmware, notifications, or deployment
+  exists yet.
 - Target application architecture: event-only ESP32 devices, an MQTT broker,
   and a Go backend that owns all task state, with PostgreSQL and Telegram
 - Related: [product baseline](../product/project-specification.md),
@@ -154,10 +155,10 @@ flowchart TB
 | --- | --- | --- | --- |
 | Domain core | `Task`, `Schedule` (interval or calendar), `Completion`, `TaskState` sealed class (`UpToDate`, `DueSoon`, `Overdue`), and a pure state calculation `(task, latestCompletion, calendar, now) → state + nextDue` | No framework or I/O. Owns the business rules. | Partial: `backend/internal/domain` has the states, the interval schedule and duplicate completion; calendar rules are target (1.4) |
 | Collection calendar | Answers "next collection day(s) after instant X" for the trash task, including holiday moves | Loaded from owner configuration (OD-006) | Target (Step 1, OD-007) |
-| Completion service | Validates `done` events, deduplicates, persists the completion, triggers a recompute | Persistence, domain | Partial: `mqtt.DoneHandler` validates, deduplicates and persists; the recompute is target |
-| State scheduler | Coroutine loop that recomputes states periodically or at the next transition, publishes changed retained states, and asks the notification policy what to send | Clock, MQTT out, notification policy | Target (Step 1) |
+| Completion service | Validates `done` events, deduplicates, persists the completion, triggers a recompute | Persistence, domain | Partial: `mqtt.DoneHandler` validates, deduplicates and persists, then asks `state.Refresher` to recompute |
+| State scheduler | Coroutine loop that recomputes states periodically or at the next transition, publishes changed retained states, and asks the notification policy what to send | Clock, MQTT out, notification policy | Partial: `state.Refresher` recomputes at start-up, after each completion and every minute, and publishes changed states of interval tasks; calendar tasks and the notification policy are target |
 | Notification policy | Decides which notifications are owed (overdue transition, escalation per OD-008), records them as sent, and prevents duplicates | Persistence (notification log), Telegram port | Target (Step 1) |
-| MQTT adapter | Subscribes to `home/task/+/done` and publishes `home/task/{id}/state` retained | Eclipse Paho for Go (AD-017) | Partial: `backend/internal/mqtt` subscribes to `done` with a persistent QoS 1 session; state publishing is target (Step 1) |
+| MQTT adapter | Subscribes to `home/task/+/done` and publishes `home/task/{id}/state` retained | Eclipse Paho for Go (AD-017) | Partial: `backend/internal/mqtt` subscribes to `done` with a persistent QoS 1 session and publishes retained `state` with QoS 1; clearing the state of a deleted task is target |
 | Persistence adapter | Tasks, completions, notification log; schema migrations | PostgreSQL; pgx and goose (AD-017) | Partial: `backend/internal/store` with tasks, completions and migrations applied at start-up; the notification log is target |
 | Telegram adapter | Sends messages to configured chats with retry | Bot token (secret) | Target (Step 1) |
 | Panel firmware | Reads mapping config, publishes `done` on press (debounced), and sets LEDs from retained state | ESPHome or Arduino (AD-006) | Target (Step 1) |

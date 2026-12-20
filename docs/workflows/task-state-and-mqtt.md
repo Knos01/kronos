@@ -7,7 +7,7 @@
   details the owner may settle while coding.
 - Authority: project owner
 - Related requirements / journeys / ADRs: FR-003–FR-016, FR-021; J-001–J-010; AD-001, AD-003, AD-009, AD-011
-- Implementation / conformance evidence: partial, in the [increment 1.3 record](../roadmap/records/step-1/increment-1.3-domain.md). The `done` topic format, the persistent QoS 1 session and the retained-message filter are tested against real Mosquitto; the duplicate window and the unknown task in handler tests with a fake store and in store tests against real PostgreSQL. One end-to-end test runs the whole backend against both: a panel press becomes one stored completion and an immediate second press is a duplicate. No QoS 1 redelivery over the broker is exercised. `state` publishing, `undo` and the firmware are not implemented yet.
+- Implementation / conformance evidence: partial, in the [increment 1.3 record](../roadmap/records/step-1/increment-1.3-domain.md). The `done` topic format, the persistent QoS 1 session and the retained-message filter are tested against real Mosquitto; the duplicate window and the unknown task in handler tests with a fake store and in store tests against real PostgreSQL. One end-to-end test runs the whole backend against both: a panel press becomes one stored completion and an immediate second press is a duplicate. No QoS 1 redelivery over the broker is exercised. The retained `state` of interval tasks is published at start-up, after each stored completion and within a minute of a clock transition, tested against real Mosquitto (2026-12-20); calendar tasks, clearing a deleted task's `state`, `undo` and the firmware are not implemented yet.
 
 ## Purpose and boundary
 

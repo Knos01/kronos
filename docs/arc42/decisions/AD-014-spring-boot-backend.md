@@ -1,7 +1,7 @@
 # AD-014: Spring Boot with Spring Data JPA for the backend
 
 - Decision status: superseded by [AD-017](AD-017-go-backend.md) on 2026-12-18
-- Implementation status: planned (no backend code exists yet)
+- Implementation status: not applicable (superseded; the backend is written in Go, AD-017)
 - Date: 2026-11-18
 - Owner / decision authority: project owner
 - Decide by: not applicable (accepted)
