@@ -160,5 +160,38 @@ func intervalSeconds(task domain.Task) *int64 {
 	return &seconds
 }
 
-// Tasks RED stub.
-func (s *Store) Tasks(ctx context.Context) ([]domain.Task, error) { return nil, nil }
+// Tasks returns every task in ID order, with times in UTC. A task without an
+// interval is a calendar task.
+func (s *Store) Tasks(ctx context.Context) ([]domain.Task, error) {
+	const query = `
+		SELECT id, name, interval_seconds, yellow_threshold_seconds, created_at
+		FROM task
+		ORDER BY id`
+	rows, err := s.pool.Query(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("read tasks: %w", err)
+	}
+	defer rows.Close()
+
+	var tasks []domain.Task
+	for rows.Next() {
+		var task domain.Task
+		var intervalSeconds *int64
+		var yellowThresholdSeconds int64
+		if err := rows.Scan(&task.ID, &task.Name, &intervalSeconds, &yellowThresholdSeconds, &task.CreatedAt); err != nil {
+			return nil, fmt.Errorf("read tasks: %w", err)
+		}
+		task.Schedule = domain.ScheduleCalendar
+		if intervalSeconds != nil {
+			task.Schedule = domain.ScheduleInterval
+			task.Interval = time.Duration(*intervalSeconds) * time.Second
+		}
+		task.YellowThreshold = time.Duration(yellowThresholdSeconds) * time.Second
+		task.CreatedAt = task.CreatedAt.UTC()
+		tasks = append(tasks, task)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read tasks: %w", err)
+	}
+	return tasks, nil
+}

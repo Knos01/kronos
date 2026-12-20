@@ -25,7 +25,9 @@ type Task struct {
 	// Interval is set for interval tasks only, and zero for calendar tasks.
 	Interval        time.Duration
 	YellowThreshold time.Duration
-	CreatedAt       time.Time
+	// CreatedAt is when the task first appeared in the database. An interval
+	// task that was never done counts its first interval from here.
+	CreatedAt time.Time
 }
 
 // taskIDPattern is the task ID format of the task state and MQTT contract.

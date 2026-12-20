@@ -130,5 +130,20 @@ func (s *Subscriber) Close() {
 	s.client.Disconnect(quiesceMillis)
 }
 
-// PublishState RED stub.
-func (s *Subscriber) PublishState(taskID string, state domain.TaskState) error { return nil }
+// publishTimeout bounds the wait for the broker's acknowledgement of a state.
+const publishTimeout = 10 * time.Second
+
+// PublishState publishes the task's state on home/task/{id}/state, retained
+// and with QoS 1, so a panel that connects later still gets it. It waits for
+// the broker's acknowledgement.
+func (s *Subscriber) PublishState(taskID string, state domain.TaskState) error {
+	topic := "home/task/" + taskID + "/state"
+	token := s.client.Publish(topic, atLeastOnce, true, []byte(state))
+	if !token.WaitTimeout(publishTimeout) {
+		return fmt.Errorf("publish %s: timed out", topic)
+	}
+	if err := token.Error(); err != nil {
+		return fmt.Errorf("publish %s: %w", topic, err)
+	}
+	return nil
+}
