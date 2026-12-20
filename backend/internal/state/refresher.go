@@ -148,3 +148,6 @@ func (r *Refresher) logFailure(ctx context.Context, event, taskID string, err er
 	}
 	r.logger.Error(event, "task_id", taskID, "error", err)
 }
+
+// Reconnected RED stub.
+func (r *Refresher) Reconnected() {}

@@ -256,6 +256,28 @@ func TestRunPublishesAtStartAndAfterACompletion(t *testing.T) {
 	}
 }
 
+// TestRunRepublishesEveryStateAfterAReconnect: the broker may have lost its
+// retained states while the backend was away, so after a reconnect every
+// state is sent again, changed or not.
+func TestRunRepublishesEveryStateAfterAReconnect(t *testing.T) {
+	r := newRefresherUnderTest(t)
+	r.publisher.notify = make(chan struct{}, 10)
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() {
+		r.refresher.Run(ctx, r.publisher, time.Hour) // the tick never fires here
+		close(stopped)
+	}()
+	defer func() { cancel(); <-stopped }()
+
+	waitForPublish(t, r.publisher)
+	assertPublished(t, r.publisher.take(), "fountain=up_to_date")
+
+	r.refresher.Reconnected()
+	waitForPublish(t, r.publisher)
+	assertPublished(t, r.publisher.take(), "fountain=up_to_date")
+}
+
 func TestRunRefreshesOnEveryTick(t *testing.T) {
 	r := newRefresherUnderTest(t)
 	r.publisher.notify = make(chan struct{}, 10)

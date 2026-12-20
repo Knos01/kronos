@@ -31,6 +31,8 @@ type Config struct {
 	ClientID  string // DefaultClientID when empty
 	Username  string
 	Password  string
+	// RED stub.
+	OnReconnect func()
 }
 
 // HandleFunc processes one done event, given its topic.
