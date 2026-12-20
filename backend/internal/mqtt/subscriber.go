@@ -47,9 +47,10 @@ type Subscriber struct {
 // The session is persistent: while the backend is offline the broker queues
 // QoS 1 done events, and delivers them in order when it reconnects.
 //
-// ctx must live as long as the subscriber: each event is handled with a
-// context derived from it, so cancelling ctx makes all later handling fail.
-// Pass the backend's lifetime context, not a start-up timeout.
+// ctx must outlive the subscriber: each event is handled with a context
+// derived from it, so cancelling ctx makes all later handling fail. Pass a
+// context that is not cancelled before Close returns, such as
+// context.WithoutCancel of the backend's context, never a start-up timeout.
 func Start(ctx context.Context, config Config, handle HandleFunc, logger *slog.Logger) (*Subscriber, error) {
 	onMessage := func(_ paho.Client, message paho.Message) {
 		if message.Retained() {

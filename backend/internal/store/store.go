@@ -117,3 +117,45 @@ func (s *Store) SaveCompletion(ctx context.Context, completion domain.Completion
 	}
 	return nil
 }
+
+// SyncTasks makes the task table match the task file, in one transaction.
+// New tasks are created at now; existing ones get the file's name, interval
+// and yellow threshold and keep their creation time. Tasks missing from the
+// file stay, because their completions reference them.
+func (s *Store) SyncTasks(ctx context.Context, tasks []domain.Task, now time.Time) error {
+	const statement = `
+		INSERT INTO task (id, name, interval_seconds, yellow_threshold_seconds, created_at)
+		VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (id) DO UPDATE SET
+			name = EXCLUDED.name,
+			interval_seconds = EXCLUDED.interval_seconds,
+			yellow_threshold_seconds = EXCLUDED.yellow_threshold_seconds`
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("start task sync: %w", err)
+	}
+	defer tx.Rollback(ctx) // does nothing after a commit
+
+	for _, task := range tasks {
+		_, err := tx.Exec(ctx, statement, task.ID, task.Name, intervalSeconds(task),
+			int64(task.YellowThreshold/time.Second), now.UTC())
+		if err != nil {
+			return fmt.Errorf("sync task %q: %w", task.ID, err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit task sync: %w", err)
+	}
+	return nil
+}
+
+// intervalSeconds returns the stored interval: whole seconds for an interval
+// task, and nil (SQL NULL) for a calendar task.
+func intervalSeconds(task domain.Task) *int64 {
+	if task.Schedule != domain.ScheduleInterval {
+		return nil
+	}
+	seconds := int64(task.Interval / time.Second)
+	return &seconds
+}

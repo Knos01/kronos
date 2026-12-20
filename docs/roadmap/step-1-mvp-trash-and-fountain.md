@@ -160,7 +160,8 @@ Records so far (no exit criterion assessed yet):
 - [Increment 1.3 domain](records/step-1/increment-1.3-domain.md):
   task state, interval schedule and duplicate completion in Go, and the store
   against real PostgreSQL, tested on Windows (2026-12-19); the MQTT `done`
-  subscriber against real Mosquitto, tested on Windows (2026-12-20).
+  subscriber against real Mosquitto, and the backend wired end to end, tested
+  on Windows (2026-12-20).
 
 Required for exit: exact commands, revision, environment (Mac, home server, or Oracle,
 versions), real or fake boundary for each test, test counts from the runner,

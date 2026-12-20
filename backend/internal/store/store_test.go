@@ -183,3 +183,83 @@ func TestCompletionTimeRoundTripsAsUTCMicroseconds(t *testing.T) {
 		t.Errorf("CompletedAt = %v (%s), want %v (UTC)", latest.CompletedAt, latest.CompletedAt.Location(), want)
 	}
 }
+
+// taskRow is a task as stored, read back with plain SQL.
+type taskRow struct {
+	name                   string
+	intervalSeconds        *int64
+	yellowThresholdSeconds int64
+	createdAt              time.Time
+}
+
+func readTask(t *testing.T, store *Store, id string) (taskRow, bool) {
+	t.Helper()
+	var row taskRow
+	err := store.pool.QueryRow(context.Background(),
+		`SELECT name, interval_seconds, yellow_threshold_seconds, created_at FROM task WHERE id = $1`, id,
+	).Scan(&row.name, &row.intervalSeconds, &row.yellowThresholdSeconds, &row.createdAt)
+	if err != nil {
+		return taskRow{}, false
+	}
+	return row, true
+}
+
+func TestSyncTasksAddsNewTasks(t *testing.T) {
+	store := openStore(t)
+	now := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
+	tasks := []domain.Task{
+		{ID: "kibble", Name: "Refill the kibble", Schedule: domain.ScheduleInterval, Interval: 48 * time.Hour, YellowThreshold: 6 * time.Hour},
+		{ID: "collect-paper", Name: "Put out the paper", Schedule: domain.ScheduleCalendar, YellowThreshold: 7 * time.Hour},
+	}
+
+	if err := store.SyncTasks(context.Background(), tasks, now); err != nil {
+		t.Fatalf("SyncTasks: %v", err)
+	}
+
+	kibble, ok := readTask(t, store, "kibble")
+	if !ok || kibble.name != "Refill the kibble" || kibble.intervalSeconds == nil || *kibble.intervalSeconds != 172800 ||
+		kibble.yellowThresholdSeconds != 21600 || !kibble.createdAt.Equal(now) {
+		t.Errorf("kibble = %+v (found %v), want the synced values created at %s", kibble, ok, now)
+	}
+	paper, ok := readTask(t, store, "collect-paper")
+	if !ok || paper.intervalSeconds != nil || paper.yellowThresholdSeconds != 25200 {
+		t.Errorf("collect-paper = %+v (found %v), want no interval and a 7 h threshold", paper, ok)
+	}
+	if err := store.SaveCompletion(context.Background(), completionAt(t, "kibble", "2026-12-20T10:00:00Z")); err != nil {
+		t.Errorf("SaveCompletion of a synced task: %v", err)
+	}
+}
+
+// TestSyncTasksUpdatesExistingTasksAndKeepsTheirHistory checks a changed
+// task file: the task keeps its creation time and completions, and a task
+// left out of the file stays in the database, because its completions
+// reference it.
+func TestSyncTasksUpdatesExistingTasksAndKeepsTheirHistory(t *testing.T) {
+	store := openStore(t)
+	ctx := context.Background()
+	if err := store.SaveCompletion(ctx, completionAt(t, "fountain", "2026-12-19T09:00:00Z")); err != nil {
+		t.Fatalf("SaveCompletion: %v", err)
+	}
+	before, _ := readTask(t, store, "fountain")
+	changed := []domain.Task{
+		{ID: "fountain", Name: "Refill the water fountain", Schedule: domain.ScheduleInterval, Interval: 96 * time.Hour, YellowThreshold: 8 * time.Hour},
+	}
+
+	if err := store.SyncTasks(ctx, changed, time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatalf("SyncTasks: %v", err)
+	}
+
+	after, _ := readTask(t, store, "fountain")
+	if after.name != "Refill the water fountain" || after.intervalSeconds == nil || *after.intervalSeconds != 345600 || after.yellowThresholdSeconds != 28800 {
+		t.Errorf("fountain = %+v, want the new name, interval and threshold", after)
+	}
+	if !after.createdAt.Equal(before.createdAt) {
+		t.Errorf("created_at = %s, want it unchanged at %s", after.createdAt, before.createdAt)
+	}
+	if latest, err := store.LatestCompletion(ctx, "fountain"); err != nil || latest == nil {
+		t.Errorf("LatestCompletion = %v, %v; want the earlier completion kept", latest, err)
+	}
+	if _, ok := readTask(t, store, "trash"); !ok {
+		t.Error("trash was removed, want tasks left out of the file kept")
+	}
+}
