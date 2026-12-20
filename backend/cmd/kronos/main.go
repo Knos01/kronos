@@ -80,11 +80,8 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config) error
 	if err != nil {
 		return fmt.Errorf("start MQTT subscriber: %w", err)
 	}
-	// Deferred after db.Close, so it runs first: no event reaches a closed store.
-	defer subscriber.Close()
-
 	// The state loop publishes through the subscriber's connection. It stops
-	// with ctx, and run waits for it before the deferred closes.
+	// with ctx, and run waits for it before closing the subscriber.
 	refreshing := make(chan struct{})
 	go func() {
 		defer close(refreshing)
@@ -94,6 +91,9 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config) error
 	logger.Info("backend_ready", "tasks", len(tasks))
 	<-ctx.Done()
 	<-refreshing
+	// Closed here, not deferred: no event is handled after backend_stopped,
+	// and none reaches the store after the deferred db.Close.
+	subscriber.Close()
 	logger.Info("backend_stopped")
 	return nil
 }
