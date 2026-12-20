@@ -89,3 +89,6 @@ func (s *Store) readNotifications(ctx context.Context, query string, args ...any
 // utc stores instants the way SaveCompletion does: in UTC, to the
 // microsecond that PostgreSQL keeps.
 func utc(t time.Time) time.Time { return t.UTC().Truncate(time.Microsecond) }
+
+// ErrNotInLog RED stub.
+var ErrNotInLog = errors.New("RED stub")
