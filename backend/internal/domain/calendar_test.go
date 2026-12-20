@@ -105,7 +105,10 @@ func TestCollectionRulesRejectsInconsistentRules(t *testing.T) {
 		}, "2027-01-12 is already a collection day"},
 		{"a chain of moves", func(r *CollectionRules) {
 			r.Moves = []Move{{From: date(t, "2027-01-05"), To: date(t, "2027-01-07")}, {From: date(t, "2027-01-07"), To: date(t, "2027-01-08")}}
-		}, "move from 2027-01-07: not a collection day"},
+		}, "move from 2027-01-07: moves cannot be chained"},
+		{"a move onto itself from a day without collection", func(r *CollectionRules) {
+			r.Moves = []Move{{From: date(t, "2027-01-06"), To: date(t, "2027-01-06")}}
+		}, "move from 2027-01-06: not a collection day"},
 		{"the same day moved twice", func(r *CollectionRules) {
 			r.Moves = []Move{{From: date(t, "2027-01-05"), To: date(t, "2027-01-07")}, {From: date(t, "2027-01-05"), To: date(t, "2027-01-08")}}
 		}, "2027-01-05 is moved twice"},

@@ -179,3 +179,34 @@ func TestPublishStateIsRetainedForLaterSubscribers(t *testing.T) {
 		t.Fatal("no retained state within 5 s")
 	}
 }
+
+// TestSubscriberReportsAReconnectButNotTheFirstConnect: another client that
+// takes over the client ID makes the broker drop the subscriber, which then
+// reconnects on its own. Only that reconnect is reported.
+func TestSubscriberReportsAReconnectButNotTheFirstConnect(t *testing.T) {
+	clientID := newClientID("reconnect")
+	reconnects := make(chan struct{}, 10)
+	config := Config{BrokerURL: testBrokerURL, ClientID: clientID, OnReconnect: func() { reconnects <- struct{}{} }}
+	subscriber, err := Start(context.Background(), config, func(context.Context, string) {}, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	defer subscriber.Close()
+	select {
+	case <-reconnects:
+		t.Fatal("the first connect was reported as a reconnect")
+	case <-time.After(500 * time.Millisecond):
+	}
+
+	intruder := paho.NewClient(paho.NewClientOptions().AddBroker(testBrokerURL).SetClientID(clientID).SetCleanSession(false))
+	if token := intruder.Connect(); !token.WaitTimeout(5*time.Second) || token.Error() != nil {
+		t.Fatalf("intruder connect: %v", token.Error())
+	}
+	intruder.Disconnect(0)
+
+	select {
+	case <-reconnects:
+	case <-time.After(15 * time.Second):
+		t.Fatal("no reconnect reported within 15 s")
+	}
+}

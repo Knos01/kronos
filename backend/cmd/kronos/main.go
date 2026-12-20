@@ -83,6 +83,9 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config) error
 		BrokerURL: settings.MQTTBroker,
 		Username:  settings.MQTTUsername,
 		Password:  settings.MQTTPassword,
+		// The broker may have lost the retained states while the
+		// connection was down.
+		OnReconnect: states.Reconnected,
 	}, handler.Handle, logger)
 	if err != nil {
 		return fmt.Errorf("start MQTT subscriber: %w", err)

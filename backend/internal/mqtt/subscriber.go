@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync/atomic"
 	"time"
 
 	"github.com/Knos01/kronos/backend/internal/domain"
@@ -31,6 +32,11 @@ type Config struct {
 	ClientID  string // DefaultClientID when empty
 	Username  string
 	Password  string
+	// OnReconnect, if not nil, is called after each reconnect, once the
+	// renewal of the subscription has been tried (a failure is logged); not
+	// after the first connect. Paho calls it on a new goroutine for each
+	// connection; it must not block.
+	OnReconnect func()
 }
 
 // HandleFunc processes one done event, given its topic.
@@ -70,6 +76,8 @@ func Start(ctx context.Context, config Config, handle HandleFunc, logger *slog.L
 		clientID = DefaultClientID
 	}
 	subscribed := make(chan error, 1)
+	// Paho runs the connect handler on a new goroutine for each connection.
+	var connected atomic.Bool
 	options := paho.NewClientOptions().
 		AddBroker(config.BrokerURL).
 		SetClientID(clientID).
@@ -89,6 +97,9 @@ func Start(ctx context.Context, config Config, handle HandleFunc, logger *slog.L
 				logger.Error("mqtt_subscribe_failed", "error", err)
 			} else {
 				logger.Info("mqtt_connected")
+			}
+			if connected.Swap(true) && config.OnReconnect != nil {
+				config.OnReconnect()
 			}
 			// Only the first connection waits for this; reconnects drop it.
 			select {

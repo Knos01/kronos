@@ -215,3 +215,32 @@ on cancel; `TaskChanged` never blocking; end to end, the retained
 clock); republishing after the broker lost its retained messages (the
 in-memory cache assumes the broker keeps them, which `persistence true` in
 `infra/mosquitto` does).
+
+## 2026-12-20: states republished after a reconnect, Windows PC (owner's machine), run by the agent
+
+**Change verified:** `mqtt.Config.OnReconnect`, `Refresher.Reconnected` and
+their wiring in `cmd/kronos`, on branch `feat/step-1-republish-on-reconnect`;
+also a clearer error for a chain of holiday moves in `domain`. This closes
+the follow-up of the state publishing run: the in-memory cache assumed the
+broker keeps its retained states, which a broker restart without
+persistence breaks.
+
+**Environment:** as the runs above.
+
+**Boundary:** the reconnect is real: a second client takes over the
+subscriber's client ID on real Mosquitto, the broker drops the subscriber,
+and Paho reconnects it. The refresher test uses its fakes.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 -p 1 ./internal/mqtt/ ./internal/state/` with stubs (commit `e5ee669`) | `FAIL`: `no reconnect reported within 15 s`; `TestRunRepublishesEveryStateAfterAReconnect`: `no publish within 5 s` |
+| RED | `go test -count=1 ./internal/domain/` (commit `77971a6`) | `FAIL`: the chain case got `not a collection day`, want `moves cannot be chained` |
+| GREEN | `go test -count=1 -p 1 ./...` | `ok` for all six packages; 67 top-level tests |
+| Repeat | `go test -count=3 -run Reconnect ./internal/mqtt/` | `ok` |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+Covered: a reconnect reported to `OnReconnect`, the first connect not; after
+`Reconnected`, an unchanged state published again; a chain of moves named in
+its error, while a move onto a vacated day keeps its own error.
+
+**Not verified:** a real broker restart; `-race` runs in CI only.
