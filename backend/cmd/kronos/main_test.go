@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -125,6 +126,27 @@ func waitFor(t *testing.T, what string, condition func() bool) {
 	}
 }
 
+// writeCalendarFile writes a calendar whose only collection is on the day of
+// collection, valid from 30 days before it to 30 days after.
+func writeCalendarFile(t *testing.T, collection time.Time) string {
+	t.Helper()
+	day := func(offset int) string { return collection.AddDate(0, 0, offset).Format("2006-01-02") }
+	content := fmt.Sprintf(`
+time_zone: Europe/Rome
+due_time: "19:00"
+valid_from: %s
+valid_until: %s
+collections:
+  collect-paper:
+    dates: [%s]
+`, day(-30), day(30), day(0))
+	path := filepath.Join(t.TempDir(), "calendar.yaml")
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
 func writeTasksFile(t *testing.T, content string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "tasks.yaml")
@@ -190,7 +212,12 @@ tasks:
     schedule: interval
     interval: 72h
     yellow_threshold: 12h
+  - id: collect-paper
+    name: Put out the paper
+    schedule: calendar
+    yellow_threshold: 7h
 `),
+		CalendarFile: writeCalendarFile(t, time.Now().AddDate(0, 0, 10)),
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -198,9 +225,12 @@ tasks:
 	go func() { stopped <- run(ctx, slog.New(slog.NewJSONHandler(logs, nil)), settings) }()
 
 	waitFor(t, "backend_ready", func() bool { return slices.Contains(logs.events(t), "backend_ready") })
-	// A panel that connects now gets the retained state published at start-up.
+	// A panel that connects now gets the retained states published at start-up.
 	if got := retainedState(t, "fountain"); got != "up_to_date" {
 		t.Errorf("retained state of fountain = %q, want up_to_date", got)
+	}
+	if got := retainedState(t, "collect-paper"); got != "up_to_date" {
+		t.Errorf("retained state of collect-paper = %q, want up_to_date", got)
 	}
 	pressedAfter := time.Now()
 	publishDone(t, "fountain")

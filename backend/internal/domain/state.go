@@ -31,7 +31,7 @@ func StateAt(now, due time.Time, yellowThreshold time.Duration) TaskState {
 // completion (nil if it was never done), as AD-009 asks: the state is never
 // stored. It returns false for a calendar task, whose due time needs the
 // collection calendar (increment 1.4).
-func CurrentState(task Task, latest *Completion, now time.Time) (TaskState, bool) {
+func CurrentState(task Task, calendar Calendar, latest *Completion, now time.Time) (TaskState, bool) {
 	if task.Schedule != ScheduleInterval {
 		return "", false
 	}

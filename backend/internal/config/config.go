@@ -23,6 +23,7 @@ type Config struct {
 	MQTTUsername string // KRONOS_MQTT_USERNAME, optional
 	MQTTPassword string // KRONOS_MQTT_PASSWORD, optional, secret
 	TasksFile    string // KRONOS_TASKS_FILE, required
+	CalendarFile string // RED stub
 }
 
 // FromEnv reads the settings with getenv, normally os.Getenv. It reports

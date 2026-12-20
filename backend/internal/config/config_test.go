@@ -23,6 +23,7 @@ func completeEnvironment() map[string]string {
 		"KRONOS_MQTT_USERNAME": "backend",
 		"KRONOS_MQTT_PASSWORD": "secret",
 		"KRONOS_TASKS_FILE":    "/etc/kronos/tasks.yaml",
+		"KRONOS_CALENDAR_FILE": "/etc/kronos/calendar.yaml",
 	}
 }
 
@@ -37,6 +38,7 @@ func TestFromEnvReadsEverySetting(t *testing.T) {
 		MQTTUsername: "backend",
 		MQTTPassword: "secret",
 		TasksFile:    "/etc/kronos/tasks.yaml",
+		CalendarFile: "/etc/kronos/calendar.yaml",
 	}
 	if got != want {
 		t.Errorf("FromEnv = %+v, want %+v", got, want)
@@ -50,6 +52,15 @@ func TestFromEnvAllowsABrokerWithoutLogin(t *testing.T) {
 
 	if _, err := FromEnv(environment(values)); err != nil {
 		t.Errorf("FromEnv without broker login: %v, want no error", err)
+	}
+}
+
+func TestFromEnvTreatsTheCalendarFileAsOptional(t *testing.T) {
+	values := completeEnvironment()
+	delete(values, "KRONOS_CALENDAR_FILE")
+
+	if got, err := FromEnv(environment(values)); err != nil || got.CalendarFile != "" {
+		t.Errorf("FromEnv without a calendar file = %+v, %v; want no file and no error", got, err)
 	}
 }
 

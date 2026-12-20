@@ -45,7 +45,7 @@ type Refresher struct {
 
 // NewRefresher returns a refresher that has published nothing yet, so its
 // first refresh publishes every state.
-func NewRefresher(tasks Tasks, completions Completions, now func() time.Time, logger *slog.Logger) *Refresher {
+func NewRefresher(tasks Tasks, completions Completions, calendar domain.Calendar, now func() time.Time, logger *slog.Logger) *Refresher {
 	return &Refresher{
 		tasks:       tasks,
 		completions: completions,
@@ -109,7 +109,7 @@ func (r *Refresher) refresh(ctx context.Context, publisher Publisher, task domai
 		r.logFailure(ctx, "state_refresh_failed", task.ID, err)
 		return
 	}
-	state, ok := domain.CurrentState(task, latest, now)
+	state, ok := domain.CurrentState(task, nil, latest, now)
 	if !ok || r.published[task.ID] == state {
 		return // a calendar task (no rules yet), or nothing changed
 	}

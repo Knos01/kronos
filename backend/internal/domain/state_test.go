@@ -77,7 +77,7 @@ func TestCurrentState(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, ok := CurrentState(fountain, tt.latest, mustParse(t, tt.now))
+			got, ok := CurrentState(fountain, nil, tt.latest, mustParse(t, tt.now))
 			if !ok || got != tt.want {
 				t.Errorf("CurrentState at %s = (%q, %v), want (%q, true)", tt.now, got, ok, tt.want)
 			}
@@ -85,11 +85,30 @@ func TestCurrentState(t *testing.T) {
 	}
 }
 
-// TestCurrentStateOfACalendarTaskIsUnknown: calendar due times come with the
-// collection calendar (increment 1.4); until then no state is computed.
-func TestCurrentStateOfACalendarTaskIsUnknown(t *testing.T) {
+// TestCurrentStateOfACalendarTask follows the task's collection schedule.
+func TestCurrentStateOfACalendarTask(t *testing.T) {
 	paper := Task{ID: "collect-paper", Schedule: ScheduleCalendar, YellowThreshold: 7 * time.Hour}
-	if state, ok := CurrentState(paper, nil, mustParse(t, "2026-12-10T09:00:00Z")); ok {
-		t.Errorf("CurrentState of a calendar task = (%q, true), want ok = false", state)
+	calendar := Calendar{"collect-paper": paperCollection(t)}
+
+	got, ok := CurrentState(paper, calendar, nil, romeTime(t, "2027-01-06 12:00"))
+	if !ok || got != DueSoon {
+		t.Errorf("CurrentState at 2027-01-06 12:00 = (%q, %v), want (due_soon, true)", got, ok)
+	}
+	got, ok = CurrentState(paper, calendar, completedAt(t, "2027-01-06 20:00"), romeTime(t, "2027-01-07 08:00"))
+	if !ok || got != UpToDate {
+		t.Errorf("CurrentState after the completion = (%q, %v), want (up_to_date, true)", got, ok)
+	}
+}
+
+// A calendar task has no state without its schedule, or after the last
+// collection of the calendar (FR-060).
+func TestCurrentStateOfACalendarTaskWithoutACollectionIsUnknown(t *testing.T) {
+	paper := Task{ID: "collect-paper", Schedule: ScheduleCalendar, YellowThreshold: 7 * time.Hour}
+	if state, ok := CurrentState(paper, nil, nil, romeTime(t, "2027-01-06 12:00")); ok {
+		t.Errorf("CurrentState without a calendar = (%q, true), want ok = false", state)
+	}
+	calendar := Calendar{"collect-paper": paperCollection(t)}
+	if state, ok := CurrentState(paper, calendar, nil, romeTime(t, "2027-03-30 00:00")); ok {
+		t.Errorf("CurrentState after the last collection = (%q, true), want ok = false", state)
 	}
 }

@@ -65,7 +65,7 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config) error
 		return err
 	}
 
-	states := state.NewRefresher(db, db, time.Now, logger)
+	states := state.NewRefresher(db, db, nil, time.Now, logger)
 	handler := mqtt.NewDoneHandler(db, time.Now, logger, states.TaskChanged)
 	// The subscriber gets a context that the shutdown signal does not cancel.
 	// On Ctrl+C or SIGTERM ctx is cancelled before Close at the end of run;

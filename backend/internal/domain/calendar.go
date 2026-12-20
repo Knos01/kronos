@@ -124,6 +124,9 @@ func (r CollectionRules) valid(day Date) bool {
 	return !day.before(r.ValidFrom) && !r.ValidUntil.before(day)
 }
 
+// Calendar RED stub.
+type Calendar map[string]CollectionSchedule
+
 // ClockTime is a wall-clock time of day.
 type ClockTime struct{ Hour, Minute int }
 
