@@ -107,4 +107,8 @@ its restart (persistent session, QoS 1); a retained done ignored.
 
 **Not verified:** the Mac; broker logins and ACLs; publishing the retained
 `state` after a completion (needs the task configuration); the backend
-process connecting at start-up.
+process connecting at start-up; broker, handler and real store together in
+one test; a QoS 1 redelivery over the broker; the default publish handler for
+queued events that arrive before the subscription is renewed (the agent
+review removed it and the offline test still passed 10 of 10 runs, so no test
+forces that race).

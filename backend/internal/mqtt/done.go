@@ -37,8 +37,8 @@ func NewDoneHandler(completions Completions, now func() time.Time, logger *slog.
 }
 
 // Handle processes the done event received on topic. It reports every
-// outcome in the log, because there is nobody to return an error to: the
-// broker already has its acknowledgement.
+// outcome in the log: Paho acknowledges the message when Handle returns,
+// whatever the outcome, so an error here cannot reach the broker.
 func (h *DoneHandler) Handle(ctx context.Context, topic string) {
 	taskID, ok := TaskIDFromDoneTopic(topic)
 	if !ok {
