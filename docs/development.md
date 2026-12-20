@@ -109,12 +109,30 @@ that touches the backend.
 | Static checks | `go vet ./...` | No output |
 | Build | `go build ./...` | No output; writes `kronos` (`kronos.exe` on Windows) in `backend/`, ignored by git |
 | Tests | `go test ./...` | `ok` for each package with tests |
-| Run locally | `go run ./cmd/kronos` | A JSON line with `"msg":"backend_started"`; Ctrl+C prints `backend_stopped` |
+| Run locally | `go run ./cmd/kronos` with the variables below | JSON lines `backend_started`, `mqtt_connected`, `backend_ready` (with the task count); Ctrl+C prints `backend_stopped`. A missing variable prints `backend_failed` naming it, and exit code 1 |
 
 `go test ./...` includes integration tests against real PostgreSQL
 (`internal/store`, testcontainers-go, OD-013). They need Docker running; without
 it they fail instead of being skipped. The `internal/mqtt` tests run the same
-way against real Mosquitto 2.0.22, with anonymous access in a throwaway broker.
+way against real Mosquitto 2.0.22, with anonymous access in a throwaway broker,
+and `cmd/kronos` runs the whole backend against both.
+
+The backend reads its settings from environment variables (AD-017):
+
+| Variable | Required | Example | Meaning |
+| --- | --- | --- | --- |
+| `KRONOS_DATABASE_URL` | yes | `postgres://kronos:<password>@localhost:5432/kronos?sslmode=disable` | PostgreSQL connection; holds the database password from `infra/.env` |
+| `KRONOS_MQTT_BROKER` | yes | `tcp://localhost:1883` | Broker address |
+| `KRONOS_MQTT_USERNAME` | no | `backend` | Broker user; empty for a broker without logins |
+| `KRONOS_MQTT_PASSWORD` | no | the `MQTT_BACKEND_PASSWORD` of `infra/.env` | Broker password |
+| `KRONOS_TASKS_FILE` | yes | `config/tasks.example.yaml` | The task file; [`backend/config/tasks.example.yaml`](../backend/config/tasks.example.yaml) documents its format. The real one is private configuration. |
+
+At start-up the backend checks the task file, applies the migrations, copies
+the tasks into the database (new tasks are added and changed ones updated;
+none is deleted), and connects to the broker. **Verified 2026-12-20** on
+Windows against throwaway PostgreSQL and Mosquitto containers without broker
+logins; against the `infra/compose.yaml` services it needs the owner's
+`infra/.env` and broker passwords (setup step 4.2), not run yet.
 
 ## Add project-specific development guidance
 
