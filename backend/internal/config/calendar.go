@@ -67,7 +67,8 @@ func LoadCalendar(path string, tasks []domain.Task) (domain.Calendar, error) {
 
 func (f calendarFile) toCalendar(calendarTasks []string) (domain.Calendar, error) {
 	location, err := time.LoadLocation(f.TimeZone)
-	if f.TimeZone == "" || err != nil {
+	// Local would follow the host, often UTC in a container.
+	if f.TimeZone == "" || f.TimeZone == "Local" || err != nil {
 		return nil, fmt.Errorf("time_zone %q is not a known time zone such as Europe/Rome", f.TimeZone)
 	}
 	dueAt, err := parseClockTime(f.DueTime)

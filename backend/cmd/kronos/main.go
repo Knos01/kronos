@@ -49,8 +49,8 @@ func main() {
 func run(ctx context.Context, logger *slog.Logger, settings config.Config) error {
 	logger.Info("backend_started")
 
-	// The task and calendar files are checked first, so a mistake in them stops the backend
-	// before it touches the database or the broker.
+	// The task and calendar files are checked first, so a mistake in them
+	// stops the backend before it touches the database or the broker.
 	tasks, err := config.LoadTasks(settings.TasksFile)
 	if err != nil {
 		return err

@@ -87,9 +87,16 @@ last collection while the calendar is valid, and no state after it ends; a
 calendar task published by the refresher, and turning yellow at its time;
 end to end, the retained `up_to_date` of a calendar task at start-up.
 
-Ticked in the README: "calendar for five waste types in YAML" (the format
-holds one collection per waste type; the real five are the owner's private
-file) and "holiday overrides" (a configured move, FR-010).
+Ticked in the README: "holiday overrides" (a configured move, FR-010). "Calendar
+for five waste types in YAML" waits for the owner: FR-008 asks that the next
+day of each type matches the municipal table, which needs the owner's
+private file.
 
 **Not verified:** the owner's real calendar; the Mac; a calendar task turning
 red in the running backend (tested with a fixed clock).
+
+**After the agent review:** `time_zone: Local` is rejected (it would follow
+the host), and the refresher logs `calendar_expired` once per task when the
+calendar has ended. Known limit: the panel then keeps the last colour it got;
+what it should show is OD-033. `go test -count=1 -p 1 ./...`: `ok` for all
+six packages, 65 top-level tests.

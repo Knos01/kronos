@@ -41,6 +41,7 @@ type Refresher struct {
 	now         func() time.Time
 	logger      *slog.Logger
 	published   map[string]domain.TaskState
+	expired     map[string]bool // calendar tasks already logged as expired
 	changed     chan struct{}
 }
 
@@ -54,6 +55,7 @@ func NewRefresher(tasks Tasks, completions Completions, calendar domain.Calendar
 		now:         now,
 		logger:      logger,
 		published:   make(map[string]domain.TaskState),
+		expired:     make(map[string]bool),
 		changed:     make(chan struct{}, changeBuffer),
 	}
 }
@@ -112,8 +114,18 @@ func (r *Refresher) refresh(ctx context.Context, publisher Publisher, task domai
 		return
 	}
 	state, ok := domain.CurrentState(task, r.calendar, latest, now)
-	if !ok || r.published[task.ID] == state {
-		return // no collection left for a calendar task, or nothing changed
+	if !ok {
+		// Only a calendar task past its calendar's last valid day gets here.
+		// The panel keeps the last state it got (a known limit); the log
+		// tells the household to load the next calendar (FR-060).
+		if !r.expired[task.ID] {
+			r.expired[task.ID] = true
+			r.logger.Warn("calendar_expired", "task_id", task.ID)
+		}
+		return
+	}
+	if r.published[task.ID] == state {
+		return // nothing changed
 	}
 	if err := publisher.PublishState(task.ID, state); err != nil {
 		r.logger.Error("state_publish_failed", "task_id", task.ID, "state", string(state), "error", err)
