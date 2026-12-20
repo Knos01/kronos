@@ -7,7 +7,7 @@ contain session acceptance.
 
 | Workstream / branch | Current handoff | Canonical scope / step link |
 | --- | --- | --- |
-| Backend rebuild in Go / `feat/step-1-calendar-file` | [2026-12-20-go-rebuild-07](2026-12-20-go-rebuild-07.md) | [Step 1](../roadmap/step-1-mvp-trash-and-fountain.md) |
+| Backend rebuild in Go / `feat/step-1-notification-log` | [2026-12-20-go-rebuild-08](2026-12-20-go-rebuild-08.md) | [Step 1](../roadmap/step-1-mvp-trash-and-fountain.md) |
 
 Keep one current pointer per authorized workstream. Multiple rows do not
 authorize parallel writers or additional active steps. Use the
@@ -30,6 +30,7 @@ and stay in the owner's archive: they reference its history and branches.
 - [2026-12-20-go-rebuild-04](2026-12-20-go-rebuild-04.md): the MQTT subscriber; superseded by 2026-12-20-go-rebuild-05.
 - [2026-12-20-go-rebuild-05](2026-12-20-go-rebuild-05.md): configuration and wiring; superseded by 2026-12-20-go-rebuild-06.
 - [2026-12-20-go-rebuild-06](2026-12-20-go-rebuild-06.md): retained state publishing; superseded by 2026-12-20-go-rebuild-07.
+- [2026-12-20-go-rebuild-07](2026-12-20-go-rebuild-07.md): the collection calendar file; superseded by 2026-12-20-go-rebuild-08.
 
 When continuation ends, move its pointer here with the relevant completion,
 acceptance or stopping record. Keep the record paths stable. Do not rewrite an
