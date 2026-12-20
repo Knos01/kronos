@@ -53,3 +53,30 @@ with reminders for collection tasks.
 The first RED commit, `d109447`, was rebased as `1f2a98b` with the same
 content when the branch moved onto `main` after #16. The bound test now also
 counts exactly one first message.
+
+## 2026-12-20: notification log in PostgreSQL, Windows PC (owner's machine), run by the agent
+
+**Change verified:** migration `00002_create_notification.sql` and
+`Store.RecordNotification`, `Notifications`, `MarkDelivered` and
+`Undelivered`, on branch `feat/step-1-notification-log`. Nothing writes to
+the log yet; the Telegram port and the wiring come next.
+
+**Environment:** as above, plus Docker Desktop with `postgres:17.12`.
+
+**Boundary:** integration tests against real PostgreSQL (testcontainers-go).
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 ./internal/store/` with stubs and a placeholder table (commit `28d951e`) | `FAIL`: all 4 new tests, for example `first RecordNotification = false, <nil>; want true` and `RecordNotification of an unknown task = <nil>, want ErrUnknownTask` |
+| GREEN | `go test -count=1 -p 1 ./...` | `ok` for all six packages; 78 top-level tests, 13 of them in `internal/store` |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+The store API was then simplified to take the red period from
+`Notification.Due` (commit after the policy review); the same tests pass.
+
+Covered: a message recorded once, a second record refused; the messages of
+one red period kept apart from the next; an undelivered message found until
+it is marked delivered; an unknown task rejected.
+
+**Not verified:** the resend after a real crash (needs the wiring); the
+`-race` run (CI only).
