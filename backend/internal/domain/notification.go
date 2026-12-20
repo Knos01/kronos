@@ -1,28 +1,72 @@
 package domain
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
-// RED stubs.
-
+// NotificationKind tells the first message about a red task from the daily
+// reminders that follow it (OD-008).
 type NotificationKind string
 
+// The two kinds of notification.
 const (
 	FirstOverdue  NotificationKind = "overdue"
 	DailyReminder NotificationKind = "reminder"
 )
 
+// Notification is one message owed or sent about a red task, on a local day.
+// Together with the due time of the red period it identifies the message, so
+// the notification log can refuse a second one.
 type Notification struct {
 	TaskID string
 	Kind   NotificationKind
 	Day    Date
 }
 
+// NotificationPolicy is the household's notification policy (OD-008, FR-011,
+// FR-012): one message when a task turns red, then one reminder a day at
+// ReminderAt while it stays red, and nothing between QuietFrom and
+// QuietUntil. Times are wall-clock times in Location.
 type NotificationPolicy struct {
 	Location              *time.Location
 	ReminderAt            ClockTime
 	QuietFrom, QuietUntil ClockTime
 }
 
+// Owed returns the notifications owed at now for a task that is due at due,
+// given those already sent for this red period. It is empty before the due
+// time and during the quiet hours. At most one first message is owed per red
+// period, and at most one reminder per day, never on the day of the first
+// message. A reminder that was not sent on its day is not sent later.
 func (p NotificationPolicy) Owed(taskID string, due, now time.Time, sent []Notification) []Notification {
-	return nil
+	if now.Before(due) || p.quiet(now) {
+		return nil
+	}
+	today := dateOf(now.In(p.Location))
+	first := slices.IndexFunc(sent, func(n Notification) bool { return n.Kind == FirstOverdue })
+	if first < 0 {
+		return []Notification{{TaskID: taskID, Kind: FirstOverdue, Day: today}}
+	}
+	remindedToday := slices.ContainsFunc(sent, func(n Notification) bool {
+		return n.Kind == DailyReminder && n.Day == today
+	})
+	reminderTime := today.at(p.ReminderAt, p.Location)
+	if !sent[first].Day.before(today) || remindedToday || now.Before(reminderTime) {
+		return nil
+	}
+	return []Notification{{TaskID: taskID, Kind: DailyReminder, Day: today}}
+}
+
+// quiet reports whether now falls in the quiet hours, which may run past
+// midnight.
+func (p NotificationPolicy) quiet(now time.Time) bool {
+	local := now.In(p.Location)
+	minute := local.Hour()*60 + local.Minute()
+	from := p.QuietFrom.Hour*60 + p.QuietFrom.Minute
+	until := p.QuietUntil.Hour*60 + p.QuietUntil.Minute
+	if from <= until {
+		return minute >= from && minute < until
+	}
+	return minute >= from || minute < until
 }
