@@ -20,9 +20,13 @@ const (
 // the notification log can refuse a second one.
 type Notification struct {
 	TaskID string
+	Due    time.Time // RED stub
 	Kind   NotificationKind
 	Day    Date
 }
+
+// Same RED stub.
+func (n Notification) Same(other Notification) bool { return n == other }
 
 // NotificationPolicy is the household's notification policy (OD-008, FR-011,
 // FR-012): one message when a task turns red, then one reminder a day at
