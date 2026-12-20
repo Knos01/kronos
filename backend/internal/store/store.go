@@ -1,0 +1,109 @@
+// Package store keeps tasks and completions in PostgreSQL, with hand-written
+// SQL over pgx and goose migrations embedded in the binary (AD-017).
+package store
+
+import (
+	"context"
+	"database/sql"
+	"embed"
+	"errors"
+	"fmt"
+	"io/fs"
+	"time"
+
+	"github.com/Knos01/kronos/backend/internal/domain"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" driver that goose uses
+	"github.com/pressly/goose/v3"
+)
+
+//go:embed migrations/*.sql
+var migrations embed.FS
+
+// Migrate brings the database schema up to date. It is safe to run on every
+// start: migrations already applied are skipped.
+func Migrate(ctx context.Context, databaseURL string) error {
+	db, err := sql.Open("pgx", databaseURL)
+	if err != nil {
+		return fmt.Errorf("open database for migrations: %w", err)
+	}
+	defer db.Close()
+
+	files, err := fs.Sub(migrations, "migrations")
+	if err != nil {
+		return fmt.Errorf("read embedded migrations: %w", err)
+	}
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, files)
+	if err != nil {
+		return fmt.Errorf("prepare migrations: %w", err)
+	}
+	if _, err := provider.Up(ctx); err != nil {
+		return fmt.Errorf("apply migrations: %w", err)
+	}
+	return nil
+}
+
+// Store reads and writes the backend's data. It is safe for concurrent use.
+type Store struct {
+	pool *pgxpool.Pool
+}
+
+// Open connects to PostgreSQL and checks that the database answers.
+func Open(ctx context.Context, databaseURL string) (*Store, error) {
+	pool, err := pgxpool.New(ctx, databaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("connect to database: %w", err)
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("reach database: %w", err)
+	}
+	return &Store{pool: pool}, nil
+}
+
+// Close releases the connections.
+func (s *Store) Close() {
+	s.pool.Close()
+}
+
+// LatestCompletion returns the most recent completion of the task, in UTC, or
+// nil if the task was never done. Step 1 has no undo yet, so every stored
+// completion is effective; the undo pull request adds a cancelled marker and
+// filters on it here (task state and MQTT contract, OD-019).
+func (s *Store) LatestCompletion(ctx context.Context, taskID string) (*domain.Completion, error) {
+	const query = `
+		SELECT task_id, completed_at, source
+		FROM completion
+		WHERE task_id = $1
+		ORDER BY completed_at DESC
+		LIMIT 1`
+
+	var completion domain.Completion
+	err := s.pool.QueryRow(ctx, query, taskID).Scan(&completion.TaskID, &completion.CompletedAt, &completion.Source)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read latest completion of %q: %w", taskID, err)
+	}
+	// pgx returns the host's local time zone; callers get UTC everywhere.
+	completion.CompletedAt = completion.CompletedAt.UTC()
+	return &completion, nil
+}
+
+// SaveCompletion stores an effective completion. The task must exist.
+// PostgreSQL keeps microseconds, so the time is stored in UTC truncated to
+// the microsecond, and LatestCompletion returns exactly that value.
+func (s *Store) SaveCompletion(ctx context.Context, completion domain.Completion) error {
+	const statement = `
+		INSERT INTO completion (task_id, completed_at, source)
+		VALUES ($1, $2, $3)`
+
+	completedAt := completion.CompletedAt.UTC().Truncate(time.Microsecond)
+	_, err := s.pool.Exec(ctx, statement, completion.TaskID, completedAt, completion.Source)
+	if err != nil {
+		return fmt.Errorf("save completion of %q: %w", completion.TaskID, err)
+	}
+	return nil
+}
