@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"github.com/Knos01/kronos/backend/internal/config"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -18,7 +19,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := run(ctx, logger); err != nil {
+	if err := run(ctx, logger, config.Config{}); err != nil {
 		logger.Error("backend_failed", "error", err)
 		os.Exit(1)
 	}
@@ -26,7 +27,7 @@ func main() {
 
 // run holds the backend's lifetime: it returns when ctx is cancelled.
 // It is separate from main so tests can drive it with their own context and logger.
-func run(ctx context.Context, logger *slog.Logger) error {
+func run(ctx context.Context, logger *slog.Logger, settings config.Config) error {
 	logger.Info("backend_started")
 	<-ctx.Done()
 	logger.Info("backend_stopped")

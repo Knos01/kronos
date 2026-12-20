@@ -117,3 +117,6 @@ func (s *Store) SaveCompletion(ctx context.Context, completion domain.Completion
 	}
 	return nil
 }
+
+// SyncTasks RED stub.
+func (s *Store) SyncTasks(ctx context.Context, tasks []domain.Task, now time.Time) error { return nil }

@@ -1,0 +1,33 @@
+# Example task file for the Kronos backend. Copy it, adapt it, and point
+# KRONOS_TASKS_FILE at the copy. The real file is private configuration and is
+# never committed (OD-020).
+#
+# Each task:
+#   id                [a-z0-9-]+, also used in the MQTT topics home/task/{id}/...
+#   name              shown in notifications
+#   schedule          interval (due a fixed time after the latest completion)
+#                     or calendar (due before a collection day; the dates
+#                     come with the collection calendar, increment 1.4)
+#   interval          interval tasks only, a duration such as 72h (elapsed
+#                     time, AD-009)
+#   yellow_threshold  how long before the due time the task turns yellow
+#
+# Durations use Go syntax: h, m and s, for example 72h or 90m.
+
+tasks:
+  - id: fountain
+    name: Refill the cat fountain
+    schedule: interval
+    interval: 72h
+    yellow_threshold: 12h
+
+  - id: empty-kitchen-plastic
+    name: Empty the kitchen plastic bin
+    schedule: interval
+    interval: 72h
+    yellow_threshold: 12h
+
+  - id: collect-paper
+    name: Put out the paper for collection
+    schedule: calendar
+    yellow_threshold: 7h

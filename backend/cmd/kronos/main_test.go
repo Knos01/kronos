@@ -6,40 +6,98 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
 	"testing"
+	"time"
+
+	"github.com/Knos01/kronos/backend/internal/config"
+	"github.com/Knos01/kronos/backend/internal/domain"
+	"github.com/Knos01/kronos/backend/internal/store"
+	paho "github.com/eclipse/paho.mqtt.golang"
+	"github.com/testcontainers/testcontainers-go"
+	"github.com/testcontainers/testcontainers-go/modules/postgres"
+	"github.com/testcontainers/testcontainers-go/wait"
 )
 
-// TestRunLogsStartAndStopEvents checks that the backend announces itself when
-// it starts and when it stops, as JSON log lines with stable event names.
-func TestRunLogsStartAndStopEvents(t *testing.T) {
-	var output bytes.Buffer
-	logger := slog.New(slog.NewJSONHandler(&output, nil))
+// The real services the end-to-end tests run against (OD-013), in the
+// versions of infra/compose.yaml. Without Docker the tests fail, not skip.
+var (
+	testDatabaseURL string
+	testBrokerURL   string
+)
 
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel() // ask for shutdown at once, as a SIGTERM would
-
-	if err := run(ctx, logger); err != nil {
-		t.Fatalf("run returned an error: %v", err)
+func TestMain(m *testing.M) {
+	ctx := context.Background()
+	database, err := postgres.Run(ctx, "postgres:17.12",
+		postgres.WithDatabase("kronos_test"),
+		postgres.WithUsername("kronos"),
+		postgres.WithPassword("test-only-password"),
+		postgres.BasicWaitStrategies(),
+	)
+	if err != nil {
+		println("start PostgreSQL container:", err.Error())
+		os.Exit(1)
+	}
+	testDatabaseURL, err = database.ConnectionString(ctx, "sslmode=disable")
+	if err != nil {
+		println("PostgreSQL connection string:", err.Error())
+		os.Exit(1)
 	}
 
-	got := eventNames(t, output.Bytes())
-	want := []string{"backend_started", "backend_stopped"}
-	if len(got) != len(want) {
-		t.Fatalf("events = %v, want %v", got, want)
+	// Anonymous access: the broker users and ACLs are not under test here.
+	broker, err := testcontainers.Run(ctx, "eclipse-mosquitto:2.0.22",
+		testcontainers.WithExposedPorts("1883/tcp"),
+		testcontainers.WithFiles(testcontainers.ContainerFile{
+			Reader:            strings.NewReader("listener 1883\nallow_anonymous true\n"),
+			ContainerFilePath: "/mosquitto/config/mosquitto.conf",
+			FileMode:          0o644,
+		}),
+		testcontainers.WithWaitStrategy(wait.ForListeningPort("1883/tcp")),
+	)
+	if err != nil {
+		println("start Mosquitto container:", err.Error())
+		os.Exit(1)
 	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Errorf("event %d = %q, want %q", i, got[i], want[i])
+	testBrokerURL, err = broker.PortEndpoint(ctx, "1883/tcp", "tcp")
+	if err != nil {
+		println("Mosquitto address:", err.Error())
+		os.Exit(1)
+	}
+
+	code := m.Run()
+
+	for _, container := range []testcontainers.Container{broker, database} {
+		if err := testcontainers.TerminateContainer(container); err != nil {
+			println("stop container:", err.Error())
 		}
 	}
+	os.Exit(code)
 }
 
-// eventNames decodes each JSON log line and returns its message field,
-// which holds the event name.
-func eventNames(t *testing.T, logs []byte) []string {
+// logRecorder collects the JSON log lines of a backend running in another
+// goroutine.
+type logRecorder struct {
+	mu     sync.Mutex
+	output bytes.Buffer
+}
+
+func (r *logRecorder) Write(line []byte) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.output.Write(line)
+}
+
+// events returns the event names logged so far, in order.
+func (r *logRecorder) events(t *testing.T) []string {
 	t.Helper()
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	var names []string
-	scanner := bufio.NewScanner(bytes.NewReader(logs))
+	scanner := bufio.NewScanner(bytes.NewReader(r.output.Bytes()))
 	for scanner.Scan() {
 		var line struct {
 			Msg string `json:"msg"`
@@ -50,4 +108,115 @@ func eventNames(t *testing.T, logs []byte) []string {
 		names = append(names, line.Msg)
 	}
 	return names
+}
+
+// waitFor polls until condition holds, and fails the test after 10 seconds.
+func waitFor(t *testing.T, what string, condition func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for !condition() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+func writeTasksFile(t *testing.T, content string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "tasks.yaml")
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func publishDone(t *testing.T, taskID string) {
+	t.Helper()
+	panel := paho.NewClient(paho.NewClientOptions().AddBroker(testBrokerURL).SetClientID("test-panel"))
+	if token := panel.Connect(); !token.WaitTimeout(5*time.Second) || token.Error() != nil {
+		t.Fatalf("panel connect: %v", token.Error())
+	}
+	defer panel.Disconnect(250)
+	topic := "home/task/" + taskID + "/done"
+	if token := panel.Publish(topic, 1, false, []byte{}); !token.WaitTimeout(5*time.Second) || token.Error() != nil {
+		t.Fatalf("panel publish %s: %v", topic, token.Error())
+	}
+}
+
+// TestBackendStoresADonePressedOnThePanel runs the whole backend against
+// real PostgreSQL and Mosquitto: a press published by the panel becomes one
+// stored completion, and a second press right after it is a duplicate.
+func TestBackendStoresADonePressedOnThePanel(t *testing.T) {
+	logs := &logRecorder{}
+	settings := config.Config{
+		DatabaseURL: testDatabaseURL,
+		MQTTBroker:  testBrokerURL,
+		TasksFile: writeTasksFile(t, `
+tasks:
+  - id: fountain
+    name: Refill the fountain
+    schedule: interval
+    interval: 72h
+    yellow_threshold: 12h
+`),
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stopped := make(chan error, 1)
+	go func() { stopped <- run(ctx, slog.New(slog.NewJSONHandler(logs, nil)), settings) }()
+
+	waitFor(t, "backend_ready", func() bool { return slices.Contains(logs.events(t), "backend_ready") })
+	pressedAfter := time.Now()
+	publishDone(t, "fountain")
+
+	db, err := store.Open(context.Background(), testDatabaseURL)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	defer db.Close()
+	var latest *domain.Completion
+	waitFor(t, "the stored completion", func() bool {
+		latest, err = db.LatestCompletion(context.Background(), "fountain")
+		return err == nil && latest != nil
+	})
+	if latest.Source != domain.SourcePanel || latest.CompletedAt.Before(pressedAfter.Add(-time.Second)) {
+		t.Errorf("completion = %+v, want source panel and a receive time after %s", *latest, pressedAfter)
+	}
+
+	publishDone(t, "fountain")
+	waitFor(t, "done_event_duplicate", func() bool { return slices.Contains(logs.events(t), "done_event_duplicate") })
+
+	cancel()
+	select {
+	case err := <-stopped:
+		if err != nil {
+			t.Fatalf("run returned an error: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("run did not stop within 10 s of the shutdown request")
+	}
+	events := logs.events(t)
+	if events[0] != "backend_started" || events[len(events)-1] != "backend_stopped" {
+		t.Errorf("events = %v, want backend_started first and backend_stopped last", events)
+	}
+}
+
+// TestRunFailsFastOnAnInvalidTasksFile checks that a broken task file stops
+// the backend at start-up, before it touches the database or the broker.
+func TestRunFailsFastOnAnInvalidTasksFile(t *testing.T) {
+	settings := config.Config{
+		DatabaseURL: "postgres://nobody@127.0.0.1:1/none",
+		MQTTBroker:  "tcp://127.0.0.1:1",
+		TasksFile:   writeTasksFile(t, "tasks: []\n"),
+	}
+
+	// The timeout only bounds a broken run; a correct one returns at once.
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	err := run(ctx, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)), settings)
+	if err == nil || !strings.Contains(err.Error(), "no tasks") {
+		t.Errorf("run = %v, want an error about the task file", err)
+	}
 }
