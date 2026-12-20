@@ -130,7 +130,7 @@ fixed environment map. Store tests use real PostgreSQL.
 
 | Phase | Command (in `backend/`) | Result |
 | --- | --- | --- |
-| RED | `go test -count=1 ./...` with stub functions (commit `79c3790`) | `FAIL`: `cmd/kronos` 2 of 2 (`timed out waiting for backend_ready`; `run = <nil>, want an error about the task file`); `internal/config` 7 of 8 (the eighth expects no error and passes against the stub); `TestValidTaskID`; both `SyncTasks` store tests (`kibble ... (found false)`) |
+| RED | `go test -count=1 ./...` with stub functions (commit `79c3790`) | `FAIL`: `cmd/kronos` 2 of 2 (`timed out waiting for backend_ready`; `run = <nil>, want an error about the task file`); `internal/config` 6 of 8 (`TestFromEnvAllowsABrokerWithoutLogin` and `TestTheExampleTasksFileLoads` expect no error and pass against the stubs); `TestValidTaskID`; both `SyncTasks` store tests (`kibble ... (found false)`) |
 | GREEN | `go test -count=1 -v ./...` | `ok` for all five packages: 2 `cmd/kronos`, 8 `internal/config`, 6 `internal/domain`, 11 `internal/mqtt` and 8 `internal/store` tests |
 | Smoke | the built binary with the three required variables, against throwaway `postgres:17.12` and `eclipse-mosquitto:2.0.22` containers | `backend_started`, `mqtt_connected`, `backend_ready` with `"tasks":3` from the example file; without variables: `backend_failed` naming `KRONOS_DATABASE_URL` and `KRONOS_TASKS_FILE`, exit code 1 |
 | Format and vet | `gofmt -l .`, `go vet ./...` | no output |
@@ -153,3 +153,26 @@ services with broker logins and ACLs (needs the owner's `infra/.env` and
 broker passwords); the stop on Ctrl+C or SIGTERM in a real process (the
 tests cancel the context instead; Git Bash cannot send Ctrl+C to the
 Windows binary).
+
+### Follow-up after the agent review (same day)
+
+The agent review found that a shutdown cancelled event handling before the
+subscriber closed, so a press handled in that gap would be acknowledged and
+lost. The backend now gives the subscriber `context.WithoutCancel` of its
+context. No test forces that gap; the reasoning is in `cmd/kronos/main.go`.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 -run TestLoadTasks ./internal/config/` with four new cases (empty file, blank name, a second YAML document, a yellow threshold as long as the interval) | `FAIL`: 3 cases `LoadTasks succeeded`, and the empty file gave `...: EOF`, want "is empty" |
+| GREEN | `go test -count=1 ./...` | `ok` for all five packages |
+
+While adding the empty-file case, the agent found that the invalid-file test
+compared against the whole error, which holds the temporary path, and that
+path holds the subtest name: `duplicate`, `schedule`, `interval`,
+`yellow_threshold` and `name` matched the path, not the message. The test now
+removes the path first; all earlier cases still pass on the message alone.
+
+On Windows, a full `go test ./...` sometimes fails in a package's `TestMain`
+with `rootless Docker is not supported on Windows` while three packages start
+containers at once (2 of 5 runs in the review). The development guide now
+gives `go test -p 1 ./...` for that case.

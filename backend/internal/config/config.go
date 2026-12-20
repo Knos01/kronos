@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -72,11 +73,19 @@ func LoadTasks(path string) ([]domain.Task, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read task file: %w", err)
 	}
+	if len(bytes.TrimSpace(content)) == 0 {
+		return nil, fmt.Errorf("task file %s is empty", path)
+	}
 	decoder := yaml.NewDecoder(bytes.NewReader(content))
 	decoder.KnownFields(true) // a misspelt field is an error, not ignored
 	var file tasksFile
 	if err := decoder.Decode(&file); err != nil {
 		return nil, fmt.Errorf("parse task file %s: %w", path, err)
+	}
+	// A second document after "---" would otherwise be ignored silently.
+	var extra yaml.Node
+	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("task file %s must hold one YAML document", path)
 	}
 	if len(file.Tasks) == 0 {
 		return nil, fmt.Errorf("task file %s has no tasks", path)
@@ -103,7 +112,7 @@ func (e taskEntry) toTask() (domain.Task, error) {
 	if !domain.ValidTaskID(e.ID) {
 		return domain.Task{}, fmt.Errorf("id %q must use only a-z, 0-9 and -", e.ID)
 	}
-	task := domain.Task{ID: e.ID, Name: e.Name, Schedule: domain.Schedule(e.Schedule)}
+	task := domain.Task{ID: e.ID, Name: strings.TrimSpace(e.Name), Schedule: domain.Schedule(e.Schedule)}
 	if task.Name == "" {
 		return domain.Task{}, fmt.Errorf("%s: name is missing", e.ID)
 	}
@@ -128,6 +137,10 @@ func (e taskEntry) toTask() (domain.Task, error) {
 		return domain.Task{}, fmt.Errorf("%s: yellow_threshold: %w", e.ID, err)
 	}
 	task.YellowThreshold = threshold
+	// Otherwise the task would turn yellow as soon as it is done.
+	if task.Schedule == domain.ScheduleInterval && threshold >= task.Interval {
+		return domain.Task{}, fmt.Errorf("%s: yellow_threshold %s must be shorter than the interval %s", e.ID, e.YellowThreshold, e.Interval)
+	}
 	return task, nil
 }
 

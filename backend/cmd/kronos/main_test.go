@@ -60,11 +60,14 @@ func TestMain(m *testing.M) {
 	)
 	if err != nil {
 		println("start Mosquitto container:", err.Error())
+		_ = testcontainers.TerminateContainer(database)
 		os.Exit(1)
 	}
 	testBrokerURL, err = broker.PortEndpoint(ctx, "1883/tcp", "tcp")
 	if err != nil {
 		println("Mosquitto address:", err.Error())
+		_ = testcontainers.TerminateContainer(broker)
+		_ = testcontainers.TerminateContainer(database)
 		os.Exit(1)
 	}
 

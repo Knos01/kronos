@@ -61,8 +61,12 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config) error
 	}
 
 	handler := mqtt.NewDoneHandler(db, time.Now, logger)
-	// ctx lives as long as the backend, as mqtt.Start requires.
-	subscriber, err := mqtt.Start(ctx, mqtt.Config{
+	// The subscriber gets a context that the shutdown signal does not cancel.
+	// On Ctrl+C or SIGTERM ctx is cancelled before the deferred Close below
+	// runs; an event handled in between would fail its database calls, yet
+	// Paho would still acknowledge it, and the press would be lost. Each
+	// event stays bounded by the subscriber's own handling timeout.
+	subscriber, err := mqtt.Start(context.WithoutCancel(ctx), mqtt.Config{
 		BrokerURL: settings.MQTTBroker,
 		Username:  settings.MQTTUsername,
 		Password:  settings.MQTTPassword,

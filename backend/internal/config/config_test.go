@@ -134,14 +134,21 @@ func TestLoadTasksRejectsInvalidFiles(t *testing.T) {
 		{"a missing yellow threshold", "tasks:\n  - id: fountain\n    name: Refill\n    schedule: interval\n    interval: 72h\n", "yellow_threshold"},
 		{"a duration that is not one", "tasks:\n  - id: fountain\n    name: Refill\n    schedule: interval\n    interval: three days\n    yellow_threshold: 4h\n", "interval"},
 		{"an unknown field", "tasks:\n  - id: fountain\n    colour: red\n" + valid, "colour"},
+		{"an empty file", "", "is empty"},
+		{"a blank name", "tasks:\n  - id: fountain\n    name: ' '\n    schedule: interval\n    interval: 72h\n    yellow_threshold: 4h\n", "name"},
+		{"a second YAML document", "tasks:\n  - id: fountain\n" + valid + "---\ntasks: []\n", "one YAML document"},
+		{"a threshold as long as the interval", "tasks:\n  - id: fountain\n    name: Refill\n    schedule: interval\n    interval: 4h\n    yellow_threshold: 4h\n", "shorter than the interval"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := LoadTasks(writeTasksFile(t, tt.content))
+			path := writeTasksFile(t, tt.content)
+			_, err := LoadTasks(path)
 			if err == nil {
 				t.Fatalf("LoadTasks succeeded, want an error mentioning %q", tt.wantErr)
 			}
-			if !strings.Contains(err.Error(), tt.wantErr) {
+			// The temporary path holds the test name, so it is removed before
+			// the check: the message itself must name the problem.
+			if message := strings.ReplaceAll(err.Error(), path, "<file>"); !strings.Contains(message, tt.wantErr) {
 				t.Errorf("error = %q, want it to mention %q", err, tt.wantErr)
 			}
 		})
