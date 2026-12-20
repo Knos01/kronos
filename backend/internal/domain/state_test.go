@@ -107,8 +107,24 @@ func TestCurrentStateOfACalendarTaskWithoutACollectionIsUnknown(t *testing.T) {
 	if state, ok := CurrentState(paper, nil, nil, romeTime(t, "2027-01-06 12:00")); ok {
 		t.Errorf("CurrentState without a calendar = (%q, true), want ok = false", state)
 	}
-	calendar := Calendar{"collect-paper": paperCollection(t)}
-	if state, ok := CurrentState(paper, calendar, nil, romeTime(t, "2027-03-30 00:00")); ok {
-		t.Errorf("CurrentState after the last collection = (%q, true), want ok = false", state)
+	schedule := paperCollection(t)
+	schedule.ValidUntil = date(t, "2027-03-31")
+	calendar := Calendar{"collect-paper": schedule}
+	if state, ok := CurrentState(paper, calendar, nil, romeTime(t, "2027-04-01 00:00")); ok {
+		t.Errorf("CurrentState after the calendar ended = (%q, true), want ok = false", state)
+	}
+}
+
+// With the last collection done and the calendar still valid, nothing is
+// owed until the next calendar: the task is up to date.
+func TestCurrentStateAfterTheLastCollectionIsDoneIsUpToDate(t *testing.T) {
+	paper := Task{ID: "collect-paper", Schedule: ScheduleCalendar, YellowThreshold: 7 * time.Hour}
+	schedule := paperCollection(t)
+	schedule.ValidUntil = date(t, "2027-03-31")
+	calendar := Calendar{"collect-paper": schedule}
+
+	got, ok := CurrentState(paper, calendar, completedAt(t, "2027-03-28 20:00"), romeTime(t, "2027-03-31 23:59"))
+	if !ok || got != UpToDate {
+		t.Errorf("CurrentState on the last valid day = (%q, %v), want (up_to_date, true)", got, ok)
 	}
 }

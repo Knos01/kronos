@@ -137,6 +137,8 @@ type CollectionSchedule struct {
 	Days     []Date // in order, as CollectionRules.Days returns them
 	DueAt    ClockTime
 	Location *time.Location
+	// ValidUntil is the calendar's last valid day (FR-060).
+	ValidUntil Date
 }
 
 // DueTime returns the due time of the collection the household is working
