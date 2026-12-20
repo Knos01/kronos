@@ -7,7 +7,7 @@ contain session acceptance.
 
 | Workstream / branch | Current handoff | Canonical scope / step link |
 | --- | --- | --- |
-| Backend rebuild in Go / `feat/step-1-notification-log` | [2026-12-20-go-rebuild-08](2026-12-20-go-rebuild-08.md) | [Step 1](../roadmap/step-1-mvp-trash-and-fountain.md) |
+| Backend rebuild in Go / `feat/step-1-notification-log` (#18, waiting for the owner; the next work gets a new branch) | [2026-12-20-go-rebuild-08](2026-12-20-go-rebuild-08.md) | [Step 1](../roadmap/step-1-mvp-trash-and-fountain.md) |
 
 Keep one current pointer per authorized workstream. Multiple rows do not
 authorize parallel writers or additional active steps. Use the
