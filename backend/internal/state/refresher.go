@@ -79,6 +79,11 @@ func (r *Refresher) Run(ctx context.Context, publisher Publisher, every time.Dur
 		case <-r.changed:
 		case <-ticker.C:
 		}
+		// select picks at random when a nudge and the shutdown are both
+		// ready; a refresh with a cancelled ctx would only log failures.
+		if ctx.Err() != nil {
+			return
+		}
 		r.RefreshAll(ctx, publisher)
 	}
 }
@@ -89,7 +94,7 @@ func (r *Refresher) Run(ctx context.Context, publisher Publisher, every time.Dur
 func (r *Refresher) RefreshAll(ctx context.Context, publisher Publisher) {
 	tasks, err := r.tasks.Tasks(ctx)
 	if err != nil {
-		r.logger.Error("state_refresh_failed", "error", err)
+		r.logFailure(ctx, "state_refresh_failed", "", err)
 		return
 	}
 	now := r.now()
@@ -101,7 +106,7 @@ func (r *Refresher) RefreshAll(ctx context.Context, publisher Publisher) {
 func (r *Refresher) refresh(ctx context.Context, publisher Publisher, task domain.Task, now time.Time) {
 	latest, err := r.completions.LatestCompletion(ctx, task.ID)
 	if err != nil {
-		r.logger.Error("state_refresh_failed", "task_id", task.ID, "error", err)
+		r.logFailure(ctx, "state_refresh_failed", task.ID, err)
 		return
 	}
 	state, ok := domain.CurrentState(task, latest, now)
@@ -114,4 +119,17 @@ func (r *Refresher) refresh(ctx context.Context, publisher Publisher, task domai
 	}
 	r.published[task.ID] = state
 	r.logger.Info("state_published", "task_id", task.ID, "state", string(state))
+}
+
+// logFailure logs a failed read, unless the backend is shutting down: then
+// the failure is only the cancelled context, not a problem to report.
+func (r *Refresher) logFailure(ctx context.Context, event, taskID string, err error) {
+	if ctx.Err() != nil {
+		return
+	}
+	if taskID == "" {
+		r.logger.Error(event, "error", err)
+		return
+	}
+	r.logger.Error(event, "task_id", taskID, "error", err)
 }

@@ -220,8 +220,12 @@ func TestRunRefreshesOnEveryTick(t *testing.T) {
 	r := newRefresherUnderTest(t)
 	r.publisher.notify = make(chan struct{}, 10)
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go r.refresher.Run(ctx, r.publisher, 20*time.Millisecond)
+	stopped := make(chan struct{})
+	go func() {
+		r.refresher.Run(ctx, r.publisher, 20*time.Millisecond)
+		close(stopped)
+	}()
+	defer func() { cancel(); <-stopped }()
 
 	waitForPublish(t, r.publisher)
 	r.publisher.take()
