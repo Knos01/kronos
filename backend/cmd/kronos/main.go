@@ -1,15 +1,21 @@
-// Command kronos is the Kronos backend. For now it only starts, logs that it
-// is running, and stops cleanly; MQTT, storage and the chore rules are added
-// by later pull requests (AD-017).
+// Command kronos is the Kronos backend. It reads its settings and task file,
+// brings the database schema up to date, and stores the done events that
+// panels publish over MQTT (AD-017). State publishing and the scheduler are
+// added by later pull requests.
 package main
 
 import (
 	"context"
-	"github.com/Knos01/kronos/backend/internal/config"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
+
+	"github.com/Knos01/kronos/backend/internal/config"
+	"github.com/Knos01/kronos/backend/internal/mqtt"
+	"github.com/Knos01/kronos/backend/internal/store"
 )
 
 func main() {
@@ -19,16 +25,55 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := run(ctx, logger, config.Config{}); err != nil {
+	settings, err := config.FromEnv(os.Getenv)
+	if err == nil {
+		err = run(ctx, logger, settings)
+	}
+	if err != nil {
 		logger.Error("backend_failed", "error", err)
 		os.Exit(1)
 	}
 }
 
-// run holds the backend's lifetime: it returns when ctx is cancelled.
-// It is separate from main so tests can drive it with their own context and logger.
+// run holds the backend's lifetime: it returns when ctx is cancelled, or
+// earlier with an error if start-up fails. It is separate from main so tests
+// can drive it with their own context, logger and settings.
 func run(ctx context.Context, logger *slog.Logger, settings config.Config) error {
 	logger.Info("backend_started")
+
+	// The task file is checked first, so a mistake in it stops the backend
+	// before it touches the database or the broker.
+	tasks, err := config.LoadTasks(settings.TasksFile)
+	if err != nil {
+		return err
+	}
+
+	if err := store.Migrate(ctx, settings.DatabaseURL); err != nil {
+		return err
+	}
+	db, err := store.Open(ctx, settings.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if err := db.SyncTasks(ctx, tasks, time.Now()); err != nil {
+		return err
+	}
+
+	handler := mqtt.NewDoneHandler(db, time.Now, logger)
+	// ctx lives as long as the backend, as mqtt.Start requires.
+	subscriber, err := mqtt.Start(ctx, mqtt.Config{
+		BrokerURL: settings.MQTTBroker,
+		Username:  settings.MQTTUsername,
+		Password:  settings.MQTTPassword,
+	}, handler.Handle, logger)
+	if err != nil {
+		return fmt.Errorf("start MQTT subscriber: %w", err)
+	}
+	// Deferred after db.Close, so it runs first: no event reaches a closed store.
+	defer subscriber.Close()
+
+	logger.Info("backend_ready", "tasks", len(tasks))
 	<-ctx.Done()
 	logger.Info("backend_stopped")
 	return nil
