@@ -38,6 +38,13 @@ void test_each_state_has_its_color_on_the_tasks_led_only() {
   ExpectColor(kOff, p.ColorOf(kFountainLed));
 }
 
+void test_every_color_is_different() {
+  const Color colors[] = {kOff, kGreen, kYellow, kRed, kDimBlue, kDimWhite};
+  for (size_t i = 0; i < 6; i++) {
+    for (size_t j = 0; j < i; j++) TEST_ASSERT_FALSE(colors[i] == colors[j]);
+  }
+}
+
 // OD-010: a pattern that no task colour uses, on every LED of the panel.
 void test_without_the_broker_every_led_is_dim_blue() {
   Panel p = NewPanel();
@@ -127,6 +134,7 @@ void test_presses_count_without_the_backend_but_not_without_the_broker() {
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_each_state_has_its_color_on_the_tasks_led_only);
+  RUN_TEST(test_every_color_is_different);
   RUN_TEST(test_without_the_broker_every_led_is_dim_blue);
   RUN_TEST(test_a_task_without_a_known_state_is_off);
   RUN_TEST(test_a_reconnect_forgets_the_old_colors_and_status);

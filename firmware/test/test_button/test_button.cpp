@@ -108,9 +108,46 @@ void test_a_cancel_while_released_does_not_lose_the_next_press() {
   uint32_t now = 0;
   Hold(button, false, 100, now);
   button.Cancel();
-  Hold(button, false, 10, now);
+  Hold(button, false, 31, now);
   Hold(button, true, 100, now);
   ExpectOnly(Press::kShort, Hold(button, false, 100, now));
+}
+
+// The main loop can stop for seconds, for example to reconnect, right after
+// the first read of a press.
+void test_a_press_cancelled_while_it_still_bounces_reports_nothing() {
+  Button button;
+  uint32_t now = 0;
+  Hold(button, false, 100, now);
+  Hold(button, true, 1, now);
+  now += 5000;
+  button.Cancel();
+  ExpectNothing(Hold(button, true, 100, now));
+  ExpectNothing(Hold(button, false, 100, now));
+  Hold(button, true, 100, now);
+  ExpectOnly(Press::kShort, Hold(button, false, 100, now));
+}
+
+void test_a_tap_after_a_cancelled_read_is_not_a_long_press() {
+  Button button;
+  uint32_t now = 0;
+  Hold(button, false, 100, now);
+  Hold(button, true, 1, now);
+  now += 5000;
+  button.Cancel();
+  ExpectNothing(Hold(button, false, 100, now));
+  ExpectNothing(Hold(button, true, 100, now));
+  ExpectOnly(Press::kShort, Hold(button, false, 100, now));
+}
+
+void test_a_press_counts_from_exactly_the_debounce_time() {
+  for (uint32_t held : {panel::kDebounceMs, panel::kDebounceMs + 1}) {
+    Button button;
+    uint32_t now = 0;
+    Hold(button, false, 100, now);
+    Hold(button, true, held, now);  // the last read is held - 1 ms after the first
+    TEST_ASSERT_EQUAL_UINT(held > panel::kDebounceMs ? 1 : 0, Hold(button, false, 100, now).size());
+  }
 }
 
 // millis() wraps around after 49 days.
@@ -121,7 +158,7 @@ void test_presses_work_while_the_clock_wraps_around() {
   ExpectNothing(Hold(button, true, 1990, now));
   ExpectOnly(Press::kLong, Hold(button, true, 100, now));
   Hold(button, false, 100, now);
-  now = UINT32_MAX - 50;
+  now = UINT32_MAX - 10;  // wraps during the debounce time
   Hold(button, true, 100, now);
   ExpectOnly(Press::kShort, Hold(button, false, 100, now));
 }
@@ -136,6 +173,9 @@ int main() {
   RUN_TEST(test_a_button_held_at_power_on_reports_nothing_until_released);
   RUN_TEST(test_a_cancelled_press_reports_nothing);
   RUN_TEST(test_a_cancel_while_released_does_not_lose_the_next_press);
+  RUN_TEST(test_a_press_cancelled_while_it_still_bounces_reports_nothing);
+  RUN_TEST(test_a_tap_after_a_cancelled_read_is_not_a_long_press);
+  RUN_TEST(test_a_press_counts_from_exactly_the_debounce_time);
   RUN_TEST(test_presses_work_while_the_clock_wraps_around);
   return UNITY_END();
 }
