@@ -81,6 +81,7 @@ Step-by-step setup for each development machine
 
 - [Windows setup](setup/windows.md)
 - [macOS setup](setup/macos.md)
+- [Telegram bot setup](setup/telegram.md), on either machine
 
 Both cover the same tools in the same order: Git and GitHub CLI, Docker
 Desktop, the local services, Go, PlatformIO, and later Terraform and the
@@ -131,6 +132,8 @@ The backend reads its settings from environment variables (AD-017):
 | `KRONOS_MQTT_PASSWORD` | no | the `MQTT_BACKEND_PASSWORD` of `infra/.env` | Broker password |
 | `KRONOS_TASKS_FILE` | yes | `config/tasks.example.yaml` | The task file; [`backend/config/tasks.example.yaml`](../backend/config/tasks.example.yaml) documents its format. The real one is private configuration. |
 | `KRONOS_CALENDAR_FILE` | only with calendar tasks | `config/calendar.example.yaml` | The collection calendar; [`backend/config/calendar.example.yaml`](../backend/config/calendar.example.yaml) documents its format. The real one is private configuration, updated every year. |
+| `KRONOS_TELEGRAM_TOKEN` | no | the token from BotFather | The Telegram bot; secret. Without both Telegram variables the backend runs, sends nothing and logs `notifications_disabled`; with only one it does not start. [Setup](setup/telegram.md) |
+| `KRONOS_TELEGRAM_CHAT_ID` | no | `-1000000000001` | The household's group chat; private |
 
 At start-up the backend checks the task file and the calendar, applies the migrations, copies
 the tasks into the database (new tasks are added and changed ones updated;

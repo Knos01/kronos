@@ -1,0 +1,57 @@
+# Telegram bot setup
+
+Owner steps to let Kronos write to the household's Telegram group (FR-011,
+OD-008). Agents never create the bot or handle its token.
+
+**Status:** written on 2026-12-22, not run yet. If a step shows something
+else, note the command and what you saw, without the token.
+
+You need Telegram on a phone or computer, and PowerShell. The bot token works
+like a password: whoever has it can write as the bot. It goes only into
+environment variables, never into a file in the repository, a pull request or
+a chat.
+
+1. **Create the bot.** In Telegram, open the chat with `@BotFather` (the one
+   with the blue check mark), send `/newbot`, and choose a name and a username
+   ending in `bot`. BotFather answers with a token such as `123456:ABC...`.
+2. **Create the group.** Make a Telegram group with both household members and
+   add the bot by its username.
+3. **Send a first message.** In the group, write `/start@` followed by the
+   bot's username. Bots do not see ordinary group messages, but they see
+   commands, and the next step needs one.
+4. **Load the token without showing it.** In PowerShell, run this, then paste
+   the token and press Enter:
+
+   ```powershell
+   $env:KRONOS_TELEGRAM_TOKEN = [Net.NetworkCredential]::new('', (Read-Host 'Token' -AsSecureString)).Password
+   ```
+
+5. **Find the group's ID:**
+
+   ```powershell
+   (Invoke-RestMethod "https://api.telegram.org/bot$env:KRONOS_TELEGRAM_TOKEN/getUpdates").result.message.chat | Select-Object id, title
+   ```
+
+   Expect your group's title with a negative number. An empty answer means the
+   bot has not seen the command: repeat step 3. If the group later becomes a
+   "supergroup", its ID changes, and this step must be repeated.
+6. **Set the ID** in the same window, with your number:
+
+   ```powershell
+   $env:KRONOS_TELEGRAM_CHAT_ID = '-1000000000001'
+   ```
+
+7. **Send a test message:**
+
+   ```powershell
+   Invoke-RestMethod "https://api.telegram.org/bot$env:KRONOS_TELEGRAM_TOKEN/sendMessage" -Method Post -Body @{ chat_id = $env:KRONOS_TELEGRAM_CHAT_ID; text = 'Kronos test' }
+   ```
+
+   Expect `ok : True`, and the message on both phones.
+8. **Run the backend** from the same window with its other settings
+   ([backend commands](../development.md#backend-commands)). The log must not
+   show `notifications_disabled`. When a task is red it shows
+   `notification_sent`, or `notification_send_failed` with Telegram's reason.
+
+The variables last until the window is closed. Keep the token in a password
+manager. If it leaks, send `/revoke` to BotFather and use the new one.
