@@ -118,6 +118,11 @@ func (s *Store) SaveCompletion(ctx context.Context, completion domain.Completion
 	return nil
 }
 
+// CancelCompletion is a stub.
+func (s *Store) CancelCompletion(ctx context.Context, completion domain.Completion, at time.Time) error {
+	return nil
+}
+
 // SyncTasks makes the task table match the task file, in one transaction.
 // New tasks are created at now; existing ones get the file's name, interval
 // and yellow threshold and keep their creation time. Tasks missing from the

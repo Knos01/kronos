@@ -45,3 +45,6 @@ func (p CompletionPolicy) IsDuplicate(latest *Completion, next Completion) bool 
 	}
 	return next.CompletedAt.Sub(latest.CompletedAt) < p.DuplicateWindow
 }
+
+// CanUndo is a stub.
+func (p CompletionPolicy) CanUndo(latest *Completion, now time.Time) bool { return false }
