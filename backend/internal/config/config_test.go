@@ -223,3 +223,29 @@ task 2: id "" must use only a-z, 0-9 and -`
 		t.Errorf("error:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestFromEnvReadsTheTelegramSettings(t *testing.T) {
+	values := completeEnvironment()
+	values["KRONOS_TELEGRAM_TOKEN"] = "123456:secret"
+	values["KRONOS_TELEGRAM_CHAT_ID"] = "-1000000000001"
+	got, err := FromEnv(environment(values))
+	if err != nil || got.TelegramToken != "123456:secret" || got.TelegramChatID != "-1000000000001" {
+		t.Errorf("Telegram settings = %q, %q, %v", got.TelegramToken, got.TelegramChatID, err)
+	}
+}
+
+// Half a configuration is a mistake: without this check the household would
+// silently get no notifications.
+func TestFromEnvRejectsHalfATelegramConfiguration(t *testing.T) {
+	for set, missing := range map[string]string{
+		"KRONOS_TELEGRAM_TOKEN":   "KRONOS_TELEGRAM_CHAT_ID",
+		"KRONOS_TELEGRAM_CHAT_ID": "KRONOS_TELEGRAM_TOKEN",
+	} {
+		values := completeEnvironment()
+		values[set] = "secret"
+		_, err := FromEnv(environment(values))
+		if err == nil || !strings.Contains(err.Error(), missing) || strings.Contains(err.Error(), "secret") {
+			t.Errorf("with only %s: error = %v, want one naming %s and no value", set, err, missing)
+		}
+	}
+}

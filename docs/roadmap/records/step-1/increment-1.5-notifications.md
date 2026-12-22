@@ -200,3 +200,38 @@ packages, 102 top-level tests.
 Round 2 of the review found that a database read that ran out of time left no
 log line. It is now logged as `notification_check_failed`; the new test
 failed first with an empty log.
+
+## 2026-12-22: Telegram bot and wiring, Windows PC (owner's machine), run by the agent
+
+**Change verified:** `internal/telegram`, `KRONOS_TELEGRAM_TOKEN` and
+`KRONOS_TELEGRAM_CHAT_ID`, and the notifier running in `cmd/kronos`, on
+branch `feat/step-1-telegram`.
+
+**Environment:** Windows 11, Go 1.27.5, Docker Desktop with `postgres:17.12`
+and `eclipse-mosquitto:2.0.22`. **Boundary:** the bot against a local HTTP
+server; the whole backend against real PostgreSQL and Mosquitto, with a fake
+sender and an injected clock.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 ./internal/telegram ./internal/config ./cmd/kronos` with stubs (commit "test: expect Telegram messages…") | `FAIL`: all 6 new tests |
+| GREEN | `go test -count=1 -p 2 ./...` | `ok` for all eight packages; 104 top-level tests. An earlier run without `-p` failed in `internal/mqtt` within 0.2 s, before any test ran; that package then passed alone. After the rebase onto #22 and the reviewed #24: 123 |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+Covered: the request the Bot API expects; its refusals reported with their
+reason; the token and chat ID kept out of every error, including Go's network
+errors, which quote the URL; half a Telegram configuration refused; end to
+end, one message for a red task and, after a restart the next evening, only
+the reminder.
+
+**Not verified:** the real bot and chat (an owner action,
+[Telegram bot setup](../../../setup/telegram.md)).
+
+After the agent review of the Telegram bot: `Send` followed redirects, which
+could pass the token to another server, put it in a logged error, or count a
+redirect as a delivery. It now never follows one. RED (commit "test: expect
+Telegram redirects to be refused…"): the 3 redirect cases fail. New tests for
+the wiring (the settings reach the bot, the log says when notifications are
+off, the shutdown waits for a message being sent) passed at once, because the
+behaviour existed; the last one fails without the wait. GREEN: `go test
+-count=1 -p 2 ./...`, `ok` for all nine packages, 125 top-level tests.

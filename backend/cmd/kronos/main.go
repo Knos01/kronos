@@ -1,7 +1,7 @@
 // Command kronos is the Kronos backend. It reads its settings and task file,
 // brings the database schema up to date, stores the done events that panels
-// publish over MQTT, and keeps each task's retained state on the broker
-// current (AD-017). Notifications are added by later pull requests.
+// publish over MQTT, keeps each task's retained state on the broker current,
+// and tells the household about red tasks on Telegram (AD-017).
 //
 // `kronos check` only checks the task file and the collection calendar, and
 // prints the next collections (OD-031).
@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 	// The time zone rules are built in, so a minimal container needs no
@@ -22,14 +23,23 @@ import (
 
 	"github.com/Knos01/kronos/backend/internal/check"
 	"github.com/Knos01/kronos/backend/internal/config"
+	"github.com/Knos01/kronos/backend/internal/domain"
 	"github.com/Knos01/kronos/backend/internal/mqtt"
+	"github.com/Knos01/kronos/backend/internal/notify"
 	"github.com/Knos01/kronos/backend/internal/state"
 	"github.com/Knos01/kronos/backend/internal/store"
+	"github.com/Knos01/kronos/backend/internal/telegram"
 )
 
 // stateRefreshInterval is how often every state is recomputed, so a task
 // turns yellow or red at most this long after the clock reaches the time.
 const stateRefreshInterval = time.Minute
+
+// notificationInterval is how often the notifier checks what is owed.
+const notificationInterval = time.Minute
+
+// householdTimeZone gives the reminder time and the quiet hours (FR-013).
+const householdTimeZone = "Europe/Rome"
 
 func main() {
 	os.Exit(execute(os.Args[1:], os.Stdout, os.Stderr))
@@ -64,7 +74,7 @@ func runBackend(stdout io.Writer) int {
 
 	settings, err := config.FromEnv(os.Getenv)
 	if err == nil {
-		err = run(ctx, logger, settings)
+		err = run(ctx, logger, settings, services{now: time.Now, sender: newSender(settings)})
 	}
 	if err != nil {
 		logger.Error("backend_failed", "error", err)
@@ -73,10 +83,25 @@ func runBackend(stdout io.Writer) int {
 	return 0
 }
 
+// services are what run takes from outside the process, so tests can replace
+// them.
+type services struct {
+	now    func() time.Time
+	sender notify.Sender // nil when Telegram is not configured
+}
+
+// newSender returns the Telegram bot, or nil when it is not configured.
+func newSender(settings config.Config) notify.Sender {
+	if settings.TelegramToken == "" {
+		return nil
+	}
+	return telegram.NewBot(settings.TelegramToken, settings.TelegramChatID)
+}
+
 // run holds the backend's lifetime: it returns when ctx is cancelled, or
 // earlier with an error if start-up fails. It is separate from main so tests
-// can drive it with their own context, logger and settings.
-func run(ctx context.Context, logger *slog.Logger, settings config.Config) error {
+// can drive it with their own context, logger, settings and services.
+func run(ctx context.Context, logger *slog.Logger, settings config.Config, services services) error {
 	logger.Info("backend_started")
 
 	// The task and calendar files are checked first, so a mistake in them
@@ -90,6 +115,11 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config) error
 		return err
 	}
 
+	household, err := time.LoadLocation(householdTimeZone)
+	if err != nil {
+		return fmt.Errorf("load the household's time zone: %w", err)
+	}
+
 	if err := store.Migrate(ctx, settings.DatabaseURL); err != nil {
 		return err
 	}
@@ -98,12 +128,12 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config) error
 		return err
 	}
 	defer db.Close()
-	if err := db.SyncTasks(ctx, tasks, time.Now()); err != nil {
+	if err := db.SyncTasks(ctx, tasks, services.now()); err != nil {
 		return err
 	}
 
-	states := state.NewRefresher(db, db, calendar, time.Now, logger)
-	handler := mqtt.NewDoneHandler(db, time.Now, logger, states.TaskChanged)
+	states := state.NewRefresher(db, db, calendar, services.now, logger)
+	handler := mqtt.NewDoneHandler(db, services.now, logger, states.TaskChanged)
 	// The subscriber gets a context that the shutdown signal does not cancel.
 	// On Ctrl+C or SIGTERM ctx is cancelled before Close at the end of run;
 	// an event handled in between would fail its database calls, yet Paho
@@ -120,17 +150,20 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config) error
 	if err != nil {
 		return fmt.Errorf("start MQTT subscriber: %w", err)
 	}
-	// The state loop publishes through the subscriber's connection. It stops
-	// with ctx, and run waits for it before closing the subscriber.
-	refreshing := make(chan struct{})
-	go func() {
-		defer close(refreshing)
-		states.Run(ctx, subscriber, stateRefreshInterval)
-	}()
+	// The state loop publishes through the subscriber's connection. Both loops
+	// stop with ctx, and run waits for them before closing what they use.
+	var loops sync.WaitGroup
+	loops.Go(func() { states.Run(ctx, subscriber, stateRefreshInterval) })
+	if services.sender != nil {
+		notifier := notify.NewNotifier(db, db, services.sender, calendar, domain.HouseholdPolicy(household), services.now, logger)
+		loops.Go(func() { notifier.Run(ctx, notificationInterval) })
+	} else {
+		logger.Warn("notifications_disabled", "reason", "Telegram is not configured")
+	}
 
 	logger.Info("backend_ready", "tasks", len(tasks))
 	<-ctx.Done()
-	<-refreshing
+	loops.Wait()
 	// Closed here, not deferred: no event is handled after backend_stopped,
 	// and none reaches the store after the deferred db.Close.
 	subscriber.Close()

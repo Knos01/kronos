@@ -20,6 +20,10 @@ type Config struct {
 	MQTTPassword string // KRONOS_MQTT_PASSWORD, optional, secret
 	TasksFile    string // KRONOS_TASKS_FILE, required
 	CalendarFile string // KRONOS_CALENDAR_FILE, required only for calendar tasks
+	// The Telegram bot and the household's chat: both, or neither for a
+	// backend without notifications, such as one on a development machine.
+	TelegramToken  string // KRONOS_TELEGRAM_TOKEN, optional, secret
+	TelegramChatID string // KRONOS_TELEGRAM_CHAT_ID, optional, private
 }
 
 // FromEnv reads the settings with getenv, normally os.Getenv. It reports
@@ -33,11 +37,20 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		MQTTPassword: getenv("KRONOS_MQTT_PASSWORD"),
 		TasksFile:    getenv("KRONOS_TASKS_FILE"),
 		CalendarFile: getenv("KRONOS_CALENDAR_FILE"),
+
+		TelegramToken:  getenv("KRONOS_TELEGRAM_TOKEN"),
+		TelegramChatID: getenv("KRONOS_TELEGRAM_CHAT_ID"),
 	}
 	required := []struct{ name, value string }{
 		{"KRONOS_DATABASE_URL", config.DatabaseURL},
 		{"KRONOS_MQTT_BROKER", config.MQTTBroker},
 		{"KRONOS_TASKS_FILE", config.TasksFile},
+	}
+	// Half a Telegram configuration is a mistake, not a choice.
+	if config.TelegramToken != "" || config.TelegramChatID != "" {
+		required = append(required,
+			struct{ name, value string }{"KRONOS_TELEGRAM_TOKEN", config.TelegramToken},
+			struct{ name, value string }{"KRONOS_TELEGRAM_CHAT_ID", config.TelegramChatID})
 	}
 	var missing []string
 	for _, variable := range required {
