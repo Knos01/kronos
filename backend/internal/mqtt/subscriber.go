@@ -38,6 +38,8 @@ type Config struct {
 	// after the first connect. Paho calls it on a new goroutine for each
 	// connection; it must not block.
 	OnReconnect func()
+
+	startTimeout time.Duration // connectTimeout when zero; shorter in tests
 }
 
 // HandleFunc processes one done or undo event, given its topic.
@@ -84,6 +86,10 @@ func Start(ctx context.Context, config Config, handle HandleFunc, logger *slog.L
 	if clientID == "" {
 		clientID = DefaultClientID
 	}
+	startTimeout := config.startTimeout
+	if startTimeout == 0 {
+		startTimeout = connectTimeout
+	}
 	subscribed := make(chan error, 1)
 	// Paho runs the connect handler on a new goroutine for each connection.
 	var connected atomic.Bool
@@ -127,7 +133,7 @@ func Start(ctx context.Context, config Config, handle HandleFunc, logger *slog.L
 
 	client := paho.NewClient(options)
 	token := client.Connect()
-	if !token.WaitTimeout(connectTimeout) {
+	if !token.WaitTimeout(startTimeout) {
 		client.Disconnect(0)
 		return nil, errors.New("connect to the MQTT broker: timed out")
 	}
@@ -142,7 +148,7 @@ func Start(ctx context.Context, config Config, handle HandleFunc, logger *slog.L
 			client.Disconnect(0)
 			return nil, fmt.Errorf("subscribe to done and undo events: %w", err)
 		}
-	case <-time.After(connectTimeout):
+	case <-time.After(startTimeout):
 		// It may already have said online.
 		subscriber.Close()
 		return nil, errors.New("subscribe to done and undo events: timed out")

@@ -99,12 +99,68 @@ func TestStatusIsOfflineWhenTheConnectionBreaksAndOnlineAfterTheReconnect(t *tes
 	expectRetainedStatus(t, "online")
 }
 
-// link is a TCP relay to the test broker that can be cut like a cable.
+// The first bytes of two MQTT packets, on which a link can hold.
+const (
+	subscribePacket = 0x82
+	subackPacket    = 0x90
+)
+
+func TestStatusIsNotOnlineBeforeTheSubscription(t *testing.T) {
+	clearStatus(t)
+	t.Cleanup(func() { clearStatus(t) })
+	panel := watchStatus(t)
+	link := newLink(t)
+	release := link.holdAt(subscribePacket)
+	started := make(chan *Subscriber, 1)
+	go func() {
+		config := Config{BrokerURL: "tcp://" + link.address(), ClientID: newClientID("order")}
+		subscriber, err := Start(context.Background(), config, func(context.Context, string) {}, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+		if err != nil {
+			t.Errorf("Start: %v", err)
+		}
+		started <- subscriber
+	}()
+
+	select {
+	case m := <-panel:
+		t.Errorf("status = %q before the broker got the subscription", m.Payload())
+	case <-time.After(time.Second):
+	}
+	release()
+	if subscriber := <-started; subscriber != nil {
+		defer subscriber.Close()
+		expectStatus(t, panel, "online")
+	}
+}
+
+// A start that gives up says offline and disconnects. The answer to its
+// subscription can still arrive in between, and must not bring online back:
+// after a clean disconnect no last will would correct it.
+func TestStatusStaysOfflineWhenTheSubscriptionSucceedsTooLate(t *testing.T) {
+	clearStatus(t)
+	t.Cleanup(func() { clearStatus(t) })
+	link := newLink(t)
+	release := link.holdAt(subackPacket)
+	const startTimeout = 500 * time.Millisecond
+	time.AfterFunc(startTimeout+300*time.Millisecond, release)
+	config := Config{BrokerURL: "tcp://" + link.address(), ClientID: newClientID("late"), startTimeout: startTimeout}
+
+	if _, err := Start(context.Background(), config, func(context.Context, string) {}, slog.New(slog.NewJSONHandler(io.Discard, nil))); err == nil {
+		t.Fatal("Start succeeded, want a timeout")
+	}
+
+	expectRetainedStatus(t, "offline")
+}
+
+// link is a TCP relay to the test broker that can be cut like a cable, or
+// hold the traffic of one direction.
 type link struct {
 	listener net.Listener
 	mu       sync.Mutex
 	broken   bool
 	open     []net.Conn
+	hold     byte // 0 holds nothing
+	released chan struct{}
 }
 
 func newLink(t *testing.T) *link {
@@ -143,8 +199,39 @@ func (l *link) relay(client net.Conn) {
 		return
 	}
 	l.open = append(l.open, client, broker)
-	go func() { _, _ = io.Copy(broker, client) }()
-	go func() { _, _ = io.Copy(client, broker) }()
+	go forward(broker, client, l.hold, l.released)
+	go forward(client, broker, l.hold, l.released)
+}
+
+// holdAt makes later connections stop at the first packet that starts with
+// packet, in its direction, until the returned function is called.
+func (l *link) holdAt(packet byte) (release func()) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.hold, l.released = packet, make(chan struct{})
+	return sync.OnceFunc(func() { close(l.released) })
+}
+
+// forward copies from source to destination. While a connection is being set
+// up each side waits for the other's answer, so a read starts with a packet.
+func forward(destination, source net.Conn, hold byte, released <-chan struct{}) {
+	buffer := make([]byte, 4096)
+	for {
+		n, err := source.Read(buffer)
+		if err != nil {
+			return
+		}
+		held := hold != 0 && buffer[0] == hold
+		if held {
+			<-released
+		}
+		if _, err := destination.Write(buffer[:n]); err != nil {
+			return
+		}
+		if held {
+			time.Sleep(200 * time.Millisecond) // lets the receiver act on it first
+		}
+	}
 }
 
 func (l *link) cut() {
