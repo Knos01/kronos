@@ -33,24 +33,30 @@ func StateAt(now, due time.Time, yellowThreshold time.Duration) TaskState {
 // collection left it is up to date until the calendar's last valid day, and
 // has no state after it (FR-060) or without a schedule.
 func CurrentState(task Task, calendar Calendar, latest *Completion, now time.Time) (TaskState, bool) {
+	due, ok := DueTime(task, calendar, latest, now)
+	if ok {
+		return StateAt(now, due, task.YellowThreshold), true
+	}
+	if schedule, ok := calendar[task.ID]; ok && schedule.ValidAt(now) {
+		return UpToDate, true
+	}
+	return "", false
+}
+
+// DueTime returns the due time the household is working towards at now, given
+// the task's latest effective completion (nil if it was never done). It
+// returns false for a calendar task with no schedule or no collection left.
+func DueTime(task Task, calendar Calendar, latest *Completion, now time.Time) (time.Time, bool) {
 	if task.Schedule == ScheduleCalendar {
 		schedule, ok := calendar[task.ID]
 		if !ok {
-			return "", false
+			return time.Time{}, false
 		}
-		due, ok := schedule.DueTime(latest, now)
-		if !ok {
-			if schedule.ValidAt(now) {
-				return UpToDate, true
-			}
-			return "", false
-		}
-		return StateAt(now, due, task.YellowThreshold), true
+		return schedule.DueTime(latest, now)
 	}
 	var lastCompletedAt time.Time
 	if latest != nil {
 		lastCompletedAt = latest.CompletedAt
 	}
-	due := IntervalSchedule{Interval: task.Interval}.DueTime(lastCompletedAt, task.CreatedAt)
-	return StateAt(now, due, task.YellowThreshold), true
+	return IntervalSchedule{Interval: task.Interval}.DueTime(lastCompletedAt, task.CreatedAt), true
 }

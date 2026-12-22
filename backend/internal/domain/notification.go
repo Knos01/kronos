@@ -23,6 +23,9 @@ type Notification struct {
 	Due    time.Time // when the red period began; a completion starts a new one
 	Kind   NotificationKind
 	Day    Date
+	// DeliveredAt is when the message was sent, and zero until then. It is
+	// not part of the message's identity.
+	DeliveredAt time.Time
 }
 
 // Same reports whether n and other are the same message. Due times are
@@ -41,37 +44,53 @@ type NotificationPolicy struct {
 	QuietFrom, QuietUntil ClockTime
 }
 
+// HouseholdPolicy is the policy the owner chose (OD-008): reminders at 19:00
+// and quiet hours from 22:00 to 08:00, in location.
+func HouseholdPolicy(location *time.Location) NotificationPolicy {
+	return NotificationPolicy{
+		Location:   location,
+		ReminderAt: ClockTime{Hour: 19},
+		QuietFrom:  ClockTime{Hour: 22},
+		QuietUntil: ClockTime{Hour: 8},
+	}
+}
+
 // Owed returns the notifications owed at now for a task that is due at due,
-// given the messages already sent. Only the messages of this task and this
+// given the messages already recorded. Only the messages of this task and this
 // red period count, so the caller may pass more. It is empty before the due
 // time and during the quiet hours. At most one first message is owed per red
-// period, and at most one reminder per day, never on the day of the first
-// message. A reminder that was not sent on its day is not sent later.
-func (p NotificationPolicy) Owed(taskID string, due, now time.Time, sent []Notification) []Notification {
-	if now.Before(due) || p.quiet(now) {
+// period, and at most one reminder per day: only from the day after the first
+// message was delivered, and never for a collection task (OD-034). A reminder
+// that was not sent on its day is not sent later.
+func (p NotificationPolicy) Owed(task Task, due, now time.Time, sent []Notification) []Notification {
+	if now.Before(due) || p.Quiet(now) {
 		return nil
 	}
 	sent = slices.DeleteFunc(slices.Clone(sent), func(n Notification) bool {
-		return n.TaskID != taskID || !n.Due.Equal(due)
+		return n.TaskID != task.ID || !n.Due.Equal(due)
 	})
-	today := dateOf(now.In(p.Location))
+	today := DateAt(now, p.Location)
 	first := slices.IndexFunc(sent, func(n Notification) bool { return n.Kind == FirstOverdue })
 	if first < 0 {
-		return []Notification{{TaskID: taskID, Due: due, Kind: FirstOverdue, Day: today}}
+		return []Notification{{TaskID: task.ID, Due: due, Kind: FirstOverdue, Day: today}}
+	}
+	if task.Schedule == ScheduleCalendar {
+		return nil // a missed collection is not made up (OD-034)
 	}
 	remindedToday := slices.ContainsFunc(sent, func(n Notification) bool {
 		return n.Kind == DailyReminder && n.Day == today
 	})
 	reminderTime := today.at(p.ReminderAt, p.Location)
-	if !sent[first].Day.before(today) || remindedToday || now.Before(reminderTime) {
+	delivered := sent[first].DeliveredAt
+	if delivered.IsZero() || !DateAt(delivered, p.Location).before(today) || remindedToday || now.Before(reminderTime) {
 		return nil
 	}
-	return []Notification{{TaskID: taskID, Due: due, Kind: DailyReminder, Day: today}}
+	return []Notification{{TaskID: task.ID, Due: due, Kind: DailyReminder, Day: today}}
 }
 
-// quiet reports whether now falls in the quiet hours, which may run past
+// Quiet reports whether now falls in the quiet hours, which may run past
 // midnight.
-func (p NotificationPolicy) quiet(now time.Time) bool {
+func (p NotificationPolicy) Quiet(now time.Time) bool {
 	local := now.In(p.Location)
 	minute := local.Hour()*60 + local.Minute()
 	from := p.QuietFrom.Hour*60 + p.QuietFrom.Minute

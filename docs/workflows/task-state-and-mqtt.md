@@ -50,7 +50,7 @@ version of this contract.
 | any | effective completion | valid task, not a duplicate | `up_to_date` | 1) insert completion (transaction) 2) recompute 3) publish retained `state` 4) log `done_event_received` |
 | `up_to_date` | clock reaches due time − yellow threshold | — | `due_soon` | publish retained `state`; no notification |
 | `due_soon` or `up_to_date` | clock reaches due time | — | `overdue` | publish retained `state`; insert a notification-log row; send Telegram; mark it sent |
-| `overdue` (interval task) | 19:00 daily reminder (OD-008, OD-034) | still overdue; not in quiet hours 22:00–08:00; at most one per task per day, none on the day of the first message | `overdue` | reminder notification (logged as above) |
+| `overdue` (interval task) | 19:00 daily reminder (OD-008, OD-034) | still overdue; not in quiet hours 22:00–08:00; at most one per task per day, none on the day the first message was delivered | `overdue` | reminder notification (logged as above) |
 | `overdue` (calendar task) | collection day ended | OD-005 rule | next cycle's state | publish retained `state`; log the missed collection |
 | any | effective `undo` | latest effective completion is less than 10 minutes old | recomputed state | 1) mark that completion cancelled (transaction) 2) recompute 3) publish retained `state` if changed 4) log `undo_event_applied`. A notification already sent is not withdrawn. |
 | any | `undo` without an eligible completion | none less than 10 minutes old | unchanged | log `undo_event_ignored`; nothing persisted |
@@ -79,7 +79,10 @@ time rules are in [AD-009](../arc42/decisions/AD-009-derived-state-and-time.md).
   a long press never also counts as a completion (FR-021).
 - **Task deleted:** the backend publishes an empty retained payload to clear `state`.
 - **Notification delivery:** at-least-once. A log row is written before the
-  send. A crash before it is marked sent means one resend on restart.
+  send. A crash before it is marked sent means one resend on restart. A failed
+  send is retried after 1 minute, then after twice as long each time, up to 15
+  minutes, while the task is still red and outside the quiet hours. A send that
+  timed out or was cut off by a shutdown may have arrived, so it can come twice.
 - **Concurrency:** a single backend instance. Completion handling and the
   scheduler serialize per task (for example a per-task mutex or a single
   coroutine actor, proposal).

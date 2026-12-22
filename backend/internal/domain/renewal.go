@@ -25,7 +25,7 @@ type RenewalNotice struct {
 // day.
 func (p NotificationPolicy) RenewalOwed(validUntil Date, now time.Time, sent []RenewalNotice) []RenewalNotice {
 	today := dateOf(now.In(p.Location))
-	if validUntil.before(today) || p.quiet(now) {
+	if validUntil.before(today) || p.Quiet(now) {
 		return nil
 	}
 	for _, days := range renewalStages {
