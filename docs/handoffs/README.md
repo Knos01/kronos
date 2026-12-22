@@ -7,7 +7,7 @@ contain session acceptance.
 
 | Workstream / branch | Current handoff | Canonical scope / step link |
 | --- | --- | --- |
-| Backend rebuild in Go / `feat/step-1-telegram` (#25) and `feat/step-1-clear-expired-state` (#23), both waiting for the owner; the next work gets a new branch | [2026-12-22-go-rebuild-09](2026-12-22-go-rebuild-09.md) | [Step 1](../roadmap/step-1-mvp-trash-and-fountain.md) |
+| Backend rebuild in Go / `feat/step-1-telegram` (#25), waiting for the owner; the next work gets a new branch | [2026-12-22-go-rebuild-09](2026-12-22-go-rebuild-09.md) | [Step 1](../roadmap/step-1-mvp-trash-and-fountain.md) |
 
 Keep one current pointer per authorized workstream. Multiple rows do not
 authorize parallel writers or additional active steps. Use the
