@@ -111,3 +111,31 @@ func TestTheExampleCalendarFileLoads(t *testing.T) {
 		t.Errorf("LoadCalendar of the example: %v", err)
 	}
 }
+
+func TestLoadCalendarReportsEveryMistakeAtOnce(t *testing.T) {
+	_, err := LoadCalendar(writeFile(t, `
+time_zone: Europe/Atlantis
+due_time: 7pm
+valid_from: 2027-01-01
+valid_until: 2027-01-31
+collections:
+  collect-paper:
+    weekdays: [tusday, friday]
+    dates: [2027-02-30]
+    moves:
+      - from: 2027-01-08
+        to: tomorrow
+  collect-glass:
+    weekdays: [monday]
+  collect-bulky:
+    weekdays: [monday]
+`), calendarTasks())
+	if err == nil {
+		t.Fatal("LoadCalendar succeeded, want an error")
+	}
+	for _, want := range []string{"time_zone", "due_time", "tusday", "2027-02-30", "tomorrow", "collect-bulky", "collect-glass"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error does not mention %q:\n%v", want, err)
+		}
+	}
+}

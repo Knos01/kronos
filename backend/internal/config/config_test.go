@@ -180,3 +180,31 @@ func TestTheExampleTasksFileLoads(t *testing.T) {
 		t.Errorf("LoadTasks of the example: %v", err)
 	}
 }
+
+func TestLoadTasksReportsEveryMistakeAtOnce(t *testing.T) {
+	_, err := LoadTasks(writeFile(t, `
+tasks:
+  - id: Fountain
+    name: ""
+    schedule: interval
+    interval: 3 days
+    yellow_threshold: soon
+  - id: litter
+    name: Clean the litter box
+    schedule: weekly
+    yellow_threshold: 1h
+  - id: litter
+    name: Clean the litter box again
+    schedule: interval
+    interval: 24h
+    yellow_threshold: 1h
+`))
+	if err == nil {
+		t.Fatal("LoadTasks succeeded, want an error")
+	}
+	for _, want := range []string{`id "Fountain"`, "name is missing", "interval: ", "yellow_threshold: ", `schedule "weekly"`, `duplicate task ID "litter"`} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error does not mention %q:\n%v", want, err)
+		}
+	}
+}

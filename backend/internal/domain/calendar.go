@@ -181,3 +181,9 @@ func (s CollectionSchedule) firstNotEndedAt(instant time.Time) int {
 	}
 	return len(s.Days)
 }
+
+// Upcoming returns up to count collection days that have not ended at now,
+// in order.
+func (s CollectionSchedule) Upcoming(now time.Time, count int) []Date {
+	return nil
+}
