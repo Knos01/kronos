@@ -305,3 +305,20 @@ logs nothing; it passed at once, because the behaviour existed. `ok`, 145
 top-level tests. The reviewer also paused a real PostgreSQL 17.12 container:
 the read of the task list ended after 10.0 seconds with
 `state_refresh_failed`, and the refresh after it worked.
+
+## 2026-12-22: messages in Italian, Windows PC (owner's machine), run by the agent
+
+**Change verified:** the headings and the renewal warnings are in Italian
+(OD-035), on branch `feat/step-1-italian-messages`. When a message is sent and
+what it lists did not change.
+
+**Environment:** Windows 11, Go 1.27.5. **Boundary:** as in the runs above,
+with a fake chat.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 ./internal/notify` (commit "test: expect the Telegram messages in Italian") | `FAIL`: 18 tests that compare the text |
+| GREEN | `go test -count=1 -p 2 ./...` | `ok` for all nine packages; 145 top-level tests |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+**Not verified:** an Italian message through the real bot.
