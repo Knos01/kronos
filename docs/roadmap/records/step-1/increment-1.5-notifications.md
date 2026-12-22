@@ -284,3 +284,20 @@ although the sent warnings cannot be read.
 After the agent review of the renewal warnings: tests for a read of the sent
 warnings that hangs, and for the real send time in the record; both kill a
 mutant that survived before. `ok`, 142 top-level tests.
+
+## 2026-12-22: time limit on the state reads, Windows PC (owner's machine), run by the agent
+
+**Change verified:** each database read of `state.Refresher` ends after 10
+seconds, on branch `fix/step-1-refresher-time-limit`. Before, a read that hung
+stopped the state loop without a log line.
+
+**Environment:** Windows 11, Go 1.27.5. **Boundary:** the refresher with a
+fake store and publisher, on the simulated clock of `testing/synctest`.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 ./internal/state` (commit "test: expect a refresh to give up…") | `FAIL`: `TestRefreshAllGivesUpOnAReadThatHangs`, both cases (`RefreshAll took 1h0m0s`, empty log); `TestSlowPublishesDoNotShortenTheReads` passes, because there was no limit to shorten |
+| GREEN | `go test -count=1 -p 2 ./...` | `ok` for all nine packages; 144 top-level tests |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+**Not verified:** a real PostgreSQL that hangs.

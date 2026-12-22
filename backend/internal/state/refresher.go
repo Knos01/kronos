@@ -110,7 +110,9 @@ func (r *Refresher) Run(ctx context.Context, publisher Publisher, every time.Dur
 // Failures are logged; a state that was not published is tried again on the
 // next refresh.
 func (r *Refresher) RefreshAll(ctx context.Context, publisher Publisher) {
-	tasks, err := r.tasks.Tasks(ctx)
+	readCtx, cancel := context.WithTimeout(ctx, readTimeout)
+	defer cancel()
+	tasks, err := r.tasks.Tasks(readCtx)
 	if err != nil {
 		r.logFailure(ctx, "state_refresh_failed", "", err)
 		return
@@ -122,7 +124,9 @@ func (r *Refresher) RefreshAll(ctx context.Context, publisher Publisher) {
 }
 
 func (r *Refresher) refresh(ctx context.Context, publisher Publisher, task domain.Task, now time.Time) {
-	latest, err := r.completions.LatestCompletion(ctx, task.ID)
+	readCtx, cancel := context.WithTimeout(ctx, readTimeout)
+	defer cancel()
+	latest, err := r.completions.LatestCompletion(readCtx, task.ID)
 	if err != nil {
 		r.logFailure(ctx, "state_refresh_failed", task.ID, err)
 		return
