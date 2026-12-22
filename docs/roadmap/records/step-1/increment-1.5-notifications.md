@@ -200,3 +200,29 @@ packages, 102 top-level tests.
 Round 2 of the review found that a database read that ran out of time left no
 log line. It is now logged as `notification_check_failed`; the new test
 failed first with an empty log.
+
+## 2026-12-22: Telegram bot and wiring, Windows PC (owner's machine), run by the agent
+
+**Change verified:** `internal/telegram`, `KRONOS_TELEGRAM_TOKEN` and
+`KRONOS_TELEGRAM_CHAT_ID`, and the notifier running in `cmd/kronos`, on
+branch `feat/step-1-telegram`.
+
+**Environment:** Windows 11, Go 1.27.5, Docker Desktop with `postgres:17.12`
+and `eclipse-mosquitto:2.0.22`. **Boundary:** the bot against a local HTTP
+server; the whole backend against real PostgreSQL and Mosquitto, with a fake
+sender and an injected clock.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 ./internal/telegram ./internal/config ./cmd/kronos` with stubs (commit "test: expect Telegram messages…") | `FAIL`: all 6 new tests |
+| GREEN | `go test -count=1 ./...` | `ok` for seven of the eight packages; 104 top-level tests in total. `internal/mqtt` failed at container start-up, and passed when run again alone |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+Covered: the request the Bot API expects; its refusals reported with their
+reason; the token and chat ID kept out of every error, including Go's network
+errors, which quote the URL; half a Telegram configuration refused; end to
+end, one message for a red task and, after a restart the next evening, only
+the reminder.
+
+**Not verified:** the real bot and chat (an owner action,
+[Telegram bot setup](../../../setup/telegram.md)).
