@@ -2,6 +2,7 @@ package telegram
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -87,14 +88,21 @@ func TestSendKeepsTheTokenOutOfNetworkErrors(t *testing.T) {
 		assertNoSecrets(t, err)
 	})
 	t.Run("no answer in time", func(t *testing.T) {
+		// The server gives up after 5 s, so a Send that ignores ctx fails
+		// the check below instead of hanging the test.
 		release := make(chan struct{})
-		bot := startAPI(t, func(http.ResponseWriter, *http.Request) { <-release })
+		bot := startAPI(t, func(http.ResponseWriter, *http.Request) {
+			select {
+			case <-release:
+			case <-time.After(5 * time.Second):
+			}
+		})
 		defer close(release)
 		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 		defer cancel()
 		err := bot.Send(ctx, "hello")
-		if err == nil {
-			t.Fatal("Send succeeded without an answer")
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("Send = %v, want the expired time limit", err)
 		}
 		assertNoSecrets(t, err)
 	})
@@ -106,4 +114,41 @@ func TestSendKeepsTheTokenOutOfNetworkErrors(t *testing.T) {
 		}
 		assertNoSecrets(t, err)
 	})
+}
+
+// A redirect would hand the token (in the Referer header) and the chat ID to
+// another server, or count its answer as a delivery. The Bot API has none.
+func TestSendNeverFollowsARedirect(t *testing.T) {
+	called := false
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		called = true
+		io.WriteString(w, `{"ok":true}`)
+	}))
+	defer other.Close()
+	tests := []struct {
+		name     string
+		status   int
+		location func(r *http.Request) string
+	}{
+		{"302 to another server", 302, func(*http.Request) string { return other.URL }},
+		{"307 to another server", 307, func(*http.Request) string { return other.URL }},
+		{"307 to an address that cannot be parsed", 307, func(r *http.Request) string { return "http://[bad" + r.URL.Path }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			bot := startAPI(t, func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Location", tt.location(r))
+				w.WriteHeader(tt.status)
+				io.WriteString(w, `{"ok":true}`)
+			})
+			err := bot.Send(context.Background(), "hello")
+			if err == nil {
+				t.Fatal("Send counted a redirect as a delivery")
+			}
+			assertNoSecrets(t, err)
+		})
+	}
+	if called {
+		t.Error("Send called the server it was redirected to")
+	}
 }

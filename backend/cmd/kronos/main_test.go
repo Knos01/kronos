@@ -9,15 +9,18 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/Knos01/kronos/backend/internal/config"
 	"github.com/Knos01/kronos/backend/internal/domain"
 	"github.com/Knos01/kronos/backend/internal/store"
+	"github.com/Knos01/kronos/backend/internal/telegram"
 	paho "github.com/eclipse/paho.mqtt.golang"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
@@ -264,6 +267,9 @@ tasks:
 		t.Fatal("run did not stop within 10 s of the shutdown request")
 	}
 	events := logs.events(t)
+	if !slices.Contains(events, "notifications_disabled") {
+		t.Errorf("events = %v, want notifications_disabled without a sender", events)
+	}
 	if events[0] != "backend_started" || events[len(events)-1] != "backend_stopped" {
 		t.Errorf("events = %v, want backend_started first and backend_stopped last", events)
 	}
@@ -374,7 +380,72 @@ func TestNewSenderIsNilWithoutTelegramSettings(t *testing.T) {
 	if sender := newSender(config.Config{}); sender != nil {
 		t.Errorf("newSender without settings = %v, want nil", sender)
 	}
-	if newSender(config.Config{TelegramToken: "123456:test-token", TelegramChatID: "-1"}) == nil {
-		t.Error("newSender with settings = nil, want the bot")
+	want := telegram.NewBot("123456:test-token", "-1")
+	if got := newSender(config.Config{TelegramToken: "123456:test-token", TelegramChatID: "-1"}); !reflect.DeepEqual(got, want) {
+		t.Error("newSender with settings is not the bot with that token and chat")
+	}
+}
+
+// slowSender is still busy for a moment after the shutdown starts.
+type slowSender struct {
+	started  chan struct{}
+	finished atomic.Bool
+}
+
+func (s *slowSender) Send(ctx context.Context, _ string) error {
+	close(s.started)
+	<-ctx.Done()
+	time.Sleep(300 * time.Millisecond)
+	s.finished.Store(true)
+	return ctx.Err()
+}
+
+// run must not close the database while a message is still being handled, or
+// a message sent at that moment could not be marked delivered.
+func TestRunWaitsForTheNotifierAtShutdown(t *testing.T) {
+	// Later than the clock of the restart test, so its messages never
+	// include this task.
+	noon := time.Date(2021, time.January, 20, 11, 0, 0, 0, time.UTC)
+	tasks := []domain.Task{{ID: "plants", Name: "Water the plants", Schedule: domain.ScheduleInterval, Interval: 24 * time.Hour, YellowThreshold: time.Hour}}
+	if err := store.Migrate(context.Background(), testDatabaseURL); err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.Open(context.Background(), testDatabaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := db.SyncTasks(context.Background(), tasks, noon.Add(-48*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	settings := config.Config{DatabaseURL: testDatabaseURL, MQTTBroker: testBrokerURL, TasksFile: writeTasksFile(t, `
+tasks:
+  - id: plants
+    name: Water the plants
+    schedule: interval
+    interval: 24h
+    yellow_threshold: 1h
+`)}
+	sender := &slowSender{started: make(chan struct{})}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stopped := make(chan error, 1)
+	go func() {
+		stopped <- run(ctx, slog.New(slog.NewJSONHandler(&logRecorder{}, nil)), settings,
+			services{now: func() time.Time { return noon }, sender: sender})
+	}()
+	select {
+	case <-sender.started:
+	case <-time.After(10 * time.Second):
+		t.Fatal("no message within 10 s")
+	}
+	cancel()
+	select {
+	case err := <-stopped:
+		if err != nil || !sender.finished.Load() {
+			t.Errorf("run returned %v with the send finished = %v, want nil after it finished", err, sender.finished.Load())
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("run did not stop within 10 s")
 	}
 }
