@@ -177,12 +177,16 @@ collections:
     dates: [2027-01-05]
 `, "valid_until 2027-01-01 is before valid_from 2027-01-31"},
 		{"an unreadable period", header + `
-valid_from: soon
-valid_until: 2027-01-31
+valid_from: 2027-01-01
+valid_until: soon
 collections:
   collect-paper:
     dates: [2027-01-05]
-`, `valid_from: date "soon" is not YYYY-MM-DD`},
+    moves:
+      - from: 2027-01-05
+        to: 2027-01-07
+`, `valid_until: date "soon" is not YYYY-MM-DD
+collect-paper: moves not checked yet: fix the other mistakes first`},
 		{"unknown collections", header + `
 valid_from: 2027-01-01
 valid_until: 2027-01-31
