@@ -14,13 +14,13 @@ func policy(t *testing.T) NotificationPolicy {
 	if err != nil {
 		t.Fatalf("load Europe/Rome: %v", err)
 	}
-	return NotificationPolicy{
-		Location:   rome,
-		ReminderAt: ClockTime{Hour: 19},
-		QuietFrom:  ClockTime{Hour: 22},
-		QuietUntil: ClockTime{Hour: 8},
-	}
+	return HouseholdPolicy(rome)
 }
+
+var (
+	fountain     = Task{ID: "fountain", Schedule: ScheduleInterval}
+	collectPaper = Task{ID: "collect-paper", Schedule: ScheduleCalendar}
+)
 
 // overdue and reminder build the fountain's messages for the red period
 // that is due at due.
@@ -56,7 +56,7 @@ func TestNotificationPolicyOwed(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got := policy(t).Owed("fountain", due, romeTime(t, c.now), c.sent)
+			got := policy(t).Owed(fountain, due, romeTime(t, c.now), c.sent)
 			assertNotifications(t, got, c.want)
 		})
 	}
@@ -75,16 +75,16 @@ func TestNotificationPolicyWaitsForTheEndOfTheQuietHours(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.now, func(t *testing.T) {
-			assertNotifications(t, policy(t).Owed("fountain", due, romeTime(t, c.now), nil), c.want)
+			assertNotifications(t, policy(t).Owed(fountain, due, romeTime(t, c.now), nil), c.want)
 		})
 	}
 }
 
 // The quiet hours start at 22:00 sharp.
 func TestNotificationPolicyQuietHoursStartAt22(t *testing.T) {
-	assertNotifications(t, policy(t).Owed("fountain", romeTime(t, "2027-01-10 21:59"), romeTime(t, "2027-01-10 21:59"), nil),
+	assertNotifications(t, policy(t).Owed(fountain, romeTime(t, "2027-01-10 21:59"), romeTime(t, "2027-01-10 21:59"), nil),
 		[]Notification{overdue(t, romeTime(t, "2027-01-10 21:59"), "2027-01-10")})
-	assertNotifications(t, policy(t).Owed("fountain", romeTime(t, "2027-01-10 22:00"), romeTime(t, "2027-01-10 22:00"), nil), nil)
+	assertNotifications(t, policy(t).Owed(fountain, romeTime(t, "2027-01-10 22:00"), romeTime(t, "2027-01-10 22:00"), nil), nil)
 }
 
 // Only the messages of this task and this red period count as sent: those of
@@ -95,7 +95,7 @@ func TestNotificationPolicyCountsOnlyThisRedPeriod(t *testing.T) {
 	other := Notification{TaskID: "collect-plastic", Due: due, Kind: FirstOverdue, Day: date(t, "2027-01-20")}
 	sent := []Notification{overdue(t, earlier, "2027-01-10"), reminder(t, earlier, "2027-01-11"), other}
 
-	got := policy(t).Owed("fountain", due, romeTime(t, "2027-01-20 10:00"), sent)
+	got := policy(t).Owed(fountain, due, romeTime(t, "2027-01-20 10:00"), sent)
 	assertNotifications(t, got, []Notification{overdue(t, due, "2027-01-20")})
 }
 
@@ -115,7 +115,7 @@ func TestNotificationPolicyBoundOverSeveralDays(t *testing.T) {
 			var sent []Notification
 			perDay := map[Date]int{}
 			for now := due.Add(-time.Hour); now.Before(due.Add(5 * 24 * time.Hour)); now = now.Add(time.Minute) {
-				for _, n := range p.Owed("fountain", due, now, sent) {
+				for _, n := range p.Owed(fountain, due, now, sent) {
 					local := now.In(p.Location)
 					if local.Hour() >= 22 || local.Hour() < 8 {
 						t.Errorf("%s owed at %s, in the quiet hours", n.Kind, local)
@@ -155,7 +155,7 @@ func TestNotificationPolicyBoundOverSeveralDays(t *testing.T) {
 // is that day's message, so no reminder joins it.
 func TestNotificationPolicyDoesNotRemindOnTheDayItTurnedRed(t *testing.T) {
 	due := romeTime(t, "2027-01-06 19:00")
-	got := policy(t).Owed("collect-paper", due, romeTime(t, "2027-01-06 19:00"), nil)
+	got := policy(t).Owed(collectPaper, due, romeTime(t, "2027-01-06 19:00"), nil)
 	assertNotifications(t, got, []Notification{{TaskID: "collect-paper", Due: due, Kind: FirstOverdue, Day: date(t, "2027-01-06")}})
 }
 
@@ -163,10 +163,10 @@ func TestNotificationPolicyDoesNotRemindOnTheDayItTurnedRed(t *testing.T) {
 func TestNotificationPolicyRemindsAt19AcrossTheClockChange(t *testing.T) {
 	due := romeTime(t, "2027-03-27 10:00")
 	sent := []Notification{overdue(t, due, "2027-03-27")}
-	if got := policy(t).Owed("fountain", due, romeTime(t, "2027-03-28 18:59"), sent); len(got) != 0 {
+	if got := policy(t).Owed(fountain, due, romeTime(t, "2027-03-28 18:59"), sent); len(got) != 0 {
 		t.Errorf("Owed at 18:59 = %v, want none", got)
 	}
-	got := policy(t).Owed("fountain", due, romeTime(t, "2027-03-28 19:00"), sent)
+	got := policy(t).Owed(fountain, due, romeTime(t, "2027-03-28 19:00"), sent)
 	assertNotifications(t, got, []Notification{reminder(t, due, "2027-03-28")})
 }
 
@@ -175,4 +175,12 @@ func assertNotifications(t *testing.T, got, want []Notification) {
 	if !slices.EqualFunc(got, want, Notification.Same) {
 		t.Errorf("Owed = %v, want %v", got, want)
 	}
+}
+
+// OD-034: a missed collection is not made up, so a collection task gets its
+// first message only.
+func TestNotificationPolicyNeverRemindsAboutACollection(t *testing.T) {
+	due := romeTime(t, "2027-01-06 19:00")
+	sent := []Notification{{TaskID: "collect-paper", Due: due, Kind: FirstOverdue, Day: date(t, "2027-01-06")}}
+	assertNotifications(t, policy(t).Owed(collectPaper, due, romeTime(t, "2027-01-07 19:00"), sent), nil)
 }

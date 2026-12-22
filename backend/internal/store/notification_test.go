@@ -132,7 +132,7 @@ func TestNotificationsFeedThePolicy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Notifications: %v", err)
 	}
-	got := policy.Owed("fountain", due, instant(t, "2027-01-11T18:30:00Z"), sent) // 19:30 in Rome
+	got := policy.Owed(domain.Task{ID: "fountain", Schedule: domain.ScheduleInterval}, due, instant(t, "2027-01-11T18:30:00Z"), sent) // 19:30 in Rome
 	want := []domain.Notification{notification(t, due, domain.DailyReminder, "2027-01-11")}
 	if !sameNotifications(got, want) {
 		t.Errorf("Owed after reading the log = %v, want %v", got, want)
