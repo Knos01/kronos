@@ -38,6 +38,11 @@ const noState domain.TaskState = ""
 // refresh catches up anyway.
 const changeBuffer = 16
 
+// readTimeout bounds each database read of a refresh. It is not one limit for
+// the whole refresh, because slow publishes would use it up. If every read
+// hangs, a refresh takes this long for each task, and completions wait for it.
+const readTimeout = 10 * time.Second
+
 // Refresher recomputes and publishes task states. RefreshAll and Run must
 // not run at the same time; TaskChanged may be called from any goroutine.
 type Refresher struct {
@@ -106,7 +111,9 @@ func (r *Refresher) Run(ctx context.Context, publisher Publisher, every time.Dur
 // Failures are logged; a state that was not published is tried again on the
 // next refresh.
 func (r *Refresher) RefreshAll(ctx context.Context, publisher Publisher) {
-	tasks, err := r.tasks.Tasks(ctx)
+	readCtx, cancel := context.WithTimeout(ctx, readTimeout)
+	defer cancel()
+	tasks, err := r.tasks.Tasks(readCtx)
 	if err != nil {
 		r.logFailure(ctx, "state_refresh_failed", "", err)
 		return
@@ -118,7 +125,9 @@ func (r *Refresher) RefreshAll(ctx context.Context, publisher Publisher) {
 }
 
 func (r *Refresher) refresh(ctx context.Context, publisher Publisher, task domain.Task, now time.Time) {
-	latest, err := r.completions.LatestCompletion(ctx, task.ID)
+	readCtx, cancel := context.WithTimeout(ctx, readTimeout)
+	defer cancel()
+	latest, err := r.completions.LatestCompletion(readCtx, task.ID)
 	if err != nil {
 		r.logFailure(ctx, "state_refresh_failed", task.ID, err)
 		return

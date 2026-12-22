@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Knos01/kronos/backend/internal/domain"
@@ -24,15 +25,26 @@ type fakeStore struct {
 	tasks     []domain.Task
 	latest    map[string]*domain.Completion
 	failTasks error
+	hang      string // "tasks", or the task whose completions hang until ctx ends
 }
 
-func (f *fakeStore) Tasks(context.Context) ([]domain.Task, error) {
+func (f *fakeStore) Tasks(ctx context.Context) ([]domain.Task, error) {
+	if f.hang == "tasks" {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.tasks, f.failTasks
 }
 
-func (f *fakeStore) LatestCompletion(_ context.Context, taskID string) (*domain.Completion, error) {
+func (f *fakeStore) LatestCompletion(ctx context.Context, taskID string) (*domain.Completion, error) {
+	if f.hang == taskID {
+		<-ctx.Done()
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.latest[taskID], nil
@@ -50,10 +62,12 @@ type fakePublisher struct {
 	cleared   []string    // task IDs
 	clears    chan string // if set, gets each cleared task ID
 	fail      error
+	delay     time.Duration // how long each publish takes
 	notify    chan struct{}
 }
 
 func (f *fakePublisher) PublishState(taskID string, state domain.TaskState) error {
+	time.Sleep(f.delay)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.fail != nil {
@@ -392,5 +406,81 @@ func TestTaskChangedNeverBlocks(t *testing.T) {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("TaskChanged blocked")
+	}
+}
+
+// A database that hangs must not stop the loop without a trace: the read
+// ends, the failure is logged, and the next refresh works again.
+func TestRefreshAllGivesUpOnAReadThatHangs(t *testing.T) {
+	for _, tt := range []struct {
+		hang string
+		want []string // published although the read hangs
+	}{
+		{hang: "tasks"},
+		{hang: "fountain", want: []string{"litter=up_to_date"}},
+	} {
+		t.Run(tt.hang, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) { // the limit passes at once
+				r := newRefresherUnderTest(t)
+				r.store.tasks[1] = domain.Task{ID: "litter", Schedule: domain.ScheduleInterval, Interval: 72 * time.Hour, CreatedAt: created}
+				r.store.hang = tt.hang
+				// Without a limit the read would end here, and only the
+				// elapsed time would tell.
+				ctx, cancel := context.WithTimeout(context.Background(), time.Hour)
+				defer cancel()
+				start := time.Now()
+				r.refresher.RefreshAll(ctx, r.publisher)
+				if elapsed := time.Since(start); elapsed > time.Minute {
+					t.Errorf("RefreshAll took %v, want about readTimeout for one hung read", elapsed)
+				}
+				assertPublished(t, r.publisher.take(), tt.want...)
+				if !strings.Contains(r.logs.String(), `"msg":"state_refresh_failed"`) {
+					t.Errorf("logs = %q, want state_refresh_failed", r.logs)
+				}
+
+				r.store.hang = ""
+				r.refresher.RefreshAll(ctx, r.publisher)
+				if got := r.publisher.take(); len(got) != 2-len(tt.want) {
+					t.Errorf("published %v once the database answers, want the missing states", got)
+				}
+			})
+		})
+	}
+}
+
+// The limit is for each read: a slow broker does not use up the time of the
+// tasks that come after.
+func TestSlowPublishesDoNotShortenTheReads(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		r := newRefresherUnderTest(t)
+		r.store.tasks[1] = domain.Task{ID: "litter", Schedule: domain.ScheduleInterval, Interval: 72 * time.Hour, CreatedAt: created}
+		r.publisher.delay = 2 * readTimeout
+		r.refresher.RefreshAll(context.Background(), r.publisher)
+		assertPublished(t, r.publisher.take(), "fountain=up_to_date", "litter=up_to_date")
+	})
+}
+
+// A shutdown during a read that hangs returns at once, not after the limit,
+// and is no failure to report.
+func TestAShutdownEndsAReadThatHangs(t *testing.T) {
+	for _, hang := range []string{"tasks", "fountain"} {
+		t.Run(hang, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				r := newRefresherUnderTest(t)
+				r.store.tasks = r.store.tasks[:1]
+				r.store.hang = hang
+				ctx, cancel := context.WithCancel(context.Background())
+				time.AfterFunc(time.Second, cancel)
+				start := time.Now()
+				r.refresher.RefreshAll(ctx, r.publisher)
+				if elapsed := time.Since(start); elapsed != time.Second {
+					t.Errorf("RefreshAll returned after %v, want at the shutdown, after 1s", elapsed)
+				}
+				assertPublished(t, r.publisher.take())
+				if r.logs.Len() != 0 {
+					t.Errorf("logs = %s, want none", r.logs)
+				}
+			})
+		})
 	}
 }
