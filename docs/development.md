@@ -3,7 +3,8 @@
 This checkout holds the Kronos documentation, a Python standard-library
 checker, the local development services in `infra/` (verified on Windows;
 see [Setup and local services](#setup-and-local-services)), and the backend
-skeleton in `backend/` (see [Backend commands](#backend-commands)). No firmware exists yet.
+skeleton in `backend/` (see [Backend commands](#backend-commands)), and the
+panel's logic in `firmware/` (see [Firmware commands](#firmware-commands)).
 
 ## Current commands
 
@@ -141,6 +142,23 @@ none is deleted), and connects to the broker. **Verified 2026-12-20** on
 Windows against throwaway PostgreSQL and Mosquitto containers without broker
 logins; against the `infra/compose.yaml` services it needs the owner's
 `infra/.env` and broker passwords (setup step 4.2), not run yet.
+
+## Firmware commands
+
+The panel is written in Arduino C++ with PlatformIO
+([AD-006](arc42/decisions/AD-006-firmware-toolkit.md)). `firmware/lib/panel`
+holds the logic that needs no hardware: buttons and colours. Its tests run on
+the computer. There is no build for the ESP32 yet, and no CI for the firmware.
+
+Run the tests from `firmware/`, one of the two ways:
+
+| Needs | Command | Expected result |
+| --- | --- | --- |
+| Docker | `docker run --rm -v "${PWD}:/src:ro" python:3.12-bookworm sh -c "pip install -q platformio==6.2.0 && cp -r /src /fw && cd /fw && pio test -e native"` | `20 test cases: 20 succeeded` |
+| PlatformIO and a C++ compiler (`g++`) | `pio test -e native` | the same |
+
+**Verified 2026-12-23:** the Docker command, in Windows PowerShell. The second
+one ran inside that container, not on Windows or the Mac.
 
 ## Add project-specific development guidance
 

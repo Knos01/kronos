@@ -71,3 +71,38 @@ silent, and found that a broker killed together with the backend comes back
 with the old `online` (known limit in the contract).
 
 **Not verified:** the white LED on the real panel.
+
+## 2026-12-23: panel logic on the computer, Windows PC (owner's machine), run by the agent
+
+**Change verified:** `firmware/lib/panel`, the button and LED logic of the
+panel, on branch `feat/step-1-firmware-logic`.
+
+**Environment:** `python:3.12-bookworm` container with PlatformIO 6.2.0,
+platform `native` 1.2.1 and Unity 2.6.1. **Boundary:** plain C++ with a
+simulated clock. No ESP32, button, LED or broker.
+
+| Phase | Command (in `firmware/`) | Result |
+| --- | --- | --- |
+| RED | `pio test -e native` with stubs (commit "test: expect the panel's button and LED logic") | 15 of the 17 tests fail; the two others expect nothing to happen |
+| GREEN | `pio test -e native` | 17 of 17 pass, no compiler warnings (`-Wall -Wextra -Werror`) |
+
+Covered: a press counts once, on release, also with bouncing contacts; a hold
+of 2 seconds is an undo and never also a completion; a button held at power-on
+and a cancelled press report nothing; the wrap-around of the clock; the colour
+of each state; an unknown or missing state is off; everything dim blue without
+the broker; the white LED unless the backend is `online`; no press without the
+broker, but presses count while only the backend is stopped.
+
+Ten mutants: nine fail the tests. The tenth, a button that starts as released,
+behaves the same, because its level starts as pressed.
+
+After the agent review: `Cancel` did not stop a press still in its first 30
+milliseconds, so a tap after a blocked main loop could read as a long press and
+undo a completion. The new test failed before the fix ("Expected 0 Was 1") and
+passes after it. Tests were also added for the exact debounce time, the clock
+wrap during it, and for colours that differ. 20 of 20 pass, and ten mutants of
+the corrected code all fail. The reviewer compiled the logic for the ESP32
+(`espressif32@6.12.0`, Arduino core 2.0.17) without warnings; it did not run on
+a device.
+
+**Not verified:** anything on the real panel.

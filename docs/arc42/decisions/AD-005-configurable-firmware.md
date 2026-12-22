@@ -1,7 +1,7 @@
 # AD-005: Firmware mapping is configuration
 
 - Decision status: accepted
-- Implementation status: planned
+- Implementation status: partial
 - Date: 2026-11-09
 - Owner / decision authority: project owner
 - Decide by: not applicable (accepted). The firmware toolkit is AD-006.
@@ -39,4 +39,6 @@ initialization. The owner confirmed this record on 2026-11-11 when accepting the
 
 ## Implementation and evidence
 
-None. No firmware exists.
+`firmware/lib/panel` takes the mapping as data (`panel::Mapping`) and is tested
+on the computer ([increment 1.6 record](../../roadmap/records/step-1/increment-1.6-firmware.md)).
+The real mapping and a build for the ESP32 do not exist yet.

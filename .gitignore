@@ -41,3 +41,6 @@ build/
 # Go (backend): the binary that `go build` writes into backend/
 /backend/kronos
 /backend/kronos.exe
+
+# PlatformIO (firmware): downloaded libraries and build output
+.pio/

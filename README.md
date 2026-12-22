@@ -11,9 +11,11 @@ hardware.
 **Current capability:** a Go backend (`backend/`) that reads its settings,
 task file and waste-collection calendar, migrates PostgreSQL, stores the
 `done` presses it receives over MQTT, once per press, and keeps every task's
-state (green, yellow, red) retained on the broker; local development services
-(MQTT broker and database in `infra/`); and the documentation baseline. No
-firmware, notifications, or deployment exists yet.
+state (green, yellow, red) retained on the broker, and writes to the household
+on Telegram; the button and LED logic of the panel (`firmware/`), tested on the
+computer only; local development services (MQTT broker and database in
+`infra/`); and the documentation baseline. Nothing runs on the ESP32 yet, and
+nothing is deployed.
 Step 1 is active; the current checkpoint is in the
 [handoff index](docs/handoffs/README.md).
 
@@ -32,12 +34,12 @@ nine tasks, the panel, and Telegram. Later steps are not counted. The percentage
 is the share of checked items, so it moves only when a pull request is merged. The step
 document stays the source of truth; update this section in the PR that completes an item.
 
-**Step 1: 14 of 26 items, 54%**
+**Step 1: 15 of 26 items, 58%**
 
 | Increment | Done | Items |
 | --- | --- | --- |
 | 1.1 Hardware | 50% | [x] parts received<br>[ ] DC adapter for the breadboard power module (open purchase) |
-| 1.2 Walking skeleton | 50% | [x] Mosquitto and PostgreSQL in Docker Compose<br>[x] backend receives and logs `done`<br>[ ] firmware project and button logic<br>[ ] ESP32 publishes a message on the bench |
+| 1.2 Walking skeleton | 75% | [x] Mosquitto and PostgreSQL in Docker Compose<br>[x] backend receives and logs `done`<br>[x] firmware project and button logic<br>[ ] ESP32 publishes a message on the bench |
 | 1.3 Domain model | 100% | [x] task state and thresholds<br>[x] interval schedule across clock changes<br>[x] idempotent completion<br>[x] persistence and migrations |
 | 1.4 Collection calendar | 67% | [ ] calendar for five waste types in YAML<br>[x] holiday overrides<br>[x] trash due-time rules |
 | 1.5 Scheduler and notifications | 100% | [x] scheduler publishing retained state<br>[x] Telegram adapter<br>[x] notification log<br>[x] escalation<br>[x] calendar renewal reminder |
