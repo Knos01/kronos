@@ -3,8 +3,9 @@
 Owner steps to let Kronos write to the household's Telegram group (FR-011,
 OD-008). Agents never create the bot or handle its token.
 
-**Status:** written on 2026-12-22, not run yet. If a step shows something
-else, note the command and what you saw, without the token.
+**Status:** run once by the owner on 2026-12-22, on Windows; step 8 ran with
+throwaway services and a test task. If a step shows something else, note the
+command and what you saw, without the token.
 
 You need Telegram on a phone or computer, and PowerShell on Windows. The bot token works
 like a password: whoever has it can write as the bot. It goes only into
@@ -18,7 +19,7 @@ a chat.
    add the bot by its username.
 3. **Send a first message.** In the group, write `/start@` followed by the
    bot's username. Bots do not see ordinary group messages, but they see
-   commands, and the next step needs one.
+   commands, and step 5 needs one. The bot does not answer: Kronos only sends.
 4. **Load the token without showing it.** In PowerShell, run this, then paste
    the token (right-click if Ctrl+V does nothing) and press Enter. You see
    only asterisks:
@@ -35,12 +36,25 @@ a chat.
 5. **Find the group's ID:**
 
    ```powershell
-   (Invoke-RestMethod "https://api.telegram.org/bot$env:KRONOS_TELEGRAM_TOKEN/getUpdates").result.message.chat | Select-Object id, title
+   $r = (Invoke-RestMethod "https://api.telegram.org/bot$env:KRONOS_TELEGRAM_TOKEN/getUpdates").result
+   "Events: $(@($r).Count)"
+   @($r.message.chat) + @($r.my_chat_member.chat) | Where-Object { $_ } | Select-Object id, title, type -Unique
    ```
 
-   Expect your group's title with a negative number. An empty answer means the
-   bot has not seen the command: repeat step 3. If the group later becomes a
-   "supergroup", its ID changes, and this step must be repeated.
+   Expect your group's title with a negative number. If there are two rows
+   with that title, use the one of type `supergroup`. If the group later
+   becomes a supergroup, its ID changes, and this step must be repeated.
+
+   An error `401` or `404` means a wrong token: repeat step 4. If the group is
+   missing, check that this prints the username of the bot in the group:
+
+   ```powershell
+   (Invoke-RestMethod "https://api.telegram.org/bot$env:KRONOS_TELEGRAM_TOKEN/getMe").result.username
+   ```
+
+   If it does, remove the bot from the group, add it again, repeat step 3, and
+   run the first command of this step again. Telegram keeps these events for
+   at most 24 hours.
 6. **Set the ID** in the same window, with your number:
 
    ```powershell

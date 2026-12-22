@@ -235,3 +235,24 @@ the wiring (the settings reach the bot, the log says when notifications are
 off, the shutdown waits for a message being sent) passed at once, because the
 behaviour existed; the last one fails without the wait. GREEN: `go test
 -count=1 -p 2 ./...`, `ok` for all nine packages, 125 top-level tests.
+
+## 2026-12-22: the real Telegram bot, Windows PC (owner's machine), run by the owner
+
+**Change verified:** `main` after #25 (`1591abd`), built by the agent; the
+manual check that OD-013 asks for.
+
+**Environment:** Windows 11, PowerShell, throwaway `postgres:17.12` and
+`eclipse-mosquitto:2.0.22` containers, the owner's real bot and group, and a
+made-up task with an interval of 20 seconds, already red. **Boundary:** the
+whole backend and the real Telegram service; the result is as the owner
+reported it.
+
+| Check | Result |
+| --- | --- |
+| Setup guide, steps 1 to 7 | The test message arrived. Step 5 first printed nothing: Telegram had no event for the bot until it was removed from the group and added again. The guide now covers this |
+| The backend starts with the red task | One message arrived in the group |
+| The backend stops and starts again | No second message |
+
+**Not verified:** that both household members received it (needed for the Step
+1 acceptance); a reminder at 19:00 through the real bot; the owner's own
+tasks, database and broker.
