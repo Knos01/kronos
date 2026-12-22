@@ -38,6 +38,10 @@ const noState domain.TaskState = ""
 // refresh catches up anyway.
 const changeBuffer = 16
 
+// readTimeout bounds each database read of a refresh. It is not one limit for
+// the whole refresh, because slow publishes would use it up.
+const readTimeout = 10 * time.Second
+
 // Refresher recomputes and publishes task states. RefreshAll and Run must
 // not run at the same time; TaskChanged may be called from any goroutine.
 type Refresher struct {
