@@ -20,8 +20,8 @@ a chat.
    bot's username. Bots do not see ordinary group messages, but they see
    commands, and the next step needs one.
 4. **Load the token without showing it.** In PowerShell, run this, then paste
-   the token (right-click if Ctrl+V does nothing) and press Enter. Nothing
-   appears while you paste:
+   the token (right-click if Ctrl+V does nothing) and press Enter. You see
+   only asterisks:
 
    ```powershell
    $env:KRONOS_TELEGRAM_TOKEN = [Net.NetworkCredential]::new('', (Read-Host 'Token' -AsSecureString)).Password

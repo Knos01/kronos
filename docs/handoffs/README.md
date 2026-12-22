@@ -7,7 +7,7 @@ contain session acceptance.
 
 | Workstream / branch | Current handoff | Canonical scope / step link |
 | --- | --- | --- |
-| Backend rebuild in Go / `feat/step-1-notification-log` (#18, waiting for the owner; the next work gets a new branch) | [2026-12-20-go-rebuild-08](2026-12-20-go-rebuild-08.md) | [Step 1](../roadmap/step-1-mvp-trash-and-fountain.md) |
+| Backend rebuild in Go / `feat/step-1-telegram` (#25) and `feat/step-1-clear-expired-state` (#23), both waiting for the owner; the next work gets a new branch | [2026-12-22-go-rebuild-09](2026-12-22-go-rebuild-09.md) | [Step 1](../roadmap/step-1-mvp-trash-and-fountain.md) |
 
 Keep one current pointer per authorized workstream. Multiple rows do not
 authorize parallel writers or additional active steps. Use the
@@ -31,6 +31,7 @@ and stay in the owner's archive: they reference its history and branches.
 - [2026-12-20-go-rebuild-05](2026-12-20-go-rebuild-05.md): configuration and wiring; superseded by 2026-12-20-go-rebuild-06.
 - [2026-12-20-go-rebuild-06](2026-12-20-go-rebuild-06.md): retained state publishing; superseded by 2026-12-20-go-rebuild-07.
 - [2026-12-20-go-rebuild-07](2026-12-20-go-rebuild-07.md): the collection calendar file; superseded by 2026-12-20-go-rebuild-08.
+- [2026-12-20-go-rebuild-08](2026-12-20-go-rebuild-08.md): the notification policy and log; superseded by 2026-12-22-go-rebuild-09.
 
 When continuation ends, move its pointer here with the relevant completion,
 acceptance or stopping record. Keep the record paths stable. Do not rewrite an
