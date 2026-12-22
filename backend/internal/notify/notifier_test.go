@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Knos01/kronos/backend/internal/domain"
@@ -22,6 +23,7 @@ type fakeStore struct {
 	rows        []domain.Notification
 	failReadsOf string // task whose completions cannot be read
 	failMarks   bool
+	hang        bool // reads of completions wait until ctx ends
 	// readsBounded is whether the last read of the tasks had a deadline.
 	readsBounded bool
 }
@@ -31,7 +33,11 @@ func (f *fakeStore) Tasks(ctx context.Context) ([]domain.Task, error) {
 	return f.tasks, nil
 }
 
-func (f *fakeStore) LatestCompletion(_ context.Context, taskID string) (*domain.Completion, error) {
+func (f *fakeStore) LatestCompletion(ctx context.Context, taskID string) (*domain.Completion, error) {
+	if f.hang {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
 	if taskID == f.failReadsOf {
 		return nil, errors.New("database unavailable")
 	}
@@ -412,4 +418,26 @@ func TestRunTicksAtOnceThenAtEveryIntervalUntilCancelled(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Run did not stop within 5 s of cancel")
 	}
+}
+
+// A database that hangs must show in the log at every tick; only a shutdown
+// is silent.
+func TestTickLogsAReadThatHangsButNotAShutdown(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) { // the 30 s limit passes at once
+		f := newFixture(t)
+		f.store.hang = true
+		f.now = at(t, "2027-01-05 15:00")
+		f.notifier.Tick(context.Background())
+		if !strings.Contains(f.logs.String(), `"msg":"notification_check_failed"`) {
+			t.Errorf("logs = %q, want notification_check_failed", f.logs)
+		}
+
+		f.logs.Reset()
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		f.notifier.Tick(ctx)
+		if f.logs.Len() != 0 {
+			t.Errorf("logs during a shutdown = %s, want none", f.logs)
+		}
+	})
 }

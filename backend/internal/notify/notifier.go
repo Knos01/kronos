@@ -5,6 +5,7 @@ package notify
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 	"time"
@@ -194,9 +195,10 @@ func (n *Notifier) owedFor(ctx context.Context, task domain.Task, undelivered []
 	return due, notifications, nil
 }
 
-// markDelivered marks sent messages in the log with their delivery time, and keeps those it could not
-// mark for the next Tick. It also runs while the backend is stopping, so a
-// message already sent is not sent again at the next start.
+// markDelivered marks sent messages in the log with their delivery time, and
+// keeps those it could not mark for the next Tick. It also runs while the
+// backend is stopping, so a message already sent is not sent again at the
+// next start.
 func (n *Notifier) markDelivered(ctx context.Context, sent []domain.Notification) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), markTimeout)
 	defer cancel()
@@ -211,9 +213,9 @@ func (n *Notifier) markDelivered(ctx context.Context, sent []domain.Notification
 }
 
 // logFailure logs a failure, unless the backend is stopping: then it is only
-// the cancelled context.
+// the cancelled context. An expired time limit is a failure to report.
 func (n *Notifier) logFailure(ctx context.Context, event, taskID string, err error) {
-	if ctx.Err() != nil {
+	if errors.Is(ctx.Err(), context.Canceled) {
 		return
 	}
 	if taskID == "" {
