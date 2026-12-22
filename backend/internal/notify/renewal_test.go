@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Knos01/kronos/backend/internal/domain"
@@ -102,13 +103,14 @@ func TestRenewalWarningIsRetriedAfterAFailedSend(t *testing.T) {
 func TestUnrecordedRenewalWarningIsNotRepeated(t *testing.T) {
 	f := newRenewalFixture(t)
 	f.store.failMarks = true
+	f.sender.onSend = func() { f.now = f.now.Add(20 * time.Second) } // a slow send
 	f.expect("2027-12-01 08:00", warning30)
 	f.expect("2027-12-01 08:01")
 	f.store.failMarks = false
 	f.expect("2027-12-01 08:02")
 	for notice, sentAt := range f.store.renewals {
-		if notice.DaysBefore != 30 || !sentAt.Equal(at(t, "2027-12-01 08:00")) {
-			t.Errorf("recorded %v at %v, want the 30-day warning at 08:00", notice, sentAt)
+		if notice.DaysBefore != 30 || !sentAt.Equal(at(t, "2027-12-01 08:00").Add(20*time.Second)) {
+			t.Errorf("recorded %v at %v, want the 30-day warning at 08:00:20", notice, sentAt)
 		}
 	}
 	if len(f.store.renewals) != 1 {
@@ -142,4 +144,19 @@ func TestUnreadableRenewalsDoNotStopTheTasks(t *testing.T) {
 	if !strings.Contains(f.logs.String(), `"msg":"renewal_check_failed"`) {
 		t.Errorf("logs = %s, want renewal_check_failed", f.logs)
 	}
+}
+
+// The same holds when the read hangs: it ends with the time limit of the
+// checks, and the message still goes out.
+func TestHungRenewalReadDoesNotStopTheTasks(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) { // the 30 s limit passes at once
+		f := newFixture(t)
+		f.store.hangRenewals = true
+		f.store.tasks = f.store.tasks[2:3]
+		f.store.tasks[0].CreatedAt = at(t, "2027-11-30 08:00")
+		f.expect("2027-12-01 08:00", "Overdue:\n- Refill the fountain")
+		if !strings.Contains(f.logs.String(), `"msg":"renewal_check_failed"`) {
+			t.Errorf("logs = %s, want renewal_check_failed", f.logs)
+		}
+	})
 }

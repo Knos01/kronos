@@ -280,3 +280,7 @@ when only the record fails; the record during a shutdown; red tasks announced
 although the sent warnings cannot be read.
 
 **Not verified:** a renewal warning through the real bot.
+
+After the agent review of the renewal warnings: tests for a read of the sent
+warnings that hangs, and for the real send time in the record; both kill a
+mutant that survived before. `ok`, 142 top-level tests.

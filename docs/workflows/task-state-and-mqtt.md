@@ -90,7 +90,7 @@ time rules are in [AD-009](../arc42/decisions/AD-009-derived-state-and-time.md).
 - **Calendar renewal warning (FR-060):** sent 30 and 7 days before the
   calendar's last valid day, from 08:00, in the same message as anything else
   owed then. It is recorded only after the send, and is owed until then, so a
-  crash in between means one resend. A backend that was down on the day sends
+  crash in between, or a restart while the record keeps failing, means a resend. A backend that was down on the day sends
   only the latest warning reached, with the days really left.
 - **Concurrency:** a single backend instance. Completion handling and the
   scheduler serialize per task (for example a per-task mutex or a single

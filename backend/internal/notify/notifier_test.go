@@ -27,6 +27,7 @@ type fakeStore struct {
 
 	renewals     map[domain.RenewalNotice]time.Time
 	failRenewals bool // sent renewal warnings cannot be read
+	hangRenewals bool // reads of sent renewal warnings wait until ctx ends
 	// readsBounded is whether the last read of the tasks had a deadline.
 	readsBounded bool
 }
@@ -107,7 +108,11 @@ func (f *fakeStore) RecordRenewal(ctx context.Context, notice domain.RenewalNoti
 	return nil
 }
 
-func (f *fakeStore) SentRenewals(_ context.Context, validUntil domain.Date) ([]domain.RenewalNotice, error) {
+func (f *fakeStore) SentRenewals(ctx context.Context, validUntil domain.Date) ([]domain.RenewalNotice, error) {
+	if f.hangRenewals {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
 	if f.failRenewals {
 		return nil, errors.New("database unavailable")
 	}
