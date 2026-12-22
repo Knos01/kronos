@@ -125,8 +125,8 @@ func (r *Refresher) refresh(ctx context.Context, publisher Publisher, task domai
 	}
 	state, ok := domain.CurrentState(task, r.calendar, latest, now)
 	if !ok {
-		// Only a calendar task past its calendar's last valid day gets here
-		// (the loader gives every calendar task a schedule).
+		// A calendar task past its calendar's last valid day, or one that is
+		// still in the database but no longer in the files.
 		// Its last colour must not stay on the panel (OD-033); the log
 		// tells the household to load the next calendar (FR-060).
 		if !r.expired[task.ID] {

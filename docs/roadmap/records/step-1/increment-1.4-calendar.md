@@ -122,3 +122,8 @@ midnight, tried again after a failed publish and then not repeated; a
 connected panel gets the empty payload and a later one gets nothing.
 
 **Not verified:** the panel's "unknown" display (firmware, increment 1.6).
+
+After the agent review: a new test covers the clear after a restart past the
+last valid day, after a reconnect, and the colour of a new calendar. It passed
+at once, because the behaviour existed; without the restart and reconnect
+handling it fails. 89 top-level tests.

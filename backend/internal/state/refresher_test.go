@@ -46,8 +46,9 @@ func (f *fakeStore) complete(taskID string, at time.Time) {
 
 type fakePublisher struct {
 	mu        sync.Mutex
-	published []string // "task=state"
-	cleared   []string // task IDs
+	published []string    // "task=state"
+	cleared   []string    // task IDs
+	clears    chan string // if set, gets each cleared task ID
 	fail      error
 	notify    chan struct{}
 }
@@ -72,6 +73,9 @@ func (f *fakePublisher) ClearState(taskID string) error {
 		return f.fail
 	}
 	f.cleared = append(f.cleared, taskID)
+	if f.clears != nil {
+		f.clears <- taskID
+	}
 	return nil
 }
 
@@ -201,8 +205,7 @@ func TestRefreshAllLogsAnExpiredCalendarOnce(t *testing.T) {
 }
 
 // TestRefreshAllClearsTheStateWhenTheCalendarEnds (OD-033): the last colour
-// must not stay on the panel once the calendar has ended. A new calendar,
-// loaded by a restart, publishes a colour again.
+// must not stay on the panel once the calendar has ended.
 func TestRefreshAllClearsTheStateWhenTheCalendarEnds(t *testing.T) {
 	r := newRefresherUnderTest(t)
 	r.store.tasks = r.store.tasks[1:] // the calendar task only
@@ -227,6 +230,44 @@ func TestRefreshAllClearsTheStateWhenTheCalendarEnds(t *testing.T) {
 	refresher.RefreshAll(context.Background(), r.publisher) // once is enough
 	assertPublished(t, r.publisher.take())
 	assertPublished(t, r.publisher.cleared, "collect-paper")
+}
+
+// TestTheStateIsClearedAgainAfterARestartAndAReconnect: the broker may hold a
+// colour from before, so a refresher that starts after the calendar's end
+// clears it, and a reconnect clears it once more. Then a new calendar, loaded
+// by a restart, publishes a colour again.
+func TestTheStateIsClearedAgainAfterARestartAndAReconnect(t *testing.T) {
+	r := newRefresherUnderTest(t)
+	r.store.tasks = r.store.tasks[1:] // the calendar task only
+	schedule := func(day domain.Date) domain.Calendar {
+		return domain.Calendar{"collect-paper": {Days: []domain.Date{day}, DueAt: domain.ClockTime{Hour: 19}, Location: time.UTC, ValidUntil: day}}
+	}
+	logger := slog.New(slog.NewJSONHandler(r.logs, nil))
+	refresher := NewRefresher(r.store, r.store, schedule(domain.Date{Year: 2026, Month: time.November, Day: 3}), r.clock.Now, logger)
+	r.publisher.clears = make(chan string, 10)
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() {
+		refresher.Run(ctx, r.publisher, time.Hour) // the tick never fires here
+		close(stopped)
+	}()
+	waitForClear := func(when string) {
+		t.Helper()
+		select {
+		case <-r.publisher.clears:
+		case <-time.After(5 * time.Second):
+			t.Errorf("no clear within 5 s of %s", when)
+		}
+	}
+	waitForClear("the start")
+	refresher.Reconnected()
+	waitForClear("the reconnect")
+	cancel()
+	<-stopped
+
+	refresher = NewRefresher(r.store, r.store, schedule(domain.Date{Year: 2026, Month: time.December, Day: 10}), r.clock.Now, logger)
+	refresher.RefreshAll(context.Background(), r.publisher)
+	assertPublished(t, r.publisher.take(), "collect-paper=up_to_date")
 }
 
 // TestRefreshAllRetriesAFailedPublish: a state the broker did not take is
