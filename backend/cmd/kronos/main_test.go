@@ -367,3 +367,14 @@ tasks:
 		t.Errorf("messages = %q, want %q", got, want)
 	}
 }
+
+// Without a token the sender is nil itself, not a nil bot inside an
+// interface, which run would take for a configured one.
+func TestNewSenderIsNilWithoutTelegramSettings(t *testing.T) {
+	if sender := newSender(config.Config{}); sender != nil {
+		t.Errorf("newSender without settings = %v, want nil", sender)
+	}
+	if newSender(config.Config{TelegramToken: "123456:test-token", TelegramChatID: "-1"}) == nil {
+		t.Error("newSender with settings = nil, want the bot")
+	}
+}

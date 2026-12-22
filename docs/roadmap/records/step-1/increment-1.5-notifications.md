@@ -215,7 +215,7 @@ sender and an injected clock.
 | Phase | Command (in `backend/`) | Result |
 | --- | --- | --- |
 | RED | `go test -count=1 ./internal/telegram ./internal/config ./cmd/kronos` with stubs (commit "test: expect Telegram messages…") | `FAIL`: all 6 new tests |
-| GREEN | `go test -count=1 -p 2 ./...` | `ok` for all eight packages; 104 top-level tests. An earlier run without `-p` failed in `internal/mqtt` within 0.2 s, before any test ran; that package then passed alone |
+| GREEN | `go test -count=1 -p 2 ./...` | `ok` for all eight packages; 104 top-level tests. An earlier run without `-p` failed in `internal/mqtt` within 0.2 s, before any test ran; that package then passed alone. After the rebase onto #22 and the reviewed #24: 123 |
 | Format and vet | `gofmt -l .`, `go vet ./...` | no output |
 
 Covered: the request the Bot API expects; its refusals reported with their
