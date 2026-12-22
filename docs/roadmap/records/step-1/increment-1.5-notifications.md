@@ -128,3 +128,25 @@ After the agent review: the "nothing before" case now runs at 21:59 the day
 before, outside the quiet hours, so it checks the 30-day boundary itself. Two
 cases were added: a start on the last valid day, and a warning on the autumn
 clock change. `ok`, 27 top-level tests in `internal/domain`.
+
+## 2026-12-22: `kronos check`, Windows PC (owner's machine), run by the agent
+
+**Change verified:** the `kronos check` command (OD-031) in
+`internal/check`, and loaders that report every mistake at once, on branch
+`feat/step-1-check-command`.
+
+**Environment:** Windows 11, Go 1.27.5, Docker Desktop with `postgres:17.12`
+and `eclipse-mosquitto:2.0.22`. **Boundary:** the command and loader tests
+read real files from a temporary folder, with an injected clock.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 ./internal/domain ./internal/config ./internal/check` with stubs (commit `88c021a`) | `FAIL`: all 9 new tests; `TestCollectionScheduleUpcoming` in 2 of its 3 cases, because the stub's empty answer is right for the third |
+| GREEN | `go test -count=1 ./...` | `ok` for all seven packages; 95 top-level tests |
+| Real command | `go build`, then `kronos check` with the example files | prints 5 collections, the moved one on Thursday 2027-01-07; exit 0 |
+| Real command | the same with a wrong `due_time` and weekday | both mistakes listed; exit 1 |
+| Real command | `kronos chek` | `usage: kronos [check]`; exit 2 |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+**Not verified:** the owner's real calendar against the municipal table
+(FR-008), an owner action with this command.
