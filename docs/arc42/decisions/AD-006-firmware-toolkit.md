@@ -1,7 +1,7 @@
 # AD-006: Firmware toolkit for Step 1
 
 - Decision status: accepted
-- Implementation status: planned
+- Implementation status: partial
 - Date: 2026-11-15
 - Owner / decision authority: project owner
 - Decide by: not applicable (accepted 2026-11-15)
@@ -57,4 +57,6 @@ chose code practice. Wi-Fi and MQTT reconnect, long-press detection, and TLS
 
 ## Implementation and evidence
 
-None.
+The project and the logic without hardware exist, tested on the computer
+([increment 1.6 record](../../roadmap/records/step-1/increment-1.6-firmware.md)).
+Nothing runs on the ESP32 yet.

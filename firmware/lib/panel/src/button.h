@@ -28,13 +28,17 @@ class Button {
   void Cancel();
 
  private:
-  enum class State { kIgnored, kReleased, kHeld };
+  enum class State {
+    kIgnored,  // held, but nothing more to report until it is released
+    kReleased,
+    kHeld,
+  };
 
   // A button held at power-on, or stuck, must not report anything.
   State state_ = State::kIgnored;
-  bool level_ = true;          // the debounced level
-  bool changing_ = false;      // the raw level differs from level_
-  uint32_t changed_at_ms_ = 0; // since when it differs
+  bool level_ = true;           // the debounced level
+  bool changing_ = false;       // the raw level differs from level_
+  uint32_t changed_at_ms_ = 0;  // since when it differs
   uint32_t held_since_ms_ = 0;
 };
 

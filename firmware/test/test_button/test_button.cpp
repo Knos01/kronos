@@ -44,8 +44,9 @@ void test_long_press_is_reported_at_two_seconds_and_not_on_release() {
   Button button;
   uint32_t now = 0;
   Hold(button, false, 100, now);
-  ExpectNothing(Hold(button, true, 1990, now));
-  ExpectOnly(Press::kLong, Hold(button, true, 5000, now));
+  ExpectNothing(Hold(button, true, 2000, now));  // the last read is 1999 ms after the first
+  ExpectOnly(Press::kLong, Hold(button, true, 1, now));
+  ExpectNothing(Hold(button, true, 5000, now));
   ExpectNothing(Hold(button, false, 500, now));
 }
 
@@ -53,7 +54,7 @@ void test_press_just_under_two_seconds_is_short() {
   Button button;
   uint32_t now = 0;
   Hold(button, false, 100, now);
-  ExpectNothing(Hold(button, true, 1999, now));
+  ExpectNothing(Hold(button, true, 2000, now));
   ExpectOnly(Press::kShort, Hold(button, false, 100, now));
 }
 
@@ -61,12 +62,12 @@ void test_bouncing_contacts_are_one_press() {
   Button button;
   uint32_t now = 0;
   Hold(button, false, 100, now);
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 20; i++) {
     ExpectNothing(Hold(button, true, 3, now));
     ExpectNothing(Hold(button, false, 3, now));
   }
   ExpectNothing(Hold(button, true, 200, now));
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 20; i++) {
     ExpectNothing(Hold(button, false, 3, now));
     ExpectNothing(Hold(button, true, 3, now));
   }
