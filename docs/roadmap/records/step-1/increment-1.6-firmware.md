@@ -35,3 +35,39 @@ mutant that survived before. `ok`, 159 top-level tests. The reviewer also ran
 the migration up, down and up again on PostgreSQL 17.12 with existing rows, and
 tried `infra/mosquitto/config/acl` on a throwaway Mosquitto 2.0.22 with made-up
 logins: the panel could publish `undo` and the backend received it.
+
+## 2026-12-22: backend status, Windows PC (owner's machine), run by the agent
+
+**Change verified:** `home/device/backend/status` says whether the backend is
+running (OD-029), on branch `feat/step-1-backend-status`.
+
+**Environment:** as above. **Boundary:** the subscriber against real Mosquitto
+2.0.22, through a TCP relay that the test cuts and restores; a test client as
+the panel.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 -run Status ./internal/mqtt` (commit "test: expect the backend to publish whether it is running") | `FAIL`: both new tests, `no status within 10 s, want "online"` |
+| GREEN | `go test -count=1 -p 2 ./...` | `ok` for all nine packages; 161 top-level tests |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+Covered: `online` after the start; `offline` after a clean stop and after a cut
+connection; `online` again after the reconnect; each both for a connected panel
+and for one that connects later.
+
+**Access list**, on two throwaway Mosquitto 2.0.22 with made-up logins, driven
+with `mosquitto_pub` and `mosquitto_sub`: with the new
+`infra/mosquitto/config/acl` the panel and the backend read `online`, and a
+status published by the panel was dropped. With the old file the backend's
+login and publish looked successful, but nobody received the status.
+
+After the agent review: a start that gave up, or a stop soon after a reconnect,
+could leave `online` on the broker, because the connect handler published it
+after `offline`. A test holds back the broker's answer to the subscription: it
+failed in 8 of 8 runs before the fix and passed in 12 of 12 after it. A second
+new test checks that `online` waits for the subscription. `ok`, 163 top-level
+tests. The reviewer measured `offline` 46 seconds after a connection went
+silent, and found that a broker killed together with the backend comes back
+with the old `online` (known limit in the contract).
+
+**Not verified:** the white LED on the real panel.
