@@ -57,12 +57,14 @@ The state and message rules are in the
 1. The fountain stays overdue for days.
 2. The LED stays red. The backend escalates by the accepted policy
    ([OD-008](../open-decisions.md); proposal: one reminder per day while still
-   red, and no reminders between 22:00 and 08:00). It never sends more than the
+   red, and no reminders between 22:00 and 08:00), starting the day after the
+   first message ([OD-034](../open-decisions.md)). It never sends more than the
    bound.
 3. For trash, a missed collection is not "made up". The proposal: after the
    collection day passes, the task moves on to the next collection
    ([OD-005](../open-decisions.md)). It records the miss in the logs but does
-   not keep the LED red for a collection that is already gone.
+   not keep the LED red for a collection that is already gone. A collection
+   task gets its first message only, no daily reminders (OD-034).
 - **Outcome:** the LED stays red until the task is completed or rolls over, and
   there is no notification flood.
 
