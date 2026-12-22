@@ -154,7 +154,7 @@ Run the tests from `firmware/`, one of the two ways:
 
 | Needs | Command | Expected result |
 | --- | --- | --- |
-| Docker | `docker run --rm -v "${PWD}:/src:ro" python:3.12-bookworm sh -c "pip install -q platformio==6.2.0 && cp -r /src /fw && cd /fw && pio test -e native"` | `17 test cases: 17 succeeded` |
+| Docker | `docker run --rm -v "${PWD}:/src:ro" python:3.12-bookworm sh -c "pip install -q platformio==6.2.0 && cp -r /src /fw && cd /fw && pio test -e native"` | `20 test cases: 20 succeeded` |
 | PlatformIO and a C++ compiler (`g++`) | `pio test -e native` | the same |
 
 **Verified 2026-12-23:** the Docker command, in Windows PowerShell. The second

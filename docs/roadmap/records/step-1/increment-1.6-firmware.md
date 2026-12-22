@@ -96,4 +96,13 @@ broker, but presses count while only the backend is stopped.
 Ten mutants: nine fail the tests. The tenth, a button that starts as released,
 behaves the same, because its level starts as pressed.
 
+After the agent review: `Cancel` did not stop a press still in its first 30
+milliseconds, so a tap after a blocked main loop could read as a long press and
+undo a completion. The new test failed before the fix ("Expected 0 Was 1") and
+passes after it. Tests were also added for the exact debounce time, the clock
+wrap during it, and for colours that differ. 20 of 20 pass, and ten mutants of
+the corrected code all fail. The reviewer compiled the logic for the ESP32
+(`espressif32@6.12.0`, Arduino core 2.0.17) without warnings; it did not run on
+a device.
+
 **Not verified:** anything on the real panel.
