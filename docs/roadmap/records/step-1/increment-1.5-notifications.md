@@ -300,4 +300,8 @@ fake store and publisher, on the simulated clock of `testing/synctest`.
 | GREEN | `go test -count=1 -p 2 ./...` | `ok` for all nine packages; 144 top-level tests |
 | Format and vet | `gofmt -l .`, `go vet ./...` | no output |
 
-**Not verified:** a real PostgreSQL that hangs.
+After the agent review: a test that a shutdown ends a hung read at once and
+logs nothing; it passed at once, because the behaviour existed. `ok`, 145
+top-level tests. The reviewer also paused a real PostgreSQL 17.12 container:
+the read of the task list ended after 10.0 seconds with
+`state_refresh_failed`, and the refresh after it worked.

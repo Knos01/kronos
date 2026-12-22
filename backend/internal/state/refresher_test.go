@@ -431,7 +431,7 @@ func TestRefreshAllGivesUpOnAReadThatHangs(t *testing.T) {
 				start := time.Now()
 				r.refresher.RefreshAll(ctx, r.publisher)
 				if elapsed := time.Since(start); elapsed > time.Minute {
-					t.Errorf("RefreshAll took %v, want at most the interval of the loop", elapsed)
+					t.Errorf("RefreshAll took %v, want about readTimeout for one hung read", elapsed)
 				}
 				assertPublished(t, r.publisher.take(), tt.want...)
 				if !strings.Contains(r.logs.String(), `"msg":"state_refresh_failed"`) {
@@ -458,4 +458,29 @@ func TestSlowPublishesDoNotShortenTheReads(t *testing.T) {
 		r.refresher.RefreshAll(context.Background(), r.publisher)
 		assertPublished(t, r.publisher.take(), "fountain=up_to_date", "litter=up_to_date")
 	})
+}
+
+// A shutdown during a read that hangs returns at once, not after the limit,
+// and is no failure to report.
+func TestAShutdownEndsAReadThatHangs(t *testing.T) {
+	for _, hang := range []string{"tasks", "fountain"} {
+		t.Run(hang, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				r := newRefresherUnderTest(t)
+				r.store.tasks = r.store.tasks[:1]
+				r.store.hang = hang
+				ctx, cancel := context.WithCancel(context.Background())
+				time.AfterFunc(time.Second, cancel)
+				start := time.Now()
+				r.refresher.RefreshAll(ctx, r.publisher)
+				if elapsed := time.Since(start); elapsed != time.Second {
+					t.Errorf("RefreshAll returned after %v, want at the shutdown, after 1s", elapsed)
+				}
+				assertPublished(t, r.publisher.take())
+				if r.logs.Len() != 0 {
+					t.Errorf("logs = %s, want none", r.logs)
+				}
+			})
+		})
+	}
 }

@@ -39,7 +39,8 @@ const noState domain.TaskState = ""
 const changeBuffer = 16
 
 // readTimeout bounds each database read of a refresh. It is not one limit for
-// the whole refresh, because slow publishes would use it up.
+// the whole refresh, because slow publishes would use it up. If every read
+// hangs, a refresh takes this long for each task, and completions wait for it.
 const readTimeout = 10 * time.Second
 
 // Refresher recomputes and publishes task states. RefreshAll and Run must
