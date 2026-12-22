@@ -13,6 +13,9 @@ const SourcePanel = "panel"
 // (task state and MQTT contract).
 const DefaultDuplicateWindow = 60 * time.Second
 
+// DefaultUndoWindow is how long a completion can be undone (FR-021).
+const DefaultUndoWindow = 10 * time.Minute
+
 // ErrUnknownTask means a completion names a task that does not exist. The
 // task state and MQTT contract rejects such a done event and persists nothing.
 var ErrUnknownTask = errors.New("unknown task")
@@ -26,14 +29,16 @@ type Completion struct {
 
 // CompletionPolicy makes completion idempotent (FR-014): a done event that
 // arrives within DuplicateWindow of the latest effective completion, such as
-// a double press or a QoS 1 redelivery, is a duplicate.
+// a double press or a QoS 1 redelivery, is a duplicate. A completion can be
+// undone while it is younger than UndoWindow (FR-021).
 type CompletionPolicy struct {
 	DuplicateWindow time.Duration
+	UndoWindow      time.Duration
 }
 
-// NewCompletionPolicy returns a policy with the default 60-second window.
+// NewCompletionPolicy returns a policy with the default windows.
 func NewCompletionPolicy() CompletionPolicy {
-	return CompletionPolicy{DuplicateWindow: DefaultDuplicateWindow}
+	return CompletionPolicy{DuplicateWindow: DefaultDuplicateWindow, UndoWindow: DefaultUndoWindow}
 }
 
 // IsDuplicate reports whether next only repeats latest, the latest effective
@@ -44,4 +49,10 @@ func (p CompletionPolicy) IsDuplicate(latest *Completion, next Completion) bool 
 		return false
 	}
 	return next.CompletedAt.Sub(latest.CompletedAt) < p.DuplicateWindow
+}
+
+// CanUndo reports whether an undo at now cancels latest, the latest effective
+// completion of the task (nil if there is none).
+func (p CompletionPolicy) CanUndo(latest *Completion, now time.Time) bool {
+	return latest != nil && now.Sub(latest.CompletedAt) < p.UndoWindow
 }

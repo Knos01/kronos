@@ -161,12 +161,17 @@ func writeTasksFile(t *testing.T, content string) string {
 
 func publishDone(t *testing.T, taskID string) {
 	t.Helper()
+	publishEvent(t, taskID, "done")
+}
+
+func publishEvent(t *testing.T, taskID, event string) {
+	t.Helper()
 	panel := paho.NewClient(paho.NewClientOptions().AddBroker(testBrokerURL).SetClientID("test-panel"))
 	if token := panel.Connect(); !token.WaitTimeout(5*time.Second) || token.Error() != nil {
 		t.Fatalf("panel connect: %v", token.Error())
 	}
 	defer panel.Disconnect(250)
-	topic := "home/task/" + taskID + "/done"
+	topic := "home/task/" + taskID + "/" + event
 	if token := panel.Publish(topic, 1, false, []byte{}); !token.WaitTimeout(5*time.Second) || token.Error() != nil {
 		t.Fatalf("panel publish %s: %v", topic, token.Error())
 	}
@@ -447,5 +452,43 @@ tasks:
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("run did not stop within 10 s")
+	}
+}
+
+// J-010: a press by mistake turns an overdue task green, and the undo brings
+// the red back at once, not at the next periodic refresh.
+func TestBackendUndoesAMistakenPress(t *testing.T) {
+	start := time.Date(2022, time.January, 20, 11, 0, 0, 0, time.UTC)
+	var elapsed atomic.Int64
+	now := func() time.Time { return start.Add(time.Duration(elapsed.Load())) }
+	settings := config.Config{DatabaseURL: testDatabaseURL, MQTTBroker: testBrokerURL, TasksFile: writeTasksFile(t, `
+tasks:
+  - id: undo-test
+    name: Water the garden
+    schedule: interval
+    interval: 24h
+    yellow_threshold: 1h
+`)}
+	logs := &logRecorder{}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stopped := make(chan error, 1)
+	go func() { stopped <- run(ctx, slog.New(slog.NewJSONHandler(logs, nil)), settings, services{now: now}) }()
+	logged := func(event string) func() bool {
+		return func() bool { return slices.Contains(logs.events(t), event) }
+	}
+	waitFor(t, "backend_ready", logged("backend_ready"))
+	elapsed.Store(int64(48 * time.Hour))
+	publishEvent(t, "undo-test", "done")
+	waitFor(t, "the stored completion", logged("done_event_received"))
+	if got := retainedState(t, "undo-test"); got != "up_to_date" {
+		t.Errorf("state after the press = %q, want up_to_date", got)
+	}
+	publishEvent(t, "undo-test", "undo")
+	waitFor(t, "the undo", logged("undo_event_applied"))
+	waitFor(t, "the red state", func() bool { return retainedState(t, "undo-test") == "overdue" })
+	cancel()
+	if err := <-stopped; err != nil {
+		t.Errorf("run: %v", err)
 	}
 }

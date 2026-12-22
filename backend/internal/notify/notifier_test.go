@@ -474,3 +474,22 @@ func TestTickLogsAReadThatHangsButNotAShutdown(t *testing.T) {
 		}
 	})
 }
+
+// FR-021: an undone completion brings back the same red period, so the first
+// message is not repeated, and the reminders go on.
+func TestAnUndoneCompletionDoesNotAnnounceTheTaskAgain(t *testing.T) {
+	f := newFixture(t)
+	f.store.tasks = f.store.tasks[2:3]
+	if got := f.tick("2027-01-05 15:00"); len(got) != 1 {
+		t.Fatalf("messages when the task turns red = %q, want one", got)
+	}
+	f.complete("fountain", "2027-01-05 16:00")
+	f.tick("2027-01-05 16:01")
+	delete(f.store.latest, "fountain") // the undo
+	if got := f.tick("2027-01-05 16:05"); len(got) != 0 {
+		t.Errorf("messages after the undo = %q, want none", got)
+	}
+	if got := f.tick("2027-01-06 19:00"); len(got) != 1 {
+		t.Errorf("messages the next evening = %q, want the reminder", got)
+	}
+}

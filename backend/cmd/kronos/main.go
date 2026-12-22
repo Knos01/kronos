@@ -1,6 +1,6 @@
 // Command kronos is the Kronos backend. It reads its settings and task file,
-// brings the database schema up to date, stores the done events that panels
-// publish over MQTT, keeps each task's retained state on the broker current,
+// brings the database schema up to date, stores or undoes the completions
+// that panels report over MQTT, keeps each task's retained state on the broker current,
 // and tells the household on Telegram about red tasks and a calendar that ends
 // soon (AD-017).
 //
@@ -134,7 +134,8 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config, servi
 	}
 
 	states := state.NewRefresher(db, db, calendar, services.now, logger)
-	handler := mqtt.NewDoneHandler(db, services.now, logger, states.TaskChanged)
+	done := mqtt.NewDoneHandler(db, services.now, logger, states.TaskChanged)
+	undo := mqtt.NewUndoHandler(db, services.now, logger, states.TaskChanged)
 	// The subscriber gets a context that the shutdown signal does not cancel.
 	// On Ctrl+C or SIGTERM ctx is cancelled before Close at the end of run;
 	// an event handled in between would fail its database calls, yet Paho
@@ -147,7 +148,7 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config, servi
 		// The broker may have lost the retained states while the
 		// connection was down.
 		OnReconnect: states.Reconnected,
-	}, handler.Handle, logger)
+	}, mqtt.HandleEvents(done.Handle, undo.Handle), logger)
 	if err != nil {
 		return fmt.Errorf("start MQTT subscriber: %w", err)
 	}

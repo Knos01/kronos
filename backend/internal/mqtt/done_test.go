@@ -21,6 +21,9 @@ type fakeCompletions struct {
 	saved     []domain.Completion
 	readCalls int
 	failRead  error
+
+	cancelledAt []time.Time // when CancelCompletion was called
+	failCancel  error
 }
 
 func (f *fakeCompletions) LatestCompletion(_ context.Context, taskID string) (*domain.Completion, error) {

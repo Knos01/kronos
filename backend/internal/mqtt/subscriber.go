@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -39,20 +40,20 @@ type Config struct {
 	OnReconnect func()
 }
 
-// HandleFunc processes one done event, given its topic.
+// HandleFunc processes one done or undo event, given its topic.
 type HandleFunc func(ctx context.Context, topic string)
 
-// Subscriber receives done events from the broker.
+// Subscriber receives done and undo events from the broker.
 type Subscriber struct {
 	client paho.Client
 }
 
-// Start connects to the broker and subscribes to the done events of every
-// task. Events are handled one at a time in arrival order, which also
+// Start connects to the broker and subscribes to the done and undo events of
+// every task. Events are handled one at a time in arrival order, which also
 // serializes the completions of each task.
 //
 // The session is persistent: while the backend is offline the broker queues
-// QoS 1 done events, and delivers them in order when it reconnects.
+// QoS 1 events, and delivers them in order when it reconnects.
 //
 // ctx must outlive the subscriber: each event is handled with a context
 // derived from it, so cancelling ctx makes all later handling fail. Pass a
@@ -61,9 +62,13 @@ type Subscriber struct {
 func Start(ctx context.Context, config Config, handle HandleFunc, logger *slog.Logger) (*Subscriber, error) {
 	onMessage := func(_ paho.Client, message paho.Message) {
 		if message.Retained() {
-			// A done is an event, never a state: a retained one would
-			// complete the task again on every reconnect.
-			logger.Warn("done_event_rejected", "reason", "retained", "topic", message.Topic())
+			// An event is never a state: a retained one would be applied
+			// again on every reconnect.
+			event := "done_event_rejected"
+			if strings.HasSuffix(message.Topic(), undoSuffix) {
+				event = "undo_event_rejected"
+			}
+			logger.Warn(event, "reason", "retained", "topic", message.Topic())
 			return
 		}
 		handleCtx, cancel := context.WithTimeout(ctx, handleTimeout)
@@ -91,7 +96,7 @@ func Start(ctx context.Context, config Config, handle HandleFunc, logger *slog.L
 		// below is renewed; they have no route yet and come here.
 		SetDefaultPublishHandler(onMessage).
 		SetOnConnectHandler(func(client paho.Client) {
-			token := client.Subscribe(DoneTopicFilter, atLeastOnce, onMessage)
+			token := client.SubscribeMultiple(map[string]byte{DoneTopicFilter: atLeastOnce, UndoTopicFilter: atLeastOnce}, onMessage)
 			token.Wait()
 			if err := token.Error(); err != nil {
 				logger.Error("mqtt_subscribe_failed", "error", err)
@@ -125,17 +130,17 @@ func Start(ctx context.Context, config Config, handle HandleFunc, logger *slog.L
 	case err := <-subscribed:
 		if err != nil {
 			client.Disconnect(0)
-			return nil, fmt.Errorf("subscribe to %s: %w", DoneTopicFilter, err)
+			return nil, fmt.Errorf("subscribe to done and undo events: %w", err)
 		}
 	case <-time.After(connectTimeout):
 		client.Disconnect(0)
-		return nil, errors.New("subscribe to done events: timed out")
+		return nil, errors.New("subscribe to done and undo events: timed out")
 	}
 	return &Subscriber{client: client}, nil
 }
 
 // Close disconnects without unsubscribing, so the broker keeps the session
-// and queues the done events that arrive until the next start.
+// and queues the events that arrive until the next start.
 func (s *Subscriber) Close() {
 	const quiesceMillis = 250 // time to finish the work in progress
 	s.client.Disconnect(quiesceMillis)

@@ -7,7 +7,7 @@
   details the owner may settle while coding.
 - Authority: project owner
 - Related requirements / journeys / ADRs: FR-003–FR-016, FR-021; J-001–J-010; AD-001, AD-003, AD-009, AD-011
-- Implementation / conformance evidence: partial, in the [increment 1.3 record](../roadmap/records/step-1/increment-1.3-domain.md). The `done` topic format, the persistent QoS 1 session and the retained-message filter are tested against real Mosquitto; the duplicate window and the unknown task in handler tests with a fake store and in store tests against real PostgreSQL. One end-to-end test runs the whole backend against both: a panel press becomes one stored completion and an immediate second press is a duplicate. No QoS 1 redelivery over the broker is exercised. The retained `state` of every task is published at start-up, after each stored completion, on a one-minute tick and in full after each MQTT reconnect (2026-12-20): the refresher is tested with a fake store, publisher and clock, and `PublishState`, the start-up publish and the reconnect report against real Mosquitto; calendar tasks follow the collection calendar ([increment 1.4 record](../roadmap/records/step-1/increment-1.4-calendar.md)); the `state` of a collection task whose calendar has ended is cleared (2026-12-22, same record), against real Mosquitto; clearing a deleted interval task's `state`, `undo` and the firmware are not implemented yet.
+- Implementation / conformance evidence: partial, in the [increment 1.3 record](../roadmap/records/step-1/increment-1.3-domain.md). The `done` topic format, the persistent QoS 1 session and the retained-message filter are tested against real Mosquitto; the duplicate window and the unknown task in handler tests with a fake store and in store tests against real PostgreSQL. One end-to-end test runs the whole backend against both: a panel press becomes one stored completion and an immediate second press is a duplicate. No QoS 1 redelivery over the broker is exercised. The retained `state` of every task is published at start-up, after each stored completion, on a one-minute tick and in full after each MQTT reconnect (2026-12-20): the refresher is tested with a fake store, publisher and clock, and `PublishState`, the start-up publish and the reconnect report against real Mosquitto; calendar tasks follow the collection calendar ([increment 1.4 record](../roadmap/records/step-1/increment-1.4-calendar.md)); the `state` of a collection task whose calendar has ended is cleared (2026-12-22, same record), against real Mosquitto; `undo` is applied by the backend (2026-12-22, [increment 1.6 record](../roadmap/records/step-1/increment-1.6-firmware.md)), tested against real PostgreSQL and Mosquitto with a test client as the panel; clearing a deleted interval task's `state` and the firmware are not implemented yet.
 
 ## Purpose and boundary
 
@@ -67,10 +67,21 @@ time rules are in [AD-009](../arc42/decisions/AD-009-derived-state-and-time.md).
   latest effective completion is recorded as a duplicate or only logged. It has
   no state or notification effect.
 - **Unknown task ID or malformed topic:** rejected and logged as `done_event_rejected`. Nothing is persisted.
+- **Undo:** a retained or malformed `undo` is rejected and logged as
+  `undo_event_rejected`; an unknown task has nothing to undo, so its `undo` is
+  ignored. The cancelled completion no longer counts for the duplicate window,
+  so a press right after an undo is a new completion. An undo brings back the
+  earlier red period: its first message is not sent again. A repeated `undo`
+  cancels the completion before, if that one is also less than 10 minutes old.
 - **Backend offline:** the backend uses a persistent session with QoS 1
-  subscriptions, so the broker queues `done` events. On reconnect they are
+  subscriptions, so the broker queues `done` and `undo` events. On reconnect they are
   processed in arrival order with their **receive** time. Their real press time
   is earlier, which is an accepted limitation, since devices send no timestamps.
+  Events queued together therefore look simultaneous. A real press, a later
+  press by mistake and its `undo` in the same outage leave no completion: the
+  second press counts as a duplicate, and the `undo` cancels the first. The
+  task shows its earlier colour, and one more press corrects it. For the same
+  reason the 10-minute limit of a queued `undo` counts from the receive times.
 - **Device offline ([OD-010](../open-decisions.md), resolved):** no offline
   queue; presses are ignored and the LEDs show a distinct disconnected pattern.
   On reconnect the device subscribes to `home/task/+/state` and gets the retained values.

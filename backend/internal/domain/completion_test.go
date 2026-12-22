@@ -47,3 +47,22 @@ func TestCompletionPolicyUsesTheConfiguredWindow(t *testing.T) {
 		t.Error("a press 10 s later is a duplicate with a 5 s window, want recorded")
 	}
 }
+
+// FR-021: only a completion less than 10 minutes old can be undone.
+func TestCompletionPolicyCanUndo(t *testing.T) {
+	done := time.Date(2027, 1, 10, 9, 0, 0, 0, time.UTC)
+	policy := NewCompletionPolicy()
+	if policy.CanUndo(nil, done) {
+		t.Error("CanUndo without a completion = true, want false")
+	}
+	for age, want := range map[time.Duration]bool{
+		0:                  true,
+		10*time.Minute - 1: true,
+		10 * time.Minute:   false,
+		24 * time.Hour:     false,
+	} {
+		if got := policy.CanUndo(&Completion{CompletedAt: done}, done.Add(age)); got != want {
+			t.Errorf("CanUndo after %v = %v, want %v", age, got, want)
+		}
+	}
+}

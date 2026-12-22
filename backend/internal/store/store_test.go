@@ -286,3 +286,57 @@ func TestTasksReadsEveryTaskInIDOrder(t *testing.T) {
 		}
 	}
 }
+
+// FR-021: an undone completion no longer counts, but stays in the table.
+func TestCancelCompletionRestoresTheOneBefore(t *testing.T) {
+	store := openStore(t)
+	ctx := context.Background()
+	first := completionAt(t, "fountain", "2027-01-10T09:00:00.123456789Z")
+	mistake := completionAt(t, "fountain", "2027-01-10T10:00:00.987654321Z")
+	for _, completion := range []domain.Completion{first, mistake} {
+		if err := store.SaveCompletion(ctx, completion); err != nil {
+			t.Fatal(err)
+		}
+	}
+	at := first.CompletedAt.Add(64 * time.Minute)
+	for _, want := range []*domain.Completion{&first, nil} { // cancel both, the latest first
+		latest, err := store.LatestCompletion(ctx, "fountain")
+		if err != nil || latest == nil {
+			t.Fatalf("LatestCompletion = %v, %v", latest, err)
+		}
+		if err := store.CancelCompletion(ctx, *latest, at); err != nil {
+			t.Fatalf("CancelCompletion: %v", err)
+		}
+		if err := store.CancelCompletion(ctx, *latest, at); err == nil {
+			t.Error("a second CancelCompletion of the same completion succeeded, want an error")
+		}
+		latest, err = store.LatestCompletion(ctx, "fountain")
+		if err != nil || (latest == nil) != (want == nil) || want != nil && !latest.CompletedAt.Equal(want.CompletedAt.Truncate(time.Microsecond)) {
+			t.Errorf("LatestCompletion after the undo = %v, %v; want %v", latest, err, want)
+		}
+	}
+	var kept int
+	err := store.pool.QueryRow(ctx, "SELECT count(*) FROM completion WHERE cancelled_at = $1", at.Truncate(time.Microsecond)).Scan(&kept)
+	if err != nil || kept != 2 {
+		t.Errorf("cancelled completions kept = %d, %v; want 2", kept, err)
+	}
+}
+
+// Two tasks done at the same instant: only the undone one is cancelled.
+func TestCancelCompletionLeavesOtherTasksAlone(t *testing.T) {
+	store := openStore(t)
+	ctx := context.Background()
+	fountain := completionAt(t, "fountain", "2027-01-10T09:00:00Z")
+	trash := completionAt(t, "trash", "2027-01-10T09:00:00Z")
+	for _, completion := range []domain.Completion{fountain, trash} {
+		if err := store.SaveCompletion(ctx, completion); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.CancelCompletion(ctx, fountain, fountain.CompletedAt.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if latest, err := store.LatestCompletion(ctx, "trash"); err != nil || latest == nil {
+		t.Errorf("LatestCompletion of the other task = %v, %v; want its completion", latest, err)
+	}
+}

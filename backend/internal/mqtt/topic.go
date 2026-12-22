@@ -6,18 +6,30 @@ import (
 	"github.com/Knos01/kronos/backend/internal/domain"
 )
 
-// DoneTopicFilter matches the done events of every task.
-const DoneTopicFilter = "home/task/+/done"
+// DoneTopicFilter and UndoTopicFilter match the events of every task.
+const (
+	DoneTopicFilter = "home/task/+" + doneSuffix
+	UndoTopicFilter = "home/task/+" + undoSuffix
+)
+
+const (
+	taskPrefix = "home/task/"
+	doneSuffix = "/done"
+	undoSuffix = "/undo"
+)
 
 // TaskIDFromDoneTopic returns the task ID in a topic of the form
 // home/task/{id}/done, and false if the topic has any other form.
-func TaskIDFromDoneTopic(topic string) (string, bool) {
-	levels := strings.Split(topic, "/")
-	if len(levels) != 4 || levels[0] != "home" || levels[1] != "task" || levels[3] != "done" {
+func TaskIDFromDoneTopic(topic string) (string, bool) { return taskID(topic, doneSuffix) }
+
+// TaskIDFromUndoTopic does the same for home/task/{id}/undo.
+func TaskIDFromUndoTopic(topic string) (string, bool) { return taskID(topic, undoSuffix) }
+
+func taskID(topic, suffix string) (string, bool) {
+	rest, hasPrefix := strings.CutPrefix(topic, taskPrefix)
+	id, hasSuffix := strings.CutSuffix(rest, suffix)
+	if !hasPrefix || !hasSuffix || !domain.ValidTaskID(id) {
 		return "", false
 	}
-	if !domain.ValidTaskID(levels[2]) {
-		return "", false
-	}
-	return levels[2], true
+	return id, true
 }
