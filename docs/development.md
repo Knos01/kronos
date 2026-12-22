@@ -81,7 +81,7 @@ Step-by-step setup for each development machine
 
 - [Windows setup](setup/windows.md)
 - [macOS setup](setup/macos.md)
-- [Telegram bot setup](setup/telegram.md), on either machine
+- [Telegram bot setup](setup/telegram.md), written for PowerShell on Windows; the macOS commands are not written yet
 
 Both cover the same tools in the same order: Git and GitHub CLI, Docker
 Desktop, the local services, Go, PlatformIO, and later Terraform and the

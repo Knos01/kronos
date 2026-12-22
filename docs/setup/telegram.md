@@ -6,7 +6,7 @@ OD-008). Agents never create the bot or handle its token.
 **Status:** written on 2026-12-22, not run yet. If a step shows something
 else, note the command and what you saw, without the token.
 
-You need Telegram on a phone or computer, and PowerShell. The bot token works
+You need Telegram on a phone or computer, and PowerShell on Windows. The bot token works
 like a password: whoever has it can write as the bot. It goes only into
 environment variables, never into a file in the repository, a pull request or
 a chat.
@@ -20,11 +20,17 @@ a chat.
    bot's username. Bots do not see ordinary group messages, but they see
    commands, and the next step needs one.
 4. **Load the token without showing it.** In PowerShell, run this, then paste
-   the token and press Enter:
+   the token (right-click if Ctrl+V does nothing) and press Enter. Nothing
+   appears while you paste:
 
    ```powershell
    $env:KRONOS_TELEGRAM_TOKEN = [Net.NetworkCredential]::new('', (Read-Host 'Token' -AsSecureString)).Password
+   $env:KRONOS_TELEGRAM_TOKEN.Length
    ```
+
+   The second line prints the number of characters, the same as in the token
+   from BotFather (usually about 46). If it prints 0 or 1, the paste did not
+   work: run both lines again.
 
 5. **Find the group's ID:**
 

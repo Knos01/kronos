@@ -44,13 +44,10 @@ func (b *Bot) Send(ctx context.Context, text string) error {
 	}
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-	response, err := http.DefaultClient.Do(request)
+	// The transport, not an http.Client: a client follows redirects, which
+	// would pass the token on to another server, and its errors quote the URL.
+	response, err := http.DefaultTransport.RoundTrip(request)
 	if err != nil {
-		// A url.Error quotes the URL too; only its cause is safe to report.
-		var urlError *url.Error
-		if errors.As(err, &urlError) {
-			err = urlError.Err
-		}
 		return fmt.Errorf("send Telegram message: %w", err)
 	}
 	defer response.Body.Close()
@@ -62,7 +59,7 @@ func (b *Bot) Send(ctx context.Context, text string) error {
 	if err := json.NewDecoder(io.LimitReader(response.Body, maxAnswer)).Decode(&answer); err != nil {
 		return fmt.Errorf("send Telegram message: unreadable answer with status %d", response.StatusCode)
 	}
-	if !answer.OK {
+	if !answer.OK || response.StatusCode != http.StatusOK {
 		return fmt.Errorf("send Telegram message: status %d: %s", response.StatusCode, answer.Description)
 	}
 	return nil

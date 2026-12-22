@@ -226,3 +226,12 @@ the reminder.
 
 **Not verified:** the real bot and chat (an owner action,
 [Telegram bot setup](../../../setup/telegram.md)).
+
+After the agent review of the Telegram bot: `Send` followed redirects, which
+could pass the token to another server, put it in a logged error, or count a
+redirect as a delivery. It now never follows one. RED (commit "test: expect
+Telegram redirects to be refused…"): the 3 redirect cases fail. New tests for
+the wiring (the settings reach the bot, the log says when notifications are
+off, the shutdown waits for a message being sent) passed at once, because the
+behaviour existed; the last one fails without the wait. GREEN: `go test
+-count=1 -p 2 ./...`, `ok` for all nine packages, 125 top-level tests.
