@@ -50,7 +50,7 @@ version of this contract.
 | any | effective completion | valid task, not a duplicate | `up_to_date` | 1) insert completion (transaction) 2) recompute 3) publish retained `state` 4) log `done_event_received` |
 | `up_to_date` | clock reaches due time − yellow threshold | — | `due_soon` | publish retained `state`; no notification |
 | `due_soon` or `up_to_date` | clock reaches due time | — | `overdue` | publish retained `state`; insert a notification-log row; send Telegram; mark it sent |
-| `overdue` | 19:00 daily reminder (OD-008) | still overdue; not in quiet hours 22:00–08:00; at most one per task per day | `overdue` | reminder notification (logged as above) |
+| `overdue` (interval task) | 19:00 daily reminder (OD-008, OD-034) | still overdue; not in quiet hours 22:00–08:00; at most one per task per day, none on the day of the first message | `overdue` | reminder notification (logged as above) |
 | `overdue` (calendar task) | collection day ended | OD-005 rule | next cycle's state | publish retained `state`; log the missed collection |
 | any | effective `undo` | latest effective completion is less than 10 minutes old | recomputed state | 1) mark that completion cancelled (transaction) 2) recompute 3) publish retained `state` if changed 4) log `undo_event_applied`. A notification already sent is not withdrawn. |
 | any | `undo` without an eligible completion | none less than 10 minutes old | unchanged | log `undo_event_ignored`; nothing persisted |
