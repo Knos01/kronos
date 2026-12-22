@@ -106,6 +106,18 @@ func TestUndoRejectsAMalformedTopic(t *testing.T) {
 	h.assertEvents(t, logEvent{Msg: "undo_event_rejected", Reason: "malformed_topic"})
 }
 
+// A retained undo would cancel a new completion on every reconnect.
+func TestSubscriberIgnoresARetainedUndo(t *testing.T) {
+	publish(t, "home/task/retained-by-mistake/undo", true, "pressed")
+	t.Cleanup(func() { publish(t, "home/task/retained-by-mistake/undo", true, "") })
+
+	subscriber, topics := startSubscriber(t, newClientID("retained-undo"))
+	defer subscriber.Close()
+	publishAsPanel(t, "home/task/fountain/undo")
+
+	expectTopic(t, topics, "home/task/fountain/undo")
+}
+
 func TestUndoLogsAStoreFailure(t *testing.T) {
 	for _, failing := range []string{"read", "cancel"} {
 		t.Run(failing, func(t *testing.T) {

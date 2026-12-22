@@ -134,7 +134,8 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config, servi
 	}
 
 	states := state.NewRefresher(db, db, calendar, services.now, logger)
-	handler := mqtt.NewDoneHandler(db, services.now, logger, states.TaskChanged)
+	done := mqtt.NewDoneHandler(db, services.now, logger, states.TaskChanged)
+	undo := mqtt.NewUndoHandler(db, services.now, logger, states.TaskChanged)
 	// The subscriber gets a context that the shutdown signal does not cancel.
 	// On Ctrl+C or SIGTERM ctx is cancelled before Close at the end of run;
 	// an event handled in between would fail its database calls, yet Paho
@@ -147,7 +148,7 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config, servi
 		// The broker may have lost the retained states while the
 		// connection was down.
 		OnReconnect: states.Reconnected,
-	}, handler.Handle, logger)
+	}, mqtt.HandleEvents(done.Handle, undo.Handle), logger)
 	if err != nil {
 		return fmt.Errorf("start MQTT subscriber: %w", err)
 	}

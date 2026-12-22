@@ -68,15 +68,13 @@ func (s *Store) Close() {
 	s.pool.Close()
 }
 
-// LatestCompletion returns the most recent completion of the task, in UTC, or
-// nil if the task was never done. Step 1 has no undo yet, so every stored
-// completion is effective; the undo pull request adds a cancelled marker and
-// filters on it here (task state and MQTT contract, OD-019).
+// LatestCompletion returns the most recent effective completion of the task,
+// in UTC, or nil if there is none. Undone completions do not count (FR-021).
 func (s *Store) LatestCompletion(ctx context.Context, taskID string) (*domain.Completion, error) {
 	const query = `
 		SELECT task_id, completed_at, source
 		FROM completion
-		WHERE task_id = $1
+		WHERE task_id = $1 AND cancelled_at IS NULL
 		ORDER BY completed_at DESC
 		LIMIT 1`
 
@@ -118,8 +116,19 @@ func (s *Store) SaveCompletion(ctx context.Context, completion domain.Completion
 	return nil
 }
 
-// CancelCompletion is a stub.
+// CancelCompletion marks a completion that LatestCompletion returned as undone
+// at at. The row stays. It fails if there is no such effective completion.
 func (s *Store) CancelCompletion(ctx context.Context, completion domain.Completion, at time.Time) error {
+	const statement = `
+		UPDATE completion SET cancelled_at = $3
+		WHERE task_id = $1 AND completed_at = $2 AND cancelled_at IS NULL`
+	tag, err := s.pool.Exec(ctx, statement, completion.TaskID, utc(completion.CompletedAt), utc(at))
+	if err != nil {
+		return fmt.Errorf("cancel completion of %q: %w", completion.TaskID, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("cancel completion of %q: no effective completion at %s", completion.TaskID, completion.CompletedAt)
+	}
 	return nil
 }
 
