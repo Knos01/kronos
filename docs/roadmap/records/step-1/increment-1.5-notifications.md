@@ -159,3 +159,31 @@ is named `(no id)`. Against the reviewed code, 2 of the 3 new loader and
 domain tests fail; the third pins the existing order of dates and moves. The
 usage message has a test too. `go test -count=1 -p 2 ./...`: `ok` for all
 seven packages, 99 top-level tests.
+
+## 2026-12-22: the notifier, Windows PC (owner's machine), run by the agent
+
+**Change verified:** `internal/notify` (one grouped message, OD-032; retry
+with backoff, J-003), no reminders for collection tasks (OD-034),
+`domain.DueTime` and `HouseholdPolicy`, on branch `feat/step-1-notifier`.
+Nothing starts the notifier yet.
+
+**Environment:** Windows 11, Go 1.27.5, Docker Desktop. **Boundary:** the
+notifier with an in-memory log, a fake sender and an injected clock; the log
+itself has its own tests against real PostgreSQL.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 ./internal/domain ./internal/notify` with stubs (commit "test: expect grouped, logged and retried notifications…") | `FAIL`: all 12 new tests. The case "the task was done" passes, because the stub sends nothing |
+| GREEN | `go test -count=1 ./...` | `ok` for all seven packages; 98 top-level tests |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+Covered: one message on red, in the log before the send; collections, newly
+red and still red tasks in one message; a collection announced as today or
+tomorrow; 7 attempts in one hour of failures; an undelivered first message
+sent after a restart and after the quiet hours; nothing for a task done in
+the meantime or a reminder of an earlier day; no repeat when only the
+delivery mark fails; the mark written during a shutdown; one unreadable task
+does not stop the others.
+
+**Not verified:** a real Telegram message; the running backend (next pull
+request).
