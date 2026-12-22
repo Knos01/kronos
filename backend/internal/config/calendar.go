@@ -88,6 +88,13 @@ func (f calendarFile) toCalendar(calendarTasks []string) (domain.Calendar, error
 		problems = append(problems, fmt.Errorf("valid_until: %w", untilErr))
 	}
 
+	validPeriod := fromErr == nil && untilErr == nil
+	// Dates written YYYY-MM-DD sort like the days they name.
+	if validPeriod && validUntil.String() < validFrom.String() {
+		problems = append(problems, fmt.Errorf("valid_until %s is before valid_from %s", validUntil, validFrom))
+		validPeriod = false
+	}
+
 	for _, taskID := range slices.Sorted(maps.Keys(f.Collections)) {
 		if !slices.Contains(calendarTasks, taskID) {
 			problems = append(problems, fmt.Errorf("collection %q is not a calendar task in the task file", taskID))
@@ -101,12 +108,20 @@ func (f calendarFile) toCalendar(calendarTasks []string) (domain.Calendar, error
 			continue
 		}
 		rules, err := entry.toRules(validFrom, validUntil)
+		if validPeriod {
+			err = errors.Join(err, rules.CheckDates())
+		}
+		// Moves only make sense against the right collection days, so they
+		// are checked last, and the message says when they were not.
+		if (err != nil || !validPeriod) && len(rules.Moves) > 0 {
+			err = errors.Join(err, errors.New("moves not checked yet: fix the other mistakes first"))
+		}
 		if err != nil {
 			problems = append(problems, prefixEach(taskID, err))
 			continue
 		}
-		if fromErr != nil || untilErr != nil {
-			continue // the days cannot be computed without the validity period
+		if !validPeriod {
+			continue // already reported; the days cannot be computed
 		}
 		days, err := rules.Days()
 		if err != nil {
@@ -121,29 +136,35 @@ func (f calendarFile) toCalendar(calendarTasks []string) (domain.Calendar, error
 	return calendar, nil
 }
 
-// toRules converts one collection. The error joins every mistake.
+// toRules converts one collection. The error joins every mistake; the rules
+// then hold what could be read.
 func (e collectionEntry) toRules(validFrom, validUntil domain.Date) (domain.CollectionRules, error) {
 	rules := domain.CollectionRules{ValidFrom: validFrom, ValidUntil: validUntil}
 	var problems []error
-	date := func(field, value string) domain.Date {
+	date := func(field, value string) (domain.Date, bool) {
 		day, err := domain.ParseDate(value)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("%s: %w", field, err))
 		}
-		return day
+		return day, err == nil
 	}
 	for _, name := range e.Weekdays {
 		weekday, ok := weekdays[strings.ToLower(name)]
 		if !ok {
 			problems = append(problems, fmt.Errorf("weekday %q must be one of monday ... sunday", name))
+			continue
 		}
 		rules.Weekdays = append(rules.Weekdays, weekday)
 	}
 	for _, value := range e.Dates {
-		rules.Dates = append(rules.Dates, date("dates", value))
+		if day, ok := date("dates", value); ok {
+			rules.Dates = append(rules.Dates, day)
+		}
 	}
 	for _, move := range e.Moves {
-		rules.Moves = append(rules.Moves, domain.Move{From: date("moves: from", move.From), To: date("moves: to", move.To)})
+		from, _ := date("moves: from", move.From)
+		to, _ := date("moves: to", move.To)
+		rules.Moves = append(rules.Moves, domain.Move{From: from, To: to})
 	}
 	return rules, errors.Join(problems...)
 }

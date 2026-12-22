@@ -285,3 +285,12 @@ func TestRunFailsFastOnAnInvalidTasksFile(t *testing.T) {
 		t.Errorf("run = %v, want an error about the task file", err)
 	}
 }
+
+func TestAnUnknownArgumentPrintsTheUsage(t *testing.T) {
+	for _, arguments := range [][]string{{"chek"}, {"check", "now"}} {
+		var stdout, stderr bytes.Buffer
+		if code := execute(arguments, &stdout, &stderr); code != 2 || !strings.Contains(stderr.String(), "usage: kronos [check]") {
+			t.Errorf("execute(%q) = %d with %q, want 2 and the usage", arguments, code, stderr.String())
+		}
+	}
+}

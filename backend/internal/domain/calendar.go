@@ -84,18 +84,14 @@ func (r CollectionRules) Days() ([]Date, error) {
 			days[day] = true
 		}
 	}
-	var problems []error
+	// A move from a rejected date would be reported as a second mistake.
+	if err := r.CheckDates(); err != nil {
+		return nil, err
+	}
 	for _, day := range r.Dates {
-		if !r.valid(day) {
-			problems = append(problems, fmt.Errorf("%s is outside the validity period", day))
-			continue
-		}
 		days[day] = true
 	}
-	// A move from a rejected date would be reported as a second mistake.
-	if len(problems) > 0 {
-		return nil, errors.Join(problems...)
-	}
+	var problems []error
 	targets := map[Date]bool{}
 	for _, move := range r.Moves {
 		targets[move.To] = true
@@ -143,6 +139,17 @@ func (r CollectionRules) Days() ([]Date, error) {
 	}
 	slices.SortFunc(sorted, func(a, b Date) int { return a.midnightUTC().Compare(b.midnightUTC()) })
 	return sorted, nil
+}
+
+// CheckDates reports every explicit date outside the validity period.
+func (r CollectionRules) CheckDates() error {
+	var problems []error
+	for _, day := range r.Dates {
+		if !r.valid(day) {
+			problems = append(problems, fmt.Errorf("%s is outside the validity period", day))
+		}
+	}
+	return errors.Join(problems...)
 }
 
 func (r CollectionRules) valid(day Date) bool {

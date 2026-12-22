@@ -208,3 +208,18 @@ tasks:
 		}
 	}
 }
+
+func TestLoadTasksNamesTasksWithoutAnID(t *testing.T) {
+	path := writeFile(t, "tasks:\n  - schedule: weekly\n    yellow_threshold: 1h\n  - name: Litter\n    schedule: interval\n    interval: 24h\n    yellow_threshold: 1h\n")
+	_, err := LoadTasks(path)
+	if err == nil {
+		t.Fatal("LoadTasks succeeded, want an error")
+	}
+	want := `task 1: id "" must use only a-z, 0-9 and -
+task 1: (no id): name is missing
+task 1: (no id): schedule "weekly" must be interval or calendar
+task 2: id "" must use only a-z, 0-9 and -`
+	if got := strings.ReplaceAll(err.Error(), "task file "+path+", ", ""); got != want {
+		t.Errorf("error:\n%s\nwant:\n%s", got, want)
+	}
+}

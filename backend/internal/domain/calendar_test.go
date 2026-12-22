@@ -257,3 +257,18 @@ func TestCollectionScheduleUpcoming(t *testing.T) {
 		})
 	}
 }
+
+// Every bad date is reported, and the moves are left for when the dates are
+// right: here the move starts from a rejected date.
+func TestCollectionRulesReportsBadDatesBeforeMoves(t *testing.T) {
+	rules := CollectionRules{
+		ValidFrom:  Date{2027, time.January, 1},
+		ValidUntil: Date{2027, time.January, 31},
+		Dates:      []Date{{2027, time.February, 2}, {2027, time.February, 9}},
+		Moves:      []Move{{From: Date{2027, time.February, 2}, To: Date{2027, time.January, 7}}},
+	}
+	_, err := rules.Days()
+	if err == nil || !strings.Contains(err.Error(), "2027-02-02 is outside") || !strings.Contains(err.Error(), "2027-02-09 is outside") || strings.Contains(err.Error(), "move") {
+		t.Errorf("Days = %v, want both dates and no move", err)
+	}
+}

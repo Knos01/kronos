@@ -150,3 +150,12 @@ read real files from a temporary folder, with an injected clock.
 
 **Not verified:** the owner's real calendar against the municipal table
 (FR-008), an owner action with this command.
+
+After the agent review of `kronos check`: a weekday, a date and a move
+mistake in one collection needed three runs to show. Weekday and date
+mistakes are now listed together, and a line says when the moves were not
+checked. A reversed validity period is listed once, and a task without an ID
+is named `(no id)`. Against the reviewed code, 2 of the 3 new loader and
+domain tests fail; the third pins the existing order of dates and moves. The
+usage message has a test too. `go test -count=1 -p 2 ./...`: `ok` for all
+seven packages, 99 top-level tests.

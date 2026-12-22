@@ -10,6 +10,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -31,23 +32,31 @@ import (
 const stateRefreshInterval = time.Minute
 
 func main() {
-	switch arguments := os.Args[1:]; {
+	os.Exit(execute(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+// execute runs the command that arguments name and returns the exit code. An
+// unknown argument is refused, so a typo never starts the backend.
+func execute(arguments []string, stdout, stderr io.Writer) int {
+	switch {
 	case len(arguments) == 0:
-		runBackend()
+		return runBackend(stdout)
 	case len(arguments) == 1 && arguments[0] == "check":
-		if err := check.Run(os.Getenv, os.Stdout, time.Now()); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
+		if err := check.Run(os.Getenv, stdout, time.Now()); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
 		}
+		return 0
 	default:
-		fmt.Fprintln(os.Stderr, "usage: kronos [check]")
-		os.Exit(2)
+		fmt.Fprintln(stderr, "usage: kronos [check]")
+		return 2
 	}
 }
 
-// runBackend runs the backend until it is told to stop.
-func runBackend() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+// runBackend runs the backend until it is told to stop, and returns the exit
+// code.
+func runBackend(stdout io.Writer) int {
+	logger := slog.New(slog.NewJSONHandler(stdout, nil))
 
 	// Stop on Ctrl+C locally and on SIGTERM from a service manager or container.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -59,8 +68,9 @@ func runBackend() {
 	}
 	if err != nil {
 		logger.Error("backend_failed", "error", err)
-		os.Exit(1)
+		return 1
 	}
+	return 0
 }
 
 // run holds the backend's lifetime: it returns when ctx is cancelled, or

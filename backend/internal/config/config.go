@@ -83,7 +83,7 @@ func LoadTasks(path string) ([]domain.Task, error) {
 		if err != nil {
 			problems = append(problems, prefixEach(fmt.Sprintf("task file %s, task %d", path, i+1), err))
 		}
-		if seen[entry.ID] {
+		if entry.ID != "" && seen[entry.ID] {
 			problems = append(problems, fmt.Errorf("task file %s: duplicate task ID %q", path, entry.ID))
 		}
 		seen[entry.ID] = true
@@ -112,38 +112,42 @@ func prefixEach(prefix string, err error) error {
 // toTask checks one entry and converts it. The error joins every mistake.
 func (e taskEntry) toTask() (domain.Task, error) {
 	var problems []error
+	name := e.ID // names the task in the messages
+	if name == "" {
+		name = "(no id)"
+	}
 	if !domain.ValidTaskID(e.ID) {
 		problems = append(problems, fmt.Errorf("id %q must use only a-z, 0-9 and -", e.ID))
 	}
 	task := domain.Task{ID: e.ID, Name: strings.TrimSpace(e.Name), Schedule: domain.Schedule(e.Schedule)}
 	if task.Name == "" {
-		problems = append(problems, fmt.Errorf("%s: name is missing", e.ID))
+		problems = append(problems, fmt.Errorf("%s: name is missing", name))
 	}
 
 	switch task.Schedule {
 	case domain.ScheduleInterval:
 		interval, err := positiveDuration(e.Interval)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("%s: interval: %w", e.ID, err))
+			problems = append(problems, fmt.Errorf("%s: interval: %w", name, err))
 		}
 		task.Interval = interval
 	case domain.ScheduleCalendar:
 		if e.Interval != "" {
-			problems = append(problems, fmt.Errorf("%s: a calendar task has no interval", e.ID))
+			problems = append(problems, fmt.Errorf("%s: a calendar task has no interval", name))
 		}
 	default:
-		problems = append(problems, fmt.Errorf("%s: schedule %q must be interval or calendar", e.ID, e.Schedule))
+		problems = append(problems, fmt.Errorf("%s: schedule %q must be interval or calendar", name, e.Schedule))
 	}
 
 	threshold, err := positiveDuration(e.YellowThreshold)
 	if err != nil {
-		problems = append(problems, fmt.Errorf("%s: yellow_threshold: %w", e.ID, err))
+		problems = append(problems, fmt.Errorf("%s: yellow_threshold: %w", name, err))
 	}
 	task.YellowThreshold = threshold
 	// Otherwise the task would turn yellow as soon as it is done. An interval
 	// of zero was already reported above.
 	if task.Interval > 0 && threshold >= task.Interval {
-		problems = append(problems, fmt.Errorf("%s: yellow_threshold %s must be shorter than the interval %s", e.ID, e.YellowThreshold, e.Interval))
+		problems = append(problems, fmt.Errorf("%s: yellow_threshold %s must be shorter than the interval %s", name, e.YellowThreshold, e.Interval))
 	}
 	return task, errors.Join(problems...)
 }
