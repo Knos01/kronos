@@ -1,5 +1,5 @@
-// Package notify tells the household about red tasks. It asks the
-// notification policy what is owed, writes it to the notification log, and
+// Package notify tells the household about red tasks and about a collection
+// calendar that ends soon. It asks the notification policy what is owed and
 // sends everything due at the same time as one message (OD-008, OD-032).
 package notify
 
@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"slices"
 	"time"
 
@@ -27,6 +28,8 @@ type Log interface {
 	MarkDelivered(ctx context.Context, n domain.Notification, at time.Time) error
 	Undelivered(ctx context.Context) ([]domain.Notification, error)
 
+	// Renewal warnings are recorded only after the send: the policy owes
+	// one until it is recorded, so nothing needs to be found again.
 	RecordRenewal(ctx context.Context, notice domain.RenewalNotice, sentAt time.Time) error
 	SentRenewals(ctx context.Context, validUntil domain.Date) ([]domain.RenewalNotice, error)
 }
@@ -51,7 +54,8 @@ const (
 	maxRetry   = 15 * time.Minute
 )
 
-// Notifier sends the notifications owed about red tasks. Its methods must not
+// Notifier sends the notifications owed about red tasks and the calendar
+// renewal warnings (FR-060). Its methods must not
 // run at the same time.
 type Notifier struct {
 	tasks    Tasks
@@ -64,14 +68,18 @@ type Notifier struct {
 
 	// unmarked holds messages that were sent but could not be marked
 	// delivered, so they are not sent again while the backend runs.
-	unmarked  []domain.Notification
+	unmarked []domain.Notification
+	// unrecorded does the same for renewal warnings, with their send time.
+	unrecorded map[domain.RenewalNotice]time.Time
+
 	retryWait time.Duration // zero after a successful delivery
 	retryAt   time.Time
 }
 
 // NewNotifier returns a notifier; nothing is sent before Run or Tick.
 func NewNotifier(tasks Tasks, log Log, sender Sender, calendar domain.Calendar, policy domain.NotificationPolicy, now func() time.Time, logger *slog.Logger) *Notifier {
-	return &Notifier{tasks: tasks, log: log, sender: sender, calendar: calendar, policy: policy, now: now, logger: logger}
+	return &Notifier{tasks: tasks, log: log, sender: sender, calendar: calendar, policy: policy, now: now, logger: logger,
+		unrecorded: map[domain.RenewalNotice]time.Time{}}
 }
 
 // Run calls Tick at once and then at every interval, until ctx is cancelled.
@@ -92,6 +100,7 @@ func (n *Notifier) Run(ctx context.Context, every time.Duration) {
 // sent by a later Tick, as long as it still holds.
 func (n *Notifier) Tick(ctx context.Context) {
 	n.markDelivered(ctx, n.unmarked)
+	n.recordRenewals(ctx)
 	now := n.now()
 	if n.policy.Quiet(now) || now.Before(n.retryAt) {
 		return
@@ -103,13 +112,14 @@ func (n *Notifier) Tick(ctx context.Context) {
 		n.logFailure(ctx, "notification_check_failed", "", err)
 		return
 	}
-	if len(alerts) == 0 {
+	renewals := n.owedRenewals(checkCtx, now)
+	if len(alerts) == 0 && len(renewals) == 0 {
 		return
 	}
 
 	sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
 	defer cancel()
-	if err := n.sender.Send(sendCtx, message(alerts)); err != nil {
+	if err := n.sender.Send(sendCtx, message(alerts, renewals, domain.DateAt(now, n.policy.Location))); err != nil {
 		n.retryWait = min(max(2*n.retryWait, firstRetry), maxRetry)
 		n.retryAt = now.Add(n.retryWait)
 		n.logFailure(ctx, "notification_send_failed", "", err)
@@ -126,6 +136,11 @@ func (n *Notifier) Tick(ctx context.Context) {
 		n.logger.Info("notification_sent", "task_id", alert.task.ID, "group", string(alert.group))
 	}
 	n.markDelivered(ctx, append(n.unmarked, sent...))
+	for _, notice := range renewals {
+		n.unrecorded[notice] = sentAt
+		n.logger.Info("renewal_warning_sent", "valid_until", notice.ValidUntil.String(), "days_before", notice.DaysBefore)
+	}
+	n.recordRenewals(ctx)
 }
 
 // owed returns an alert for each task the household must hear about now, in
@@ -196,6 +211,37 @@ func (n *Notifier) owedFor(ctx context.Context, task domain.Task, undelivered []
 		}
 	}
 	return due, notifications, nil
+}
+
+// owedRenewals returns the renewal warnings to send now. If the sent ones
+// cannot be read, it logs the failure and returns none, so that red tasks are
+// still announced.
+func (n *Notifier) owedRenewals(ctx context.Context, now time.Time) []domain.RenewalNotice {
+	validUntil, ok := n.calendar.ValidUntil()
+	if !ok {
+		return nil
+	}
+	sent, err := n.log.SentRenewals(ctx, validUntil)
+	if err != nil {
+		n.logFailure(ctx, "renewal_check_failed", "", err)
+		return nil
+	}
+	return n.policy.RenewalOwed(validUntil, now, slices.AppendSeq(sent, maps.Keys(n.unrecorded)))
+}
+
+// recordRenewals records the warnings sent, and keeps those it could not
+// record for the next Tick. Like markDelivered, it also runs while the
+// backend is stopping.
+func (n *Notifier) recordRenewals(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), markTimeout)
+	defer cancel()
+	for notice, sentAt := range n.unrecorded {
+		if err := n.log.RecordRenewal(ctx, notice, sentAt); err != nil {
+			n.logger.Error("renewal_record_failed", "days_before", notice.DaysBefore, "error", err)
+			continue
+		}
+		delete(n.unrecorded, notice)
+	}
 }
 
 // markDelivered marks sent messages in the log with their delivery time, and

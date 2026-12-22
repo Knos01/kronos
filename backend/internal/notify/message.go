@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -46,9 +47,10 @@ func (n *Notifier) groupOf(task domain.Task, due time.Time, notifications []doma
 	return stillOverdue
 }
 
-// message writes one text for all alerts, grouped under headings, with the
-// task names from the task file (FR-055).
-func message(alerts []alert) string {
+// message writes one text for everything owed: the alerts, grouped under
+// headings, with the task names from the task file (FR-055), then the renewal
+// warnings.
+func message(alerts []alert, renewals []domain.RenewalNotice, today domain.Date) string {
 	var paragraphs []string
 	for _, group := range groupOrder {
 		var lines []string
@@ -61,5 +63,22 @@ func message(alerts []alert) string {
 			paragraphs = append(paragraphs, string(group)+":\n"+strings.Join(lines, "\n"))
 		}
 	}
+	for _, notice := range renewals {
+		paragraphs = append(paragraphs, renewalWarning(notice.ValidUntil, today))
+	}
 	return strings.Join(paragraphs, "\n\n")
+}
+
+// renewalWarning counts the days really left, because a warning can be late.
+func renewalWarning(validUntil, today domain.Date) string {
+	var when string
+	switch days := today.DaysUntil(validUntil); days {
+	case 0:
+		when = "today"
+	case 1:
+		when = "tomorrow"
+	default:
+		when = fmt.Sprintf("in %d days", days)
+	}
+	return fmt.Sprintf("The collection calendar ends %s (last valid day %s). Load the next one.", when, validUntil)
 }

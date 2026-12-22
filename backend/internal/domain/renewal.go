@@ -40,9 +40,3 @@ func (p NotificationPolicy) RenewalOwed(validUntil Date, now time.Time, sent []R
 	}
 	return nil
 }
-
-// ValidUntil is a stub.
-func (c Calendar) ValidUntil() (Date, bool) { return Date{}, false }
-
-// DaysUntil is a stub.
-func (d Date) DaysUntil(other Date) int { return 0 }
