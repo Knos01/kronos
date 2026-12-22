@@ -197,3 +197,6 @@ limit on the database reads, the real send time in the log, and tests for
 `Run`, the retry wait after a success, and messages sent while earlier ones
 are unmarked. GREEN: `go test -count=1 -p 2 ./...`, `ok` for all seven
 packages, 102 top-level tests.
+Round 2 of the review found that a database read that ran out of time left no
+log line. It is now logged as `notification_check_failed`; the new test
+failed first with an empty log.
