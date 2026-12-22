@@ -49,6 +49,11 @@ func (d Date) Weekday() time.Weekday { return d.midnightUTC().Weekday() }
 
 func (d Date) addDays(days int) Date { return dateOf(d.midnightUTC().AddDate(0, 0, days)) }
 
+// DaysUntil returns how many days after d other is.
+func (d Date) DaysUntil(other Date) int {
+	return int(other.midnightUTC().Sub(d.midnightUTC()) / (24 * time.Hour))
+}
+
 func (d Date) before(other Date) bool { return d.midnightUTC().Before(other.midnightUTC()) }
 
 // at is the instant when the wall clock in location shows clock on this day.
@@ -161,6 +166,20 @@ func (r CollectionRules) valid(day Date) bool {
 
 // Calendar holds the collection schedule of each calendar task, by task ID.
 type Calendar map[string]CollectionSchedule
+
+// ValidUntil returns the last valid day of the calendar (FR-060): the
+// earliest one, if its schedules differ. It returns false for a calendar
+// without schedules.
+func (c Calendar) ValidUntil() (Date, bool) {
+	var earliest Date
+	found := false
+	for _, schedule := range c {
+		if !found || schedule.ValidUntil.before(earliest) {
+			earliest, found = schedule.ValidUntil, true
+		}
+	}
+	return earliest, found
+}
 
 // ClockTime is a wall-clock time of day.
 type ClockTime struct{ Hour, Minute int }

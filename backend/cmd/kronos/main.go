@@ -1,7 +1,8 @@
 // Command kronos is the Kronos backend. It reads its settings and task file,
 // brings the database schema up to date, stores the done events that panels
 // publish over MQTT, keeps each task's retained state on the broker current,
-// and tells the household about red tasks on Telegram (AD-017).
+// and tells the household on Telegram about red tasks and a calendar that ends
+// soon (AD-017).
 //
 // `kronos check` only checks the task file and the collection calendar, and
 // prints the next collections (OD-031).

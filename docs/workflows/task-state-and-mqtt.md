@@ -87,6 +87,11 @@ time rules are in [AD-009](../arc42/decisions/AD-009-derived-state-and-time.md).
   send is retried after 1 minute, then after twice as long each time, up to 15
   minutes, while the task is still red and outside the quiet hours. A send that
   timed out or was cut off by a shutdown may have arrived, so it can come twice.
+- **Calendar renewal warning (FR-060):** sent 30 and 7 days before the
+  calendar's last valid day, from 08:00, in the same message as anything else
+  owed then. It is recorded only after the send, and is owed until then, so a
+  crash in between, or a restart while the record keeps failing, means a resend. A backend that was down on the day sends
+  only the latest warning reached, with the days really left.
 - **Concurrency:** a single backend instance. Completion handling and the
   scheduler serialize per task (for example a per-task mutex or a single
   coroutine actor, proposal).
