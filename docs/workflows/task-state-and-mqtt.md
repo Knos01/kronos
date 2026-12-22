@@ -78,6 +78,10 @@ time rules are in [AD-009](../arc42/decisions/AD-009-derived-state-and-time.md).
   a press shorter than 2 seconds, and `undo` once a press reaches 2 seconds, so
   a long press never also counts as a completion (FR-021).
 - **Task deleted:** the backend publishes an empty retained payload to clear `state`.
+- **Calendar ended ([OD-033](../open-decisions.md)):** after the calendar's
+  last valid day a collection task has no state. The backend clears its `state`
+  in the same way. A device that receives an empty `state`, or none after it
+  subscribes, shows the task as unknown, never as the last colour.
 - **Notification delivery:** at-least-once. A log row is written before the
   send. A crash before it is marked sent means one resend on restart. A failed
   send is retried after 1 minute, then after twice as long each time, up to 15

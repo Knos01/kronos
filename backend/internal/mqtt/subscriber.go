@@ -148,8 +148,19 @@ const publishTimeout = 10 * time.Second
 // and with QoS 1, so a panel that connects later still gets it. It waits for
 // the broker's acknowledgement.
 func (s *Subscriber) PublishState(taskID string, state domain.TaskState) error {
+	return s.publishRetained(taskID, []byte(state))
+}
+
+// ClearState removes the task's retained state from the broker by publishing
+// an empty retained payload, so panels show the task as unknown (OD-033). It
+// waits for the broker's acknowledgement.
+func (s *Subscriber) ClearState(taskID string) error {
+	return s.publishRetained(taskID, []byte{})
+}
+
+func (s *Subscriber) publishRetained(taskID string, payload []byte) error {
 	topic := "home/task/" + taskID + "/state"
-	token := s.client.Publish(topic, atLeastOnce, true, []byte(state))
+	token := s.client.Publish(topic, atLeastOnce, true, payload)
 	if !token.WaitTimeout(publishTimeout) {
 		return fmt.Errorf("publish %s: timed out", topic)
 	}
@@ -158,6 +169,3 @@ func (s *Subscriber) PublishState(taskID string, state domain.TaskState) error {
 	}
 	return nil
 }
-
-// ClearState removes the task's retained state from the broker.
-func (s *Subscriber) ClearState(taskID string) error { return nil }
