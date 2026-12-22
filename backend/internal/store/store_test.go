@@ -321,3 +321,22 @@ func TestCancelCompletionRestoresTheOneBefore(t *testing.T) {
 		t.Errorf("cancelled completions kept = %d, %v; want 2", kept, err)
 	}
 }
+
+// Two tasks done at the same instant: only the undone one is cancelled.
+func TestCancelCompletionLeavesOtherTasksAlone(t *testing.T) {
+	store := openStore(t)
+	ctx := context.Background()
+	fountain := completionAt(t, "fountain", "2027-01-10T09:00:00Z")
+	trash := completionAt(t, "trash", "2027-01-10T09:00:00Z")
+	for _, completion := range []domain.Completion{fountain, trash} {
+		if err := store.SaveCompletion(ctx, completion); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.CancelCompletion(ctx, fountain, fountain.CompletedAt.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if latest, err := store.LatestCompletion(ctx, "trash"); err != nil || latest == nil {
+		t.Errorf("LatestCompletion of the other task = %v, %v; want its completion", latest, err)
+	}
+}

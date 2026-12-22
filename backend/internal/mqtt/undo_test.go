@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -111,11 +112,36 @@ func TestSubscriberIgnoresARetainedUndo(t *testing.T) {
 	publish(t, "home/task/retained-by-mistake/undo", true, "pressed")
 	t.Cleanup(func() { publish(t, "home/task/retained-by-mistake/undo", true, "") })
 
-	subscriber, topics := startSubscriber(t, newClientID("retained-undo"))
-	defer subscriber.Close()
+	logs := &bytes.Buffer{}
+	topics := make(chan string, 10)
+	subscriber, err := Start(context.Background(), Config{BrokerURL: testBrokerURL, ClientID: newClientID("retained-undo")},
+		func(_ context.Context, topic string) { topics <- topic }, slog.New(slog.NewJSONHandler(logs, nil)))
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
 	publishAsPanel(t, "home/task/fountain/undo")
 
 	expectTopic(t, topics, "home/task/fountain/undo")
+	subscriber.Close() // nothing writes to the log after this
+	if !strings.Contains(logs.String(), `"msg":"undo_event_rejected","reason":"retained"`) {
+		t.Errorf("logs = %s, want undo_event_rejected", logs)
+	}
+}
+
+// Like a done, an undo waits at the broker while the backend is offline, and
+// the two arrive in order.
+func TestSubscriberGetsAnUndoQueuedWhileItWasOffline(t *testing.T) {
+	clientID := newClientID("restart-undo")
+	first, _ := startSubscriber(t, clientID)
+	first.Close()
+
+	publishAsPanel(t, "home/task/trash/done")
+	publishAsPanel(t, "home/task/trash/undo")
+
+	restarted, topics := startSubscriber(t, clientID)
+	defer restarted.Close()
+	expectTopic(t, topics, "home/task/trash/done")
+	expectTopic(t, topics, "home/task/trash/undo")
 }
 
 func TestUndoLogsAStoreFailure(t *testing.T) {

@@ -26,5 +26,12 @@ after an undo; retained and malformed events refused; a failed read or write
 logged; no second first message for the restored red period. End to end: a
 press turns an overdue task green, and the undo turns it red at once.
 
-**Not verified:** a long press on the real panel; the broker permissions for
-`undo`, which `infra/mosquitto/config/acl` already lists, with real logins.
+**Not verified:** a long press on the real panel.
+
+After the agent review: tests for an `undo` queued while the backend is
+offline, for the log line of a retained one, and for two tasks done at the same
+instant; they passed at once, because the behaviour existed, and each kills a
+mutant that survived before. `ok`, 159 top-level tests. The reviewer also ran
+the migration up, down and up again on PostgreSQL 17.12 with existing rows, and
+tried `infra/mosquitto/config/acl` on a throwaway Mosquitto 2.0.22 with made-up
+logins: the panel could publish `undo` and the backend received it.
