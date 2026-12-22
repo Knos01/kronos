@@ -180,3 +180,46 @@ func TestTheExampleTasksFileLoads(t *testing.T) {
 		t.Errorf("LoadTasks of the example: %v", err)
 	}
 }
+
+func TestLoadTasksReportsEveryMistakeAtOnce(t *testing.T) {
+	_, err := LoadTasks(writeFile(t, `
+tasks:
+  - id: Fountain
+    name: ""
+    schedule: interval
+    interval: 3 days
+    yellow_threshold: soon
+  - id: litter
+    name: Clean the litter box
+    schedule: weekly
+    yellow_threshold: 1h
+  - id: litter
+    name: Clean the litter box again
+    schedule: interval
+    interval: 24h
+    yellow_threshold: 1h
+`))
+	if err == nil {
+		t.Fatal("LoadTasks succeeded, want an error")
+	}
+	for _, want := range []string{`id "Fountain"`, "name is missing", "interval: ", "yellow_threshold: ", `schedule "weekly"`, `duplicate task ID "litter"`} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error does not mention %q:\n%v", want, err)
+		}
+	}
+}
+
+func TestLoadTasksNamesTasksWithoutAnID(t *testing.T) {
+	path := writeFile(t, "tasks:\n  - schedule: weekly\n    yellow_threshold: 1h\n  - name: Litter\n    schedule: interval\n    interval: 24h\n    yellow_threshold: 1h\n")
+	_, err := LoadTasks(path)
+	if err == nil {
+		t.Fatal("LoadTasks succeeded, want an error")
+	}
+	want := `task 1: id "" must use only a-z, 0-9 and -
+task 1: (no id): name is missing
+task 1: (no id): schedule "weekly" must be interval or calendar
+task 2: id "" must use only a-z, 0-9 and -`
+	if got := strings.ReplaceAll(err.Error(), "task file "+path+", ", ""); got != want {
+		t.Errorf("error:\n%s\nwant:\n%s", got, want)
+	}
+}

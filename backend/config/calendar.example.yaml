@@ -1,7 +1,8 @@
 # Example collection calendar for the Kronos backend (FR-008, OD-006). Copy it,
 # fill in the municipal calendar for your zone, and point KRONOS_CALENDAR_FILE
 # at the copy. The real file is private configuration and is never committed
-# (OD-020). The dates below are fictional.
+# (OD-020). The dates below are fictional. Before using a new calendar, run
+# `kronos check` and compare the printed days with the municipal table.
 #
 #   time_zone    the household's time zone; collection times are wall-clock
 #                times there, also across a clock change (AD-009)

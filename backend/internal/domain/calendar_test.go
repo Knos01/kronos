@@ -215,3 +215,60 @@ func TestCollectionScheduleHasNoDueTimeAfterItsLastDay(t *testing.T) {
 		t.Errorf("DueTime after the last collection = %s, want none", due.UTC())
 	}
 }
+
+func TestCollectionRulesReportsEveryBadMove(t *testing.T) {
+	rules := CollectionRules{
+		ValidFrom:  Date{2027, time.January, 1},
+		ValidUntil: Date{2027, time.January, 31},
+		Weekdays:   []time.Weekday{time.Tuesday},
+		Moves: []Move{
+			{From: Date{2027, time.January, 6}, To: Date{2027, time.January, 7}},   // not a collection day
+			{From: Date{2027, time.January, 12}, To: Date{2027, time.January, 19}}, // already one
+			{From: Date{2027, time.January, 26}, To: Date{2027, time.January, 27}}, // fine
+		},
+	}
+	_, err := rules.Days()
+	if err == nil || !strings.Contains(err.Error(), "2027-01-06") || !strings.Contains(err.Error(), "2027-01-12") || strings.Contains(err.Error(), "2027-01-26") {
+		t.Errorf("Days = %v, want both bad moves and not the good one", err)
+	}
+}
+
+func TestCollectionScheduleUpcoming(t *testing.T) {
+	schedule := CollectionSchedule{
+		Days:     []Date{{2027, time.January, 5}, {2027, time.January, 12}, {2027, time.January, 19}},
+		DueAt:    ClockTime{Hour: 19},
+		Location: time.UTC,
+	}
+	tests := []struct {
+		name  string
+		now   time.Time
+		count int
+		want  string
+	}{
+		{"on a collection day, that day is still included", time.Date(2027, 1, 5, 23, 59, 0, 0, time.UTC), 2, "[2027-01-05 2027-01-12]"},
+		{"once the day ends, it starts from the next", time.Date(2027, 1, 6, 0, 0, 0, 0, time.UTC), 5, "[2027-01-12 2027-01-19]"},
+		{"after the last one, none", time.Date(2027, 1, 20, 0, 0, 0, 0, time.UTC), 5, "[]"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := fmt.Sprint(schedule.Upcoming(tt.now, tt.count)); got != tt.want {
+				t.Errorf("Upcoming = %s, want %s", got, tt.want)
+			}
+		})
+	}
+}
+
+// Every bad date is reported, and the moves are left for when the dates are
+// right: here the move starts from a rejected date.
+func TestCollectionRulesReportsBadDatesBeforeMoves(t *testing.T) {
+	rules := CollectionRules{
+		ValidFrom:  Date{2027, time.January, 1},
+		ValidUntil: Date{2027, time.January, 31},
+		Dates:      []Date{{2027, time.February, 2}, {2027, time.February, 9}},
+		Moves:      []Move{{From: Date{2027, time.February, 2}, To: Date{2027, time.January, 7}}},
+	}
+	_, err := rules.Days()
+	if err == nil || !strings.Contains(err.Error(), "2027-02-02 is outside") || !strings.Contains(err.Error(), "2027-02-09 is outside") || strings.Contains(err.Error(), "move") {
+		t.Errorf("Days = %v, want both dates and no move", err)
+	}
+}

@@ -110,6 +110,7 @@ that touches the backend.
 | Build | `go build ./...` | No output; writes `kronos` (`kronos.exe` on Windows) in `backend/`, ignored by git |
 | Tests | `go test ./...` | `ok` for each package with tests |
 | Run locally | `go run ./cmd/kronos` with the variables below | JSON lines `backend_started`, `mqtt_connected`, `backend_ready` (with the task count), and one `state_published` per task; Ctrl+C prints `backend_stopped`. A missing variable prints `backend_failed` naming it, and exit code 1 |
+| Check the task file and calendar | `go run ./cmd/kronos check` with `KRONOS_TASKS_FILE` and `KRONOS_CALENDAR_FILE` set | For each collection task, the next 5 collections with the times it turns yellow and red, and the calendar's last valid day; then `OK: N tasks`. Mistakes are listed all at once, with exit code 1; moves are checked last, and the output says when they were not. Needs no database or broker (OD-031) |
 
 `go test ./...` includes integration tests against real PostgreSQL
 (`internal/store`, testcontainers-go, OD-013). They need Docker running; without

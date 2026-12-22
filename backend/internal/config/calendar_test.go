@@ -111,3 +111,102 @@ func TestTheExampleCalendarFileLoads(t *testing.T) {
 		t.Errorf("LoadCalendar of the example: %v", err)
 	}
 }
+
+func TestLoadCalendarReportsEveryMistakeAtOnce(t *testing.T) {
+	_, err := LoadCalendar(writeFile(t, `
+time_zone: Europe/Atlantis
+due_time: 7pm
+valid_from: 2027-01-01
+valid_until: 2027-01-31
+collections:
+  collect-paper:
+    weekdays: [tusday, friday]
+    dates: [2027-02-30]
+    moves:
+      - from: 2027-01-08
+        to: tomorrow
+  collect-glass:
+    weekdays: [monday]
+  collect-bulky:
+    weekdays: [monday]
+`), calendarTasks())
+	if err == nil {
+		t.Fatal("LoadCalendar succeeded, want an error")
+	}
+	for _, want := range []string{"time_zone", "due_time", "tusday", "2027-02-30", "tomorrow", "collect-bulky", "collect-glass"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error does not mention %q:\n%v", want, err)
+		}
+	}
+}
+
+// calendarErrors returns the lines of the error, without the file name.
+func calendarErrors(t *testing.T, content string) string {
+	t.Helper()
+	path := writeFile(t, content)
+	_, err := LoadCalendar(path, calendarTasks())
+	if err == nil {
+		t.Fatal("LoadCalendar succeeded, want an error")
+	}
+	return strings.ReplaceAll(err.Error(), "calendar file "+path+": ", "")
+}
+
+// Each line says where it belongs, unknown collections come in a fixed
+// order, and moves that were not checked are named as such.
+func TestLoadCalendarListsMistakesLineByLine(t *testing.T) {
+	const header = "time_zone: Europe/Rome\ndue_time: \"19:00\"\n"
+	tests := []struct{ name, content, want string }{
+		{"three kinds in one collection", header + `
+valid_from: 2027-01-01
+valid_until: 2027-01-31
+collections:
+  collect-paper:
+    weekdays: [tusday]
+    dates: [2027-02-02]
+    moves:
+      - from: 2027-01-06
+        to: 2027-01-07
+`, `collect-paper: weekday "tusday" must be one of monday ... sunday
+collect-paper: 2027-02-02 is outside the validity period
+collect-paper: moves not checked yet: fix the other mistakes first`},
+		{"a reversed period, once", header + `
+valid_from: 2027-01-31
+valid_until: 2027-01-01
+collections:
+  collect-paper:
+    dates: [2027-01-05]
+`, "valid_until 2027-01-01 is before valid_from 2027-01-31"},
+		{"an unreadable period", header + `
+valid_from: 2027-01-01
+valid_until: soon
+collections:
+  collect-paper:
+    dates: [2027-01-05]
+    moves:
+      - from: 2027-01-05
+        to: 2027-01-07
+`, `valid_until: date "soon" is not YYYY-MM-DD
+collect-paper: moves not checked yet: fix the other mistakes first`},
+		{"unknown collections", header + `
+valid_from: 2027-01-01
+valid_until: 2027-01-31
+collections:
+  d: {}
+  b: {}
+  c: {}
+  a: {}
+  collect-paper:
+    dates: [2027-01-05]
+`, `collection "a" is not a calendar task in the task file
+collection "b" is not a calendar task in the task file
+collection "c" is not a calendar task in the task file
+collection "d" is not a calendar task in the task file`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := calendarErrors(t, tt.content); got != tt.want {
+				t.Errorf("error:\n%s\nwant:\n%s", got, tt.want)
+			}
+		})
+	}
+}

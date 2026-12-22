@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -40,6 +41,9 @@ func (d Date) midnightUTC() time.Time {
 	return time.Date(d.Year, d.Month, d.Day, 0, 0, 0, 0, time.UTC)
 }
 
+// Weekday is the day of the week.
+func (d Date) Weekday() time.Weekday { return d.midnightUTC().Weekday() }
+
 func (d Date) addDays(days int) Date { return dateOf(d.midnightUTC().AddDate(0, 0, days)) }
 
 func (d Date) before(other Date) bool { return d.midnightUTC().Before(other.midnightUTC()) }
@@ -65,7 +69,8 @@ type CollectionRules struct {
 
 // Days returns the collection days in order, with the moves applied. It
 // rejects rules that contradict themselves, so a mistake in the calendar file
-// stops the backend at start-up instead of producing a wrong reminder. Every
+// stops the backend at start-up instead of producing a wrong reminder. The
+// error lists every bad date, or every bad move once the dates are right. Every
 // move is checked against the days before any move, so the order of the moves
 // never changes the result: a move starts on a regular collection day and
 // lands on a day without one, and no day is moved twice or receives two moves.
@@ -75,16 +80,18 @@ func (r CollectionRules) Days() ([]Date, error) {
 	}
 	days := map[Date]bool{}
 	for day := r.ValidFrom; !r.ValidUntil.before(day); day = day.addDays(1) {
-		if slices.Contains(r.Weekdays, day.midnightUTC().Weekday()) {
+		if slices.Contains(r.Weekdays, day.Weekday()) {
 			days[day] = true
 		}
 	}
+	// A move from a rejected date would be reported as a second mistake.
+	if err := r.CheckDates(); err != nil {
+		return nil, err
+	}
 	for _, day := range r.Dates {
-		if !r.valid(day) {
-			return nil, fmt.Errorf("%s is outside the validity period", day)
-		}
 		days[day] = true
 	}
+	var problems []error
 	targets := map[Date]bool{}
 	for _, move := range r.Moves {
 		targets[move.To] = true
@@ -92,22 +99,30 @@ func (r CollectionRules) Days() ([]Date, error) {
 	movedFrom := map[Date]bool{}
 	movedTo := map[Date]bool{}
 	for _, move := range r.Moves {
+		var problem error
 		switch {
 		case !days[move.From] && targets[move.From] && move.From != move.To:
-			return nil, fmt.Errorf("move from %s: moves cannot be chained", move.From)
+			problem = fmt.Errorf("move from %s: moves cannot be chained", move.From)
 		case !days[move.From]:
-			return nil, fmt.Errorf("move from %s: not a collection day", move.From)
+			problem = fmt.Errorf("move from %s: not a collection day", move.From)
 		case movedFrom[move.From]:
-			return nil, fmt.Errorf("%s is moved twice", move.From)
+			problem = fmt.Errorf("%s is moved twice", move.From)
 		case !r.valid(move.To):
-			return nil, fmt.Errorf("move from %s: %s is outside the validity period", move.From, move.To)
+			problem = fmt.Errorf("move from %s: %s is outside the validity period", move.From, move.To)
 		case days[move.To]:
-			return nil, fmt.Errorf("move from %s: %s is already a collection day", move.From, move.To)
+			problem = fmt.Errorf("move from %s: %s is already a collection day", move.From, move.To)
 		case movedTo[move.To]:
-			return nil, fmt.Errorf("two moves to %s", move.To)
+			problem = fmt.Errorf("two moves to %s", move.To)
+		}
+		if problem != nil {
+			problems = append(problems, problem)
+			continue
 		}
 		movedFrom[move.From] = true
 		movedTo[move.To] = true
+	}
+	if len(problems) > 0 {
+		return nil, errors.Join(problems...)
 	}
 	for day := range movedFrom {
 		delete(days, day)
@@ -124,6 +139,17 @@ func (r CollectionRules) Days() ([]Date, error) {
 	}
 	slices.SortFunc(sorted, func(a, b Date) int { return a.midnightUTC().Compare(b.midnightUTC()) })
 	return sorted, nil
+}
+
+// CheckDates reports every explicit date outside the validity period.
+func (r CollectionRules) CheckDates() error {
+	var problems []error
+	for _, day := range r.Dates {
+		if !r.valid(day) {
+			problems = append(problems, fmt.Errorf("%s is outside the validity period", day))
+		}
+	}
+	return errors.Join(problems...)
 }
 
 func (r CollectionRules) valid(day Date) bool {
@@ -161,7 +187,13 @@ func (s CollectionSchedule) DueTime(latest *Completion, now time.Time) (time.Tim
 	if next >= len(s.Days) {
 		return time.Time{}, false
 	}
-	return s.Days[next].addDays(-1).at(s.DueAt, s.Location), true
+	return s.DueFor(s.Days[next]), true
+}
+
+// DueFor is the due time of the collection on day: DueAt on the evening
+// before.
+func (s CollectionSchedule) DueFor(day Date) time.Time {
+	return day.addDays(-1).at(s.DueAt, s.Location)
 }
 
 // ValidAt reports whether instant falls on or before the calendar's last
@@ -180,4 +212,11 @@ func (s CollectionSchedule) firstNotEndedAt(instant time.Time) int {
 		}
 	}
 	return len(s.Days)
+}
+
+// Upcoming returns up to count collection days that have not ended at now,
+// in order.
+func (s CollectionSchedule) Upcoming(now time.Time, count int) []Date {
+	left := s.Days[s.firstNotEndedAt(now):]
+	return left[:min(count, len(left))]
 }

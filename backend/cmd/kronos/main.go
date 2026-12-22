@@ -2,11 +2,15 @@
 // brings the database schema up to date, stores the done events that panels
 // publish over MQTT, and keeps each task's retained state on the broker
 // current (AD-017). Notifications are added by later pull requests.
+//
+// `kronos check` only checks the task file and the collection calendar, and
+// prints the next collections (OD-031).
 package main
 
 import (
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -16,6 +20,7 @@ import (
 	// time zone files for Europe/Rome.
 	_ "time/tzdata"
 
+	"github.com/Knos01/kronos/backend/internal/check"
 	"github.com/Knos01/kronos/backend/internal/config"
 	"github.com/Knos01/kronos/backend/internal/mqtt"
 	"github.com/Knos01/kronos/backend/internal/state"
@@ -27,7 +32,31 @@ import (
 const stateRefreshInterval = time.Minute
 
 func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	os.Exit(execute(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+// execute runs the command that arguments name and returns the exit code. An
+// unknown argument is refused, so a typo never starts the backend.
+func execute(arguments []string, stdout, stderr io.Writer) int {
+	switch {
+	case len(arguments) == 0:
+		return runBackend(stdout)
+	case len(arguments) == 1 && arguments[0] == "check":
+		if err := check.Run(os.Getenv, stdout, time.Now()); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		return 0
+	default:
+		fmt.Fprintln(stderr, "usage: kronos [check]")
+		return 2
+	}
+}
+
+// runBackend runs the backend until it is told to stop, and returns the exit
+// code.
+func runBackend(stdout io.Writer) int {
+	logger := slog.New(slog.NewJSONHandler(stdout, nil))
 
 	// Stop on Ctrl+C locally and on SIGTERM from a service manager or container.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -39,8 +68,9 @@ func main() {
 	}
 	if err != nil {
 		logger.Error("backend_failed", "error", err)
-		os.Exit(1)
+		return 1
 	}
+	return 0
 }
 
 // run holds the backend's lifetime: it returns when ctx is cancelled, or
