@@ -170,6 +170,8 @@ Records so far (no exit criterion assessed yet):
 - [Increment 1.5 notifications](records/step-1/increment-1.5-notifications.md):
   2026-12-20 to 2026-12-22, from the notification policy to the Telegram bot,
   with the owner's check with the real bot.
+- [Increment 1.6 firmware](records/step-1/increment-1.6-firmware.md): the
+  backend part of the undo (2026-12-22); no firmware yet.
 
 Required for exit: exact commands, revision, environment (Mac, home server, or Oracle,
 versions), real or fake boundary for each test, test counts from the runner,

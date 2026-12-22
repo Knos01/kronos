@@ -67,8 +67,14 @@ time rules are in [AD-009](../arc42/decisions/AD-009-derived-state-and-time.md).
   latest effective completion is recorded as a duplicate or only logged. It has
   no state or notification effect.
 - **Unknown task ID or malformed topic:** rejected and logged as `done_event_rejected`. Nothing is persisted.
+- **Undo:** a retained or malformed `undo` is rejected and logged as
+  `undo_event_rejected`; an unknown task has nothing to undo, so its `undo` is
+  ignored. The cancelled completion no longer counts for the duplicate window,
+  so a press right after an undo is a new completion. An undo brings back the
+  earlier red period: its first message is not sent again. A repeated `undo`
+  cancels the completion before, if that one is also less than 10 minutes old.
 - **Backend offline:** the backend uses a persistent session with QoS 1
-  subscriptions, so the broker queues `done` events. On reconnect they are
+  subscriptions, so the broker queues `done` and `undo` events. On reconnect they are
   processed in arrival order with their **receive** time. Their real press time
   is earlier, which is an accepted limitation, since devices send no timestamps.
 - **Device offline ([OD-010](../open-decisions.md), resolved):** no offline

@@ -1,6 +1,6 @@
 // Command kronos is the Kronos backend. It reads its settings and task file,
-// brings the database schema up to date, stores the done events that panels
-// publish over MQTT, keeps each task's retained state on the broker current,
+// brings the database schema up to date, stores or undoes the completions
+// that panels report over MQTT, keeps each task's retained state on the broker current,
 // and tells the household on Telegram about red tasks and a calendar that ends
 // soon (AD-017).
 //
