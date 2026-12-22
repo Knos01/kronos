@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	warning30 = "The collection calendar ends in 30 days (last valid day 2027-12-31). Load the next one."
-	warning7  = "The collection calendar ends in 7 days (last valid day 2027-12-31). Load the next one."
+	warning30 = "Il calendario della raccolta finisce tra 30 giorni (ultimo giorno valido: 31/12/2027). Carica quello nuovo."
+	warning7  = "Il calendario della raccolta finisce tra 7 giorni (ultimo giorno valido: 31/12/2027). Carica quello nuovo."
 )
 
 // newRenewalFixture has only collection tasks without a collection left, and
@@ -69,12 +69,12 @@ func TestNoRenewalWarningWithoutACalendar(t *testing.T) {
 // A late warning says how many days are really left.
 func TestRenewalWarningCountsTheDaysLeft(t *testing.T) {
 	for when, want := range map[string]string{
-		"2027-12-10 10:00": "in 21 days",
-		"2027-12-30 10:00": "tomorrow",
-		"2027-12-31 10:00": "today",
+		"2027-12-10 10:00": "tra 21 giorni",
+		"2027-12-30 10:00": "domani",
+		"2027-12-31 10:00": "oggi",
 	} {
 		f := newRenewalFixture(t)
-		f.expect(when, "The collection calendar ends "+want+" (last valid day 2027-12-31). Load the next one.")
+		f.expect(when, "Il calendario della raccolta finisce "+want+" (ultimo giorno valido: 31/12/2027). Carica quello nuovo.")
 	}
 }
 
@@ -83,7 +83,7 @@ func TestRenewalWarningJoinsTheGroupedMessage(t *testing.T) {
 	f := newFixture(t)
 	f.store.tasks = f.store.tasks[2:3]
 	f.store.tasks[0].CreatedAt = at(t, "2027-11-30 08:00")
-	f.expect("2027-12-01 08:00", "Overdue:\n- Refill the fountain\n\n"+warning30)
+	f.expect("2027-12-01 08:00", "Da fare:\n- Refill the fountain\n\n"+warning30)
 }
 
 // A failed send is retried with the usual wait, and records nothing.
@@ -140,7 +140,7 @@ func TestUnreadableRenewalsDoNotStopTheTasks(t *testing.T) {
 	f.store.failRenewals = true
 	f.store.tasks = f.store.tasks[2:3]
 	f.store.tasks[0].CreatedAt = at(t, "2027-11-30 08:00")
-	f.expect("2027-12-01 08:00", "Overdue:\n- Refill the fountain")
+	f.expect("2027-12-01 08:00", "Da fare:\n- Refill the fountain")
 	if !strings.Contains(f.logs.String(), `"msg":"renewal_check_failed"`) {
 		t.Errorf("logs = %s, want renewal_check_failed", f.logs)
 	}
@@ -154,7 +154,7 @@ func TestHungRenewalReadDoesNotStopTheTasks(t *testing.T) {
 		f.store.hangRenewals = true
 		f.store.tasks = f.store.tasks[2:3]
 		f.store.tasks[0].CreatedAt = at(t, "2027-11-30 08:00")
-		f.expect("2027-12-01 08:00", "Overdue:\n- Refill the fountain")
+		f.expect("2027-12-01 08:00", "Da fare:\n- Refill the fountain")
 		if !strings.Contains(f.logs.String(), `"msg":"renewal_check_failed"`) {
 			t.Errorf("logs = %s, want renewal_check_failed", f.logs)
 		}

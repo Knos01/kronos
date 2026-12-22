@@ -41,7 +41,7 @@ func TestSendPostsTheTextToTheChat(t *testing.T) {
 		method, path, chat, text = r.Method, r.URL.Path, r.FormValue("chat_id"), r.FormValue("text")
 		io.WriteString(w, `{"ok":true,"result":{}}`)
 	})
-	const message = "Collection tomorrow:\n- Paper & cardboard"
+	const message = "Raccolta di domani:\n- Paper & cardboard"
 	if err := bot.Send(context.Background(), message); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
