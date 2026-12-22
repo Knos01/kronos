@@ -57,7 +57,7 @@ func HouseholdPolicy(location *time.Location) NotificationPolicy {
 // red period count, so the caller may pass more. It is empty before the due
 // time and during the quiet hours. At most one first message is owed per red
 // period, and at most one reminder per day, never on the day of the first
-// message. A reminder that was not sent on its day is not sent later.
+// message and never for a collection task (OD-034). A reminder that was not sent on its day is not sent later.
 func (p NotificationPolicy) Owed(task Task, due, now time.Time, sent []Notification) []Notification {
 	if now.Before(due) || p.Quiet(now) {
 		return nil
@@ -65,10 +65,13 @@ func (p NotificationPolicy) Owed(task Task, due, now time.Time, sent []Notificat
 	sent = slices.DeleteFunc(slices.Clone(sent), func(n Notification) bool {
 		return n.TaskID != task.ID || !n.Due.Equal(due)
 	})
-	today := dateOf(now.In(p.Location))
+	today := DateAt(now, p.Location)
 	first := slices.IndexFunc(sent, func(n Notification) bool { return n.Kind == FirstOverdue })
 	if first < 0 {
 		return []Notification{{TaskID: task.ID, Due: due, Kind: FirstOverdue, Day: today}}
+	}
+	if task.Schedule == ScheduleCalendar {
+		return nil // a missed collection is not made up (OD-034)
 	}
 	remindedToday := slices.ContainsFunc(sent, func(n Notification) bool {
 		return n.Kind == DailyReminder && n.Day == today

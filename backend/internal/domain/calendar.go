@@ -32,6 +32,9 @@ func dateOf(t time.Time) Date {
 	return Date{Year: t.Year(), Month: t.Month(), Day: t.Day()}
 }
 
+// DateAt is the calendar day in location at instant.
+func DateAt(instant time.Time, location *time.Location) Date { return dateOf(instant.In(location)) }
+
 // String writes the date as YYYY-MM-DD.
 func (d Date) String() string { return d.midnightUTC().Format(dateLayout) }
 

@@ -79,7 +79,9 @@ time rules are in [AD-009](../arc42/decisions/AD-009-derived-state-and-time.md).
   a long press never also counts as a completion (FR-021).
 - **Task deleted:** the backend publishes an empty retained payload to clear `state`.
 - **Notification delivery:** at-least-once. A log row is written before the
-  send. A crash before it is marked sent means one resend on restart.
+  send. A crash before it is marked sent means one resend on restart. A failed
+  send is retried after 1 minute, then after twice as long each time, up to 15
+  minutes, while the task is still red and outside the quiet hours.
 - **Concurrency:** a single backend instance. Completion handling and the
   scheduler serialize per task (for example a per-task mutex or a single
   coroutine actor, proposal).

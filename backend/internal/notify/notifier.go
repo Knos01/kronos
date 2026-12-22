@@ -6,6 +6,7 @@ package notify
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/Knos01/kronos/backend/internal/domain"
@@ -31,13 +32,179 @@ type Sender interface {
 	Send(ctx context.Context, text string) error
 }
 
-// Notifier sends the notifications owed about red tasks.
-type Notifier struct{}
+// sendTimeout bounds one delivery, and markTimeout the log update after it.
+const (
+	sendTimeout = 30 * time.Second
+	markTimeout = 10 * time.Second
+)
+
+// After a failed delivery the next attempt waits firstRetry, then twice as
+// long each time, up to maxRetry (J-003).
+const (
+	firstRetry = time.Minute
+	maxRetry   = 15 * time.Minute
+)
+
+// Notifier sends the notifications owed about red tasks. Its methods must not
+// run at the same time.
+type Notifier struct {
+	tasks    Tasks
+	log      Log
+	sender   Sender
+	calendar domain.Calendar
+	policy   domain.NotificationPolicy
+	now      func() time.Time
+	logger   *slog.Logger
+
+	// unmarked holds messages that were sent but could not be marked
+	// delivered, so they are not sent again while the backend runs.
+	unmarked  []domain.Notification
+	retryWait time.Duration // zero after a successful delivery
+	retryAt   time.Time
+}
 
 // NewNotifier returns a notifier; nothing is sent before Run or Tick.
 func NewNotifier(tasks Tasks, log Log, sender Sender, calendar domain.Calendar, policy domain.NotificationPolicy, now func() time.Time, logger *slog.Logger) *Notifier {
-	return &Notifier{}
+	return &Notifier{tasks: tasks, log: log, sender: sender, calendar: calendar, policy: policy, now: now, logger: logger}
 }
 
-// Tick sends what is owed now.
-func (n *Notifier) Tick(ctx context.Context) {}
+// Run calls Tick at once and then at every interval, until ctx is cancelled.
+func (n *Notifier) Run(ctx context.Context, every time.Duration) {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for ctx.Err() == nil {
+		n.Tick(ctx)
+		select {
+		case <-ctx.Done():
+		case <-ticker.C:
+		}
+	}
+}
+
+// Tick sends everything owed now as one message. Each task's row is in the
+// log before the send. What a failed delivery or a crash left undelivered is
+// sent by a later Tick, as long as it still holds.
+func (n *Notifier) Tick(ctx context.Context) {
+	n.markDelivered(ctx, n.unmarked)
+	now := n.now()
+	if n.policy.Quiet(now) || now.Before(n.retryAt) {
+		return
+	}
+	alerts, err := n.owed(ctx, now)
+	if err != nil {
+		n.logFailure(ctx, "notification_check_failed", "", err)
+		return
+	}
+	if len(alerts) == 0 {
+		return
+	}
+
+	sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
+	defer cancel()
+	if err := n.sender.Send(sendCtx, message(alerts)); err != nil {
+		n.retryWait = min(max(2*n.retryWait, firstRetry), maxRetry)
+		n.retryAt = now.Add(n.retryWait)
+		n.logFailure(ctx, "notification_send_failed", "", err)
+		return
+	}
+	n.retryWait, n.retryAt = 0, time.Time{}
+	var sent []domain.Notification
+	for _, alert := range alerts {
+		sent = append(sent, alert.notifications...)
+		n.logger.Info("notification_sent", "task_id", alert.task.ID, "group", string(alert.group))
+	}
+	n.markDelivered(ctx, append(n.unmarked, sent...))
+}
+
+// owed returns an alert for each task the household must hear about now, in
+// task order. A task that cannot be checked is logged and skipped.
+func (n *Notifier) owed(ctx context.Context, now time.Time) ([]alert, error) {
+	tasks, err := n.tasks.Tasks(ctx)
+	if err != nil {
+		return nil, err
+	}
+	undelivered, err := n.log.Undelivered(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var alerts []alert
+	for _, task := range tasks {
+		due, notifications, err := n.owedFor(ctx, task, undelivered, now)
+		if err != nil {
+			n.logFailure(ctx, "notification_check_failed", task.ID, err)
+			continue
+		}
+		if len(notifications) > 0 {
+			alerts = append(alerts, alert{task: task, notifications: notifications, group: n.groupOf(task, due, notifications, now)})
+		}
+	}
+	return alerts, nil
+}
+
+// owedFor returns the messages to send about task: those recorded earlier but
+// not delivered, and those the policy owes now, which it records.
+func (n *Notifier) owedFor(ctx context.Context, task domain.Task, undelivered []domain.Notification, now time.Time) (time.Time, []domain.Notification, error) {
+	latest, err := n.tasks.LatestCompletion(ctx, task.ID)
+	if err != nil {
+		return time.Time{}, nil, err
+	}
+	due, ok := domain.DueTime(task, n.calendar, latest, now)
+	if !ok || now.Before(due) {
+		return time.Time{}, nil, nil // not red
+	}
+
+	var notifications []domain.Notification
+	today := domain.DateAt(now, n.policy.Location)
+	for _, waiting := range undelivered {
+		// The first message holds as long as this red period lasts; a
+		// reminder only on its own day, like one that was never recorded.
+		holds := waiting.Kind == domain.FirstOverdue || waiting.Day == today
+		if waiting.TaskID == task.ID && waiting.Due.Equal(due) && holds && !slices.ContainsFunc(n.unmarked, waiting.Same) {
+			notifications = append(notifications, waiting)
+		}
+	}
+
+	recorded, err := n.log.Notifications(ctx, task.ID, due)
+	if err != nil {
+		return time.Time{}, nil, err
+	}
+	for _, owed := range n.policy.Owed(task, due, now, recorded) {
+		added, err := n.log.RecordNotification(ctx, owed, now)
+		if err != nil {
+			return time.Time{}, nil, err
+		}
+		if added {
+			notifications = append(notifications, owed)
+		}
+	}
+	return due, notifications, nil
+}
+
+// markDelivered marks sent messages in the log and keeps those it could not
+// mark for the next Tick. It also runs while the backend is stopping, so a
+// message already sent is not sent again at the next start.
+func (n *Notifier) markDelivered(ctx context.Context, sent []domain.Notification) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), markTimeout)
+	defer cancel()
+	var unmarked []domain.Notification
+	for _, notification := range sent {
+		if err := n.log.MarkDelivered(ctx, notification, n.now()); err != nil {
+			unmarked = append(unmarked, notification)
+			n.logger.Error("notification_mark_failed", "task_id", notification.TaskID, "error", err)
+		}
+	}
+	n.unmarked = unmarked
+}
+
+// logFailure logs a failure, unless the backend is stopping: then it is only
+// the cancelled context.
+func (n *Notifier) logFailure(ctx context.Context, event, taskID string, err error) {
+	if ctx.Err() != nil {
+		return
+	}
+	if taskID == "" {
+		n.logger.Error(event, "error", err)
+		return
+	}
+	n.logger.Error(event, "task_id", taskID, "error", err)
+}

@@ -1,0 +1,65 @@
+package notify
+
+import (
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/Knos01/kronos/backend/internal/domain"
+)
+
+// alert is one task in the message, with the log rows it delivers.
+type alert struct {
+	task          domain.Task
+	notifications []domain.Notification
+	group         group
+}
+
+// group is the heading a task is listed under.
+type group string
+
+// The groups, in the order of the message (OD-032).
+const (
+	collectionToday    group = "Collection today"
+	collectionTomorrow group = "Collection tomorrow"
+	newlyOverdue       group = "Overdue"
+	stillOverdue       group = "Still overdue"
+)
+
+var groupOrder = []group{collectionToday, collectionTomorrow, newlyOverdue, stillOverdue}
+
+// groupOf picks the heading for a red task. A collection task is due on the
+// evening before its collection (OD-005), so on any later day the collection
+// is today.
+func (n *Notifier) groupOf(task domain.Task, due time.Time, notifications []domain.Notification, now time.Time) group {
+	if task.Schedule == domain.ScheduleCalendar {
+		location := n.calendar[task.ID].Location
+		if domain.DateAt(due, location) == domain.DateAt(now, location) {
+			return collectionTomorrow
+		}
+		return collectionToday
+	}
+	isFirst := func(notification domain.Notification) bool { return notification.Kind == domain.FirstOverdue }
+	if slices.ContainsFunc(notifications, isFirst) {
+		return newlyOverdue
+	}
+	return stillOverdue
+}
+
+// message writes one text for all alerts, grouped under headings, with the
+// task names from the task file (FR-055).
+func message(alerts []alert) string {
+	var paragraphs []string
+	for _, group := range groupOrder {
+		var lines []string
+		for _, alert := range alerts {
+			if alert.group == group {
+				lines = append(lines, "- "+alert.task.Name)
+			}
+		}
+		if len(lines) > 0 {
+			paragraphs = append(paragraphs, string(group)+":\n"+strings.Join(lines, "\n"))
+		}
+	}
+	return strings.Join(paragraphs, "\n\n")
+}
