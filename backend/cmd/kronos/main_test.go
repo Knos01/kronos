@@ -368,7 +368,7 @@ tasks:
 	}
 	runUntil(noon, "the message", func([]string) bool { return len(household.sent()) > 0 })
 	runUntil(noon.Add(31*time.Hour), "the reminder", func([]string) bool { return len(household.sent()) > 1 })
-	want := []string{"Overdue:\n- Clean the litter box", "Still overdue:\n- Clean the litter box"}
+	want := []string{"Da fare:\n- Clean the litter box", "Ancora da fare:\n- Clean the litter box"}
 	if got := household.sent(); !slices.Equal(got, want) {
 		t.Errorf("messages = %q, want %q", got, want)
 	}

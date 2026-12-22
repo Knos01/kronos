@@ -232,7 +232,7 @@ func assertSent(t *testing.T, got []string, want ...string) {
 func TestTickSendsOneMessageWhenATaskTurnsRed(t *testing.T) {
 	f := newFixture(t)
 	assertSent(t, f.tick("2027-01-05 14:59"))
-	assertSent(t, f.tick("2027-01-05 15:00"), "Overdue:\n- Refill the fountain")
+	assertSent(t, f.tick("2027-01-05 15:00"), "Da fare:\n- Refill the fountain")
 	assertSent(t, f.tick("2027-01-05 15:01"))
 	if f.sender.unrecorded {
 		t.Error("a message was sent before it was in the log")
@@ -248,7 +248,7 @@ func TestTickGroupsEverythingDueInOneMessage(t *testing.T) {
 	f := newFixture(t)
 	f.tick("2027-01-05 15:00")
 	assertSent(t, f.tick("2027-01-06 19:00"),
-		"Collection tomorrow:\n- Paper\n- Plastic\n\nOverdue:\n- Clean the litter box\n\nStill overdue:\n- Refill the fountain")
+		"Raccolta di domani:\n- Paper\n- Plastic\n\nDa fare:\n- Clean the litter box\n\nAncora da fare:\n- Refill the fountain")
 	assertSent(t, f.tick("2027-01-06 19:01"))
 }
 
@@ -258,7 +258,7 @@ func TestTickAnnouncesACollectionOnItsOwnDay(t *testing.T) {
 	f := newFixture(t)
 	f.store.tasks = f.store.tasks[:1]
 	assertSent(t, f.tick("2027-01-07 07:59"))
-	assertSent(t, f.tick("2027-01-07 08:00"), "Collection today:\n- Paper")
+	assertSent(t, f.tick("2027-01-07 08:00"), "Raccolta di oggi:\n- Paper")
 	// OD-034: no reminder for a collection.
 	assertSent(t, f.tick("2027-01-07 19:00"))
 }
@@ -276,7 +276,7 @@ func TestTickRetriesAFailedMessageWithBackoff(t *testing.T) {
 		t.Errorf("%d attempts in one hour, want 7", f.sender.attempts)
 	}
 	f.sender.fail = nil
-	assertSent(t, f.tick("2027-01-05 16:00"), "Overdue:\n- Refill the fountain")
+	assertSent(t, f.tick("2027-01-05 16:00"), "Da fare:\n- Refill the fountain")
 	assertSent(t, f.tick("2027-01-05 16:01"))
 	if !strings.Contains(f.logs.String(), `"msg":"notification_send_failed"`) {
 		t.Errorf("logs = %s, want notification_send_failed", f.logs)
@@ -287,7 +287,7 @@ func TestTickRetriesAFailedMessageWithBackoff(t *testing.T) {
 	f.sender.fail = errors.New("telegram unreachable")
 	f.tick("2027-01-06 19:00")
 	f.sender.fail = nil
-	assertSent(t, f.tick("2027-01-06 19:01"), "Overdue:\n- Clean the litter box\n\nStill overdue:\n- Refill the fountain")
+	assertSent(t, f.tick("2027-01-06 19:01"), "Da fare:\n- Clean the litter box\n\nAncora da fare:\n- Refill the fountain")
 }
 
 // J-007: a message recorded but not delivered before a crash is sent once.
@@ -297,7 +297,7 @@ func TestTickSendsAfterARestartWhatWasNotDelivered(t *testing.T) {
 	f.tick("2027-01-05 15:00")
 	f.sender.fail = nil
 	f.restart(nil)
-	assertSent(t, f.tick("2027-01-05 15:01"), "Overdue:\n- Refill the fountain")
+	assertSent(t, f.tick("2027-01-05 15:01"), "Da fare:\n- Refill the fountain")
 	assertSent(t, f.tick("2027-01-05 15:02"))
 }
 
@@ -307,11 +307,11 @@ func TestTickSendsAnUndeliveredFirstMessageAfterTheQuietHours(t *testing.T) {
 	f.tick("2027-01-05 21:59")
 	f.sender.fail = nil
 	assertSent(t, f.tick("2027-01-05 22:15"))
-	assertSent(t, f.tick("2027-01-06 08:00"), "Overdue:\n- Refill the fountain")
+	assertSent(t, f.tick("2027-01-06 08:00"), "Da fare:\n- Refill the fountain")
 	// The first message came this morning, so no reminder tonight (OD-034).
 	f.store.tasks = f.store.tasks[2:3] // the fountain only
 	assertSent(t, f.tick("2027-01-06 19:00"))
-	assertSent(t, f.tick("2027-01-07 19:00"), "Still overdue:\n- Refill the fountain")
+	assertSent(t, f.tick("2027-01-07 19:00"), "Ancora da fare:\n- Refill the fountain")
 }
 
 func TestTickDropsAnUndeliveredMessageThatNoLongerHolds(t *testing.T) {
@@ -331,7 +331,7 @@ func TestTickDropsAnUndeliveredMessageThatNoLongerHolds(t *testing.T) {
 		f.tick("2027-01-06 19:00")
 		f.sender.fail = nil
 		assertSent(t, f.tick("2027-01-07 08:00"))
-		assertSent(t, f.tick("2027-01-07 19:00"), "Still overdue:\n- Refill the fountain")
+		assertSent(t, f.tick("2027-01-07 19:00"), "Ancora da fare:\n- Refill the fountain")
 	})
 }
 
@@ -343,7 +343,7 @@ func TestTickNamesATaskOnce(t *testing.T) {
 	f.sender.fail = errors.New("telegram unreachable")
 	f.tick("2027-01-05 15:00")
 	f.sender.fail = nil
-	assertSent(t, f.tick("2027-01-06 19:00"), "Overdue:\n- Refill the fountain")
+	assertSent(t, f.tick("2027-01-06 19:00"), "Da fare:\n- Refill the fountain")
 	assertSent(t, f.tick("2027-01-06 19:01"))
 }
 
@@ -352,7 +352,7 @@ func TestTickNamesATaskOnce(t *testing.T) {
 func TestTickDoesNotRepeatAMessageItCouldNotMark(t *testing.T) {
 	f := newFixture(t)
 	f.store.failMarks = true
-	assertSent(t, f.tick("2027-01-05 15:00"), "Overdue:\n- Refill the fountain")
+	assertSent(t, f.tick("2027-01-05 15:00"), "Da fare:\n- Refill the fountain")
 	assertSent(t, f.tick("2027-01-05 15:01"))
 	f.store.failMarks = false
 	assertSent(t, f.tick("2027-01-05 15:02"))
@@ -377,7 +377,7 @@ func TestTickMarksAMessageSentDuringShutdown(t *testing.T) {
 func TestTickSkipsOnlyTheTaskItCannotRead(t *testing.T) {
 	f := newFixture(t)
 	f.store.failReadsOf = "collect-paper"
-	assertSent(t, f.tick("2027-01-05 15:00"), "Overdue:\n- Refill the fountain")
+	assertSent(t, f.tick("2027-01-05 15:00"), "Da fare:\n- Refill the fountain")
 	if !strings.Contains(f.logs.String(), `"msg":"notification_check_failed"`) {
 		t.Errorf("logs = %s, want notification_check_failed", f.logs)
 	}

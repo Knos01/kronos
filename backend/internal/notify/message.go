@@ -19,12 +19,13 @@ type alert struct {
 // group is the heading a task is listed under.
 type group string
 
-// The groups, in the order of the message (OD-032).
+// The groups, in the order of the message (OD-032). The household reads the
+// messages in Italian (OD-035).
 const (
-	collectionToday    group = "Collection today"
-	collectionTomorrow group = "Collection tomorrow"
-	newlyOverdue       group = "Overdue"
-	stillOverdue       group = "Still overdue"
+	collectionToday    group = "Raccolta di oggi"
+	collectionTomorrow group = "Raccolta di domani"
+	newlyOverdue       group = "Da fare"
+	stillOverdue       group = "Ancora da fare"
 )
 
 var groupOrder = []group{collectionToday, collectionTomorrow, newlyOverdue, stillOverdue}
@@ -74,11 +75,12 @@ func renewalWarning(validUntil, today domain.Date) string {
 	var when string
 	switch days := today.DaysUntil(validUntil); days {
 	case 0:
-		when = "today"
+		when = "oggi"
 	case 1:
-		when = "tomorrow"
+		when = "domani"
 	default:
-		when = fmt.Sprintf("in %d days", days)
+		when = fmt.Sprintf("tra %d giorni", days)
 	}
-	return fmt.Sprintf("The collection calendar ends %s (last valid day %s). Load the next one.", when, validUntil)
+	lastDay := fmt.Sprintf("%02d/%02d/%d", validUntil.Day, validUntil.Month, validUntil.Year)
+	return fmt.Sprintf("Il calendario della raccolta finisce %s (ultimo giorno valido: %s). Carica quello nuovo.", when, lastDay)
 }
