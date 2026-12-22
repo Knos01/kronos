@@ -56,11 +56,12 @@ func HouseholdPolicy(location *time.Location) NotificationPolicy {
 }
 
 // Owed returns the notifications owed at now for a task that is due at due,
-// given the messages already sent. Only the messages of this task and this
+// given the messages already recorded. Only the messages of this task and this
 // red period count, so the caller may pass more. It is empty before the due
 // time and during the quiet hours. At most one first message is owed per red
-// period, and at most one reminder per day, never on the day of the first
-// message and never for a collection task (OD-034). A reminder that was not sent on its day is not sent later.
+// period, and at most one reminder per day: only from the day after the first
+// message was delivered, and never for a collection task (OD-034). A reminder
+// that was not sent on its day is not sent later.
 func (p NotificationPolicy) Owed(task Task, due, now time.Time, sent []Notification) []Notification {
 	if now.Before(due) || p.Quiet(now) {
 		return nil
@@ -80,7 +81,8 @@ func (p NotificationPolicy) Owed(task Task, due, now time.Time, sent []Notificat
 		return n.Kind == DailyReminder && n.Day == today
 	})
 	reminderTime := today.at(p.ReminderAt, p.Location)
-	if !sent[first].Day.before(today) || remindedToday || now.Before(reminderTime) {
+	delivered := sent[first].DeliveredAt
+	if delivered.IsZero() || !DateAt(delivered, p.Location).before(today) || remindedToday || now.Before(reminderTime) {
 		return nil
 	}
 	return []Notification{{TaskID: task.ID, Due: due, Kind: DailyReminder, Day: today}}

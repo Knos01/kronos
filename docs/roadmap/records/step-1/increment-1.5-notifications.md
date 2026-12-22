@@ -2,7 +2,7 @@
 
 - Record type: dated evidence record. Add new runs at the end; do not rewrite earlier ones.
 - Step: [Step 1](../../step-1-mvp-trash-and-fountain.md), increment 1.5 (scheduler and notifications)
-- Decisions: OD-008 and OD-032 in the [OD register](../../../open-decisions.md), [AD-009](../../../arc42/decisions/AD-009-derived-state-and-time.md), [AD-017](../../../arc42/decisions/AD-017-go-backend.md); FR-011 and FR-012 in the [product specification](../../../product/project-specification.md)
+- Decisions: OD-008, OD-031, OD-032 and OD-034 in the [OD register](../../../open-decisions.md), [AD-009](../../../arc42/decisions/AD-009-derived-state-and-time.md), [AD-017](../../../arc42/decisions/AD-017-go-backend.md); FR-011 and FR-012 in the [product specification](../../../product/project-specification.md)
 
 ## 2026-12-20: notification policy in the domain, Windows PC (owner's machine), run by the agent
 
@@ -187,3 +187,13 @@ does not stop the others.
 
 **Not verified:** a real Telegram message; the running backend (next pull
 request).
+
+After the agent review of the notifier: a first message recorded in the
+evening but delivered the next morning got a reminder that same evening,
+against OD-034. Reminder days now count from the delivery, which the log
+already stored. RED (commit "test: expect reminder days to count from the
+delivery…"): 5 tests fail, in `domain`, `notify` and `store`. Also new: a time
+limit on the database reads, the real send time in the log, and tests for
+`Run`, the retry wait after a success, and messages sent while earlier ones
+are unmarked. GREEN: `go test -count=1 -p 2 ./...`, `ok` for all seven
+packages, 102 top-level tests.

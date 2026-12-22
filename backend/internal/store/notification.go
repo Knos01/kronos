@@ -41,7 +41,7 @@ func (s *Store) RecordNotification(ctx context.Context, n domain.Notification, n
 // domain.NotificationPolicy.Owed matches them to the same red period.
 func (s *Store) Notifications(ctx context.Context, taskID string, due time.Time) ([]domain.Notification, error) {
 	const query = `
-		SELECT task_id, kind, to_char(day, 'YYYY-MM-DD'), due_at
+		SELECT task_id, kind, to_char(day, 'YYYY-MM-DD'), due_at, delivered_at
 		FROM notification
 		WHERE task_id = $1 AND due_at = $2
 		ORDER BY created_at, id`
@@ -74,7 +74,7 @@ func (s *Store) MarkDelivered(ctx context.Context, n domain.Notification, at tim
 // example only today's, for tasks still red) is the caller's decision.
 func (s *Store) Undelivered(ctx context.Context) ([]domain.Notification, error) {
 	const query = `
-		SELECT task_id, kind, to_char(day, 'YYYY-MM-DD'), due_at
+		SELECT task_id, kind, to_char(day, 'YYYY-MM-DD'), due_at, delivered_at
 		FROM notification
 		WHERE delivered_at IS NULL
 		ORDER BY created_at, id`
@@ -89,7 +89,8 @@ func (s *Store) readNotifications(ctx context.Context, query string, args ...any
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.Notification, error) {
 		var n domain.Notification
 		var kind, day string
-		if err := row.Scan(&n.TaskID, &kind, &day, &n.Due); err != nil {
+		var deliveredAt *time.Time // NULL until delivered
+		if err := row.Scan(&n.TaskID, &kind, &day, &n.Due, &deliveredAt); err != nil {
 			return n, fmt.Errorf("read notifications: %w", err)
 		}
 		parsed, err := domain.ParseDate(day)
@@ -99,6 +100,9 @@ func (s *Store) readNotifications(ctx context.Context, query string, args ...any
 		n.Kind = domain.NotificationKind(kind)
 		n.Day = parsed
 		n.Due = n.Due.UTC()
+		if deliveredAt != nil {
+			n.DeliveredAt = deliveredAt.UTC()
+		}
 		return n, nil
 	})
 }

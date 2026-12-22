@@ -32,10 +32,12 @@ type Sender interface {
 	Send(ctx context.Context, text string) error
 }
 
-// sendTimeout bounds one delivery, and markTimeout the log update after it.
+// checkTimeout bounds the reads and records of one Tick, sendTimeout one
+// delivery, and markTimeout the log update after it.
 const (
-	sendTimeout = 30 * time.Second
-	markTimeout = 10 * time.Second
+	checkTimeout = 30 * time.Second
+	sendTimeout  = 30 * time.Second
+	markTimeout  = 10 * time.Second
 )
 
 // After a failed delivery the next attempt waits firstRetry, then twice as
@@ -90,7 +92,9 @@ func (n *Notifier) Tick(ctx context.Context) {
 	if n.policy.Quiet(now) || now.Before(n.retryAt) {
 		return
 	}
-	alerts, err := n.owed(ctx, now)
+	checkCtx, cancelCheck := context.WithTimeout(ctx, checkTimeout)
+	defer cancelCheck()
+	alerts, err := n.owed(checkCtx, now)
 	if err != nil {
 		n.logFailure(ctx, "notification_check_failed", "", err)
 		return
@@ -108,9 +112,13 @@ func (n *Notifier) Tick(ctx context.Context) {
 		return
 	}
 	n.retryWait, n.retryAt = 0, time.Time{}
+	sentAt := n.now()
 	var sent []domain.Notification
 	for _, alert := range alerts {
-		sent = append(sent, alert.notifications...)
+		for _, notification := range alert.notifications {
+			notification.DeliveredAt = sentAt
+			sent = append(sent, notification)
+		}
 		n.logger.Info("notification_sent", "task_id", alert.task.ID, "group", string(alert.group))
 	}
 	n.markDelivered(ctx, append(n.unmarked, sent...))
@@ -168,6 +176,12 @@ func (n *Notifier) owedFor(ctx context.Context, task domain.Task, undelivered []
 	if err != nil {
 		return time.Time{}, nil, err
 	}
+	// What was sent but not marked yet counts as delivered.
+	for i, notification := range recorded {
+		if known := slices.IndexFunc(n.unmarked, notification.Same); known >= 0 {
+			recorded[i] = n.unmarked[known]
+		}
+	}
 	for _, owed := range n.policy.Owed(task, due, now, recorded) {
 		added, err := n.log.RecordNotification(ctx, owed, now)
 		if err != nil {
@@ -180,7 +194,7 @@ func (n *Notifier) owedFor(ctx context.Context, task domain.Task, undelivered []
 	return due, notifications, nil
 }
 
-// markDelivered marks sent messages in the log and keeps those it could not
+// markDelivered marks sent messages in the log with their delivery time, and keeps those it could not
 // mark for the next Tick. It also runs while the backend is stopping, so a
 // message already sent is not sent again at the next start.
 func (n *Notifier) markDelivered(ctx context.Context, sent []domain.Notification) {
@@ -188,7 +202,7 @@ func (n *Notifier) markDelivered(ctx context.Context, sent []domain.Notification
 	defer cancel()
 	var unmarked []domain.Notification
 	for _, notification := range sent {
-		if err := n.log.MarkDelivered(ctx, notification, n.now()); err != nil {
+		if err := n.log.MarkDelivered(ctx, notification, notification.DeliveredAt); err != nil {
 			unmarked = append(unmarked, notification)
 			n.logger.Error("notification_mark_failed", "task_id", notification.TaskID, "error", err)
 		}
