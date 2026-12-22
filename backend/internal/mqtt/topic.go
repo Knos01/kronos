@@ -13,10 +13,23 @@ const (
 )
 
 const (
-	taskPrefix = "home/task/"
-	doneSuffix = "/done"
-	undoSuffix = "/undo"
+	taskPrefix  = "home/task/"
+	doneSuffix  = "/done"
+	undoSuffix  = "/undo"
+	stateSuffix = "/state"
 )
+
+// BackendStatusTopic says, retained, whether the backend is running, so the
+// panel can show that its colours may be old (OD-029).
+const BackendStatusTopic = "home/device/backend/status"
+
+// The payloads of BackendStatusTopic.
+const (
+	statusOnline  = "online"
+	statusOffline = "offline"
+)
+
+func stateTopic(taskID string) string { return taskPrefix + taskID + stateSuffix }
 
 // TaskIDFromDoneTopic returns the task ID in a topic of the form
 // home/task/{id}/done, and false if the topic has any other form.

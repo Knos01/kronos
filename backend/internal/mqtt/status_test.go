@@ -13,6 +13,7 @@ import (
 	paho "github.com/eclipse/paho.mqtt.golang"
 )
 
+// backendStatusTopic is written out, because the panel firmware relies on it.
 const backendStatusTopic = "home/device/backend/status"
 
 // watchStatus subscribes like the panel and returns the messages it gets on

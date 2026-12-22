@@ -46,6 +46,7 @@ type HandleFunc func(ctx context.Context, topic string)
 // Subscriber receives done and undo events from the broker.
 type Subscriber struct {
 	client paho.Client
+	logger *slog.Logger
 }
 
 // Start connects to the broker and subscribes to the done and undo events of
@@ -54,6 +55,9 @@ type Subscriber struct {
 //
 // The session is persistent: while the backend is offline the broker queues
 // QoS 1 events, and delivers them in order when it reconnects.
+//
+// While connected and subscribed, the backend is online on BackendStatusTopic;
+// the broker says offline for it when the connection breaks (OD-029).
 //
 // ctx must outlive the subscriber: each event is handled with a context
 // derived from it, so cancelling ctx makes all later handling fail. Pass a
@@ -92,6 +96,7 @@ func Start(ctx context.Context, config Config, handle HandleFunc, logger *slog.L
 		SetCleanSession(false).
 		SetOrderMatters(true).
 		SetAutoReconnect(true).
+		SetWill(BackendStatusTopic, statusOffline, atLeastOnce, true).
 		// Events queued in the session can arrive before the subscription
 		// below is renewed; they have no route yet and come here.
 		SetDefaultPublishHandler(onMessage).
@@ -102,6 +107,10 @@ func Start(ctx context.Context, config Config, handle HandleFunc, logger *slog.L
 				logger.Error("mqtt_subscribe_failed", "error", err)
 			} else {
 				logger.Info("mqtt_connected")
+				// Only now: a backend that gets no events is not online.
+				if err := publishRetained(client, BackendStatusTopic, []byte(statusOnline), publishTimeout); err != nil {
+					logger.Error("backend_status_failed", "status", statusOnline, "error", err)
+				}
 			}
 			if connected.Swap(true) && config.OnReconnect != nil {
 				config.OnReconnect()
@@ -126,6 +135,7 @@ func Start(ctx context.Context, config Config, handle HandleFunc, logger *slog.L
 		return nil, fmt.Errorf("connect to the MQTT broker: %w", err)
 	}
 
+	subscriber := &Subscriber{client: client, logger: logger}
 	select {
 	case err := <-subscribed:
 		if err != nil {
@@ -133,40 +143,52 @@ func Start(ctx context.Context, config Config, handle HandleFunc, logger *slog.L
 			return nil, fmt.Errorf("subscribe to done and undo events: %w", err)
 		}
 	case <-time.After(connectTimeout):
-		client.Disconnect(0)
+		// It may already have said online.
+		subscriber.Close()
 		return nil, errors.New("subscribe to done and undo events: timed out")
 	}
-	return &Subscriber{client: client}, nil
+	return subscriber, nil
 }
 
-// Close disconnects without unsubscribing, so the broker keeps the session
-// and queues the events that arrive until the next start.
+// Close says that the backend is offline and disconnects without
+// unsubscribing, so the broker keeps the session and queues the events that
+// arrive until the next start.
 func (s *Subscriber) Close() {
+	// The broker drops the last will on a clean disconnect. Without a
+	// connection it has sent the will, or will when it notices.
+	if s.client.IsConnectionOpen() {
+		if err := publishRetained(s.client, BackendStatusTopic, []byte(statusOffline), closeTimeout); err != nil {
+			s.logger.Warn("backend_status_failed", "status", statusOffline, "error", err)
+		}
+	}
 	const quiesceMillis = 250 // time to finish the work in progress
 	s.client.Disconnect(quiesceMillis)
 }
 
-// publishTimeout bounds the wait for the broker's acknowledgement of a state.
+// publishTimeout bounds the wait for the broker's acknowledgement of a
+// retained message.
 const publishTimeout = 10 * time.Second
+
+// closeTimeout is the same bound at shutdown, which must not take long.
+const closeTimeout = 2 * time.Second
 
 // PublishState publishes the task's state on home/task/{id}/state, retained
 // and with QoS 1, so a panel that connects later still gets it. It waits for
 // the broker's acknowledgement.
 func (s *Subscriber) PublishState(taskID string, state domain.TaskState) error {
-	return s.publishRetained(taskID, []byte(state))
+	return publishRetained(s.client, stateTopic(taskID), []byte(state), publishTimeout)
 }
 
 // ClearState removes the task's retained state from the broker by publishing
 // an empty retained payload, so panels show the task as unknown (OD-033). It
 // waits for the broker's acknowledgement.
 func (s *Subscriber) ClearState(taskID string) error {
-	return s.publishRetained(taskID, []byte{})
+	return publishRetained(s.client, stateTopic(taskID), []byte{}, publishTimeout)
 }
 
-func (s *Subscriber) publishRetained(taskID string, payload []byte) error {
-	topic := "home/task/" + taskID + "/state"
-	token := s.client.Publish(topic, atLeastOnce, true, payload)
-	if !token.WaitTimeout(publishTimeout) {
+func publishRetained(client paho.Client, topic string, payload []byte, timeout time.Duration) error {
+	token := client.Publish(topic, atLeastOnce, true, payload)
+	if !token.WaitTimeout(timeout) {
 		return fmt.Errorf("publish %s: timed out", topic)
 	}
 	if err := token.Error(); err != nil {

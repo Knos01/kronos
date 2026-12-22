@@ -194,7 +194,7 @@ Failure behavior is summarized below; the proposals are marked.
   queue. Presses while disconnected are ignored, and the LEDs show a distinct
   "disconnected" pattern until reconnect. Retained state then restores colours (FR-016).
 - **Backend down:** the broker keeps the last retained state, so LEDs may be
-  stale. Presses during the outage are lost unless the broker queues them for
+  stale. One dim white LED says so ([OD-029](../open-decisions.md), resolved). Presses during the outage are lost unless the broker queues them for
   the backend's persistent session (**proposal**: QoS 1 with a persistent
   backend session; see the [workflow contract](../workflows/task-state-and-mqtt.md#failure-and-concurrency-semantics)).
 - **Telegram unavailable:** retry with backoff without blocking state publishing,

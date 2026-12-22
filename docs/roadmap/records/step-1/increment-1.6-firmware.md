@@ -35,3 +35,31 @@ mutant that survived before. `ok`, 159 top-level tests. The reviewer also ran
 the migration up, down and up again on PostgreSQL 17.12 with existing rows, and
 tried `infra/mosquitto/config/acl` on a throwaway Mosquitto 2.0.22 with made-up
 logins: the panel could publish `undo` and the backend received it.
+
+## 2026-12-22: backend status, Windows PC (owner's machine), run by the agent
+
+**Change verified:** `home/device/backend/status` says whether the backend is
+running (OD-029), on branch `feat/step-1-backend-status`.
+
+**Environment:** as above. **Boundary:** the subscriber against real Mosquitto
+2.0.22, through a TCP relay that the test cuts and restores; a test client as
+the panel.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 -run Status ./internal/mqtt` (commit "test: expect the backend to publish whether it is running") | `FAIL`: both new tests, `no status within 10 s, want "online"` |
+| GREEN | `go test -count=1 -p 2 ./...` | `ok` for all nine packages; 161 top-level tests |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+Covered: `online` after the start; `offline` after a clean stop and after a cut
+connection; `online` again after the reconnect; each both for a connected panel
+and for one that connects later.
+
+**Access list**, on two throwaway Mosquitto 2.0.22 with made-up logins, driven
+with `mosquitto_pub` and `mosquitto_sub`: with the new
+`infra/mosquitto/config/acl` the panel and the backend read `online`, and a
+status published by the panel was dropped. With the old file the backend's
+login and publish looked successful, but nobody received the status.
+
+**Not verified:** the white LED on the real panel; the 45 seconds of a
+connection that goes silent, which follow from the MQTT keep-alive rule.

@@ -108,7 +108,8 @@ uses an injected clock (owner answer, 2026-11-24); since 2026-12-18 in Go
    and the `kronos check` command (OD-031, moved here from 1.4).
 6. **1.6 Firmware:** 9 buttons and 9 LEDs mapped by configuration to the nine
    tasks, in two visibly separate groups (FR-022), with the disconnected
-   indication (OD-010) and long-press undo (FR-021). Check that the kit has nine
+   indication (OD-010), the white LED for a stopped backend (OD-029) and
+   long-press undo (FR-021). Check that the kit has nine
    push buttons; if not, the shortfall is a small purchase under C-001.
 7. **1.7 Deploy:** the stack on the home server (AD-012), or, if it is not
    available yet, on Oracle Always Free with TLS, auth, and ACLs as a stopgap.

@@ -158,7 +158,7 @@ flowchart TB
 | Completion service | Validates `done` events, deduplicates, persists the completion, triggers a recompute | Persistence, domain | Partial: `mqtt.DoneHandler` validates, deduplicates and persists, `mqtt.UndoHandler` cancels a completion less than 10 minutes old (FR-021), and both ask `state.Refresher` to recompute |
 | State scheduler | Coroutine loop that recomputes states periodically or at the next transition, publishes changed retained states, and asks the notification policy what to send | Clock, MQTT out, notification policy | Partial: `state.Refresher` recomputes at start-up, after each completion and every minute, and publishes changed states of every task, clearing the state of a collection task once its calendar has ended (OD-033); the notification policy is target |
 | Notification policy | Decides which notifications are owed (overdue transition, escalation per OD-008), records them as sent, and prevents duplicates | Persistence (notification log), Telegram port | Partial: `domain.NotificationPolicy` decides what is owed (OD-008) and the calendar renewal warnings (FR-060), `store` keeps the notification log with a unique key per message, and `notify.Notifier` records what is owed, sends it as one grouped message (OD-032) and retries with backoff; `cmd/kronos` checks every minute; the renewal warnings go in the same message and are recorded in their own table |
-| MQTT adapter | Subscribes to `home/task/+/done` and `home/task/+/undo`, and publishes `home/task/{id}/state` retained | Eclipse Paho for Go (AD-017) | Partial: `backend/internal/mqtt` subscribes to `done` and `undo` with a persistent QoS 1 session and publishes retained `state` with QoS 1, again in full after a reconnect; clearing the state of a deleted task is target |
+| MQTT adapter | Subscribes to `home/task/+/done` and `home/task/+/undo`, and publishes `home/task/{id}/state` and its own `home/device/backend/status` retained | Eclipse Paho for Go (AD-017) | Partial: `backend/internal/mqtt` subscribes to `done` and `undo` with a persistent QoS 1 session and publishes retained `state` with QoS 1, again in full after a reconnect; clearing the state of a deleted task is target |
 | Persistence adapter | Tasks, completions, notification log; schema migrations | PostgreSQL; pgx and goose (AD-017) | Partial: `backend/internal/store` with tasks, completions, the notification log (migration `00002`), the renewal warnings sent (migration `00003`), the undone completions (migration `00004`) and migrations applied at start-up |
 | Telegram adapter | Sends one text to the household's chat; the notifier retries | Bot token and chat ID (secrets) | Partial: `backend/internal/telegram`, tested against a local HTTP server, and once with the real bot (2026-12-22) |
 | Panel firmware | Reads mapping config, publishes `done` on press (debounced), and sets LEDs from retained state | ESPHome or Arduino (AD-006) | Target (Step 1) |
@@ -206,7 +206,9 @@ if the owner agrees (at-least-once delivery, rare duplicate). The alternative
 The broker delivers the retained messages, and the LEDs update. With an MQTT
 last will (proposal), the backend can log panel availability.
 
-**Backend restart (J-007):** the backend loads tasks and the calendar, recomputes
+**Backend restart (J-007):** while the backend is not running,
+`home/device/backend/status` reads `offline`, published by the backend at a clean
+stop or by the broker as its last will (OD-029). On start the backend loads tasks and the calendar, recomputes
 all states, republishes them retained, reconciles owed notifications against
 the log, and resumes its persistent MQTT session to receive queued `done` events.
 

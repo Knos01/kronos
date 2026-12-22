@@ -1,12 +1,15 @@
 # Which topics each broker user may publish (write) or subscribe to (read).
 # Topics follow docs/workflows/task-state-and-mqtt.md. Anything not listed is denied.
 
-# The backend receives device events and is the only publisher of task state.
+# The backend receives device events, is the only publisher of task state, and
+# says whether it is running (OD-029). The broker drops a forbidden message
+# without an error, so a missing line here shows up only on the panel.
 user backend
 topic read home/task/+/done
 topic read home/task/+/undo
 topic write home/task/+/state
 topic read home/device/+/status
+topic write home/device/backend/status
 
 # The panel reports button presses and shows the state it receives.
 user panel
@@ -14,3 +17,4 @@ topic write home/task/+/done
 topic write home/task/+/undo
 topic read home/task/+/state
 topic write home/device/panel/status
+topic read home/device/backend/status

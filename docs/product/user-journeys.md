@@ -94,7 +94,8 @@ The state and message rules are in the
 - Requirements: FR-016, FR-017, QA-006.
 1. The backend stops, for example during a deploy. The broker still serves the
    last retained states, so LEDs may become stale (for example, a task that
-   should have turned yellow).
+   should have turned yellow). The panel lights one dim white LED, so the
+   household knows ([OD-029](../open-decisions.md)).
 2. On start, the backend recomputes every state from persisted data and the
    current time (AD-009). It republishes retained states and sends any
    notification owed for a transition to red that it has not yet sent. It never

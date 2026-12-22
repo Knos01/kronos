@@ -7,7 +7,7 @@
   details the owner may settle while coding.
 - Authority: project owner
 - Related requirements / journeys / ADRs: FR-003–FR-016, FR-021; J-001–J-010; AD-001, AD-003, AD-009, AD-011
-- Implementation / conformance evidence: partial, in the [increment 1.3 record](../roadmap/records/step-1/increment-1.3-domain.md). The `done` topic format, the persistent QoS 1 session and the retained-message filter are tested against real Mosquitto; the duplicate window and the unknown task in handler tests with a fake store and in store tests against real PostgreSQL. One end-to-end test runs the whole backend against both: a panel press becomes one stored completion and an immediate second press is a duplicate. No QoS 1 redelivery over the broker is exercised. The retained `state` of every task is published at start-up, after each stored completion, on a one-minute tick and in full after each MQTT reconnect (2026-12-20): the refresher is tested with a fake store, publisher and clock, and `PublishState`, the start-up publish and the reconnect report against real Mosquitto; calendar tasks follow the collection calendar ([increment 1.4 record](../roadmap/records/step-1/increment-1.4-calendar.md)); the `state` of a collection task whose calendar has ended is cleared (2026-12-22, same record), against real Mosquitto; `undo` is applied by the backend (2026-12-22, [increment 1.6 record](../roadmap/records/step-1/increment-1.6-firmware.md)), tested against real PostgreSQL and Mosquitto with a test client as the panel; clearing a deleted interval task's `state` and the firmware are not implemented yet.
+- Implementation / conformance evidence: partial, in the [increment 1.3 record](../roadmap/records/step-1/increment-1.3-domain.md). The `done` topic format, the persistent QoS 1 session and the retained-message filter are tested against real Mosquitto; the duplicate window and the unknown task in handler tests with a fake store and in store tests against real PostgreSQL. One end-to-end test runs the whole backend against both: a panel press becomes one stored completion and an immediate second press is a duplicate. No QoS 1 redelivery over the broker is exercised. The retained `state` of every task is published at start-up, after each stored completion, on a one-minute tick and in full after each MQTT reconnect (2026-12-20): the refresher is tested with a fake store, publisher and clock, and `PublishState`, the start-up publish and the reconnect report against real Mosquitto; calendar tasks follow the collection calendar ([increment 1.4 record](../roadmap/records/step-1/increment-1.4-calendar.md)); the `state` of a collection task whose calendar has ended is cleared (2026-12-22, same record), against real Mosquitto; `undo` is applied by the backend (2026-12-22, [increment 1.6 record](../roadmap/records/step-1/increment-1.6-firmware.md)), tested against real PostgreSQL and Mosquitto with a test client as the panel; the backend's `status` is published on connect, on a clean stop and by the broker when the connection breaks (2026-12-22, same record), against real Mosquitto; clearing a deleted interval task's `state` and the firmware are not implemented yet.
 
 ## Purpose and boundary
 
@@ -33,10 +33,11 @@ due-time rules follow [OD-005](../open-decisions.md) (resolved).
 | `home/task/{id}/done` | Panel, sensor nodes | Backend | no | 1 |
 | `home/task/{id}/undo` | Panel | Backend | no | 1 |
 | `home/task/{id}/state` | Backend only | Panel, display, others | **yes** | 1 |
+| `home/device/backend/status` | Backend; the broker, as its last will | Panel | **yes** | 1 |
 
 **Payloads** (accepted 2026-11-15): `state` carries the bare state ID
 (`up_to_date`), so firmware parsing stays trivial. `done` and `undo` carry an
-empty payload. The backend timestamps on receipt. Devices
+empty payload. `status` carries `online` or `offline`. The backend timestamps on receipt. Devices
 send no clocks, which avoids depending on time sync. A JSON payload with
 `nextDue` and `lastDone` can be added later for the display (Step 6) in a new
 version of this contract.
@@ -82,6 +83,17 @@ time rules are in [AD-009](../arc42/decisions/AD-009-derived-state-and-time.md).
   second press counts as a duplicate, and the `undo` cancels the first. The
   task shows its earlier colour, and one more press corrects it. For the same
   reason the 10-minute limit of a queued `undo` counts from the receive times.
+- **Backend status ([OD-029](../open-decisions.md)):** the backend publishes
+  `online` after each connect, once it is subscribed to the events, and
+  `offline` before a clean stop. If it crashes or loses the network, the broker
+  publishes `offline` as its last will: at once when the connection closes,
+  within about 45 seconds when it only goes silent (1.5 times the 30-second
+  keep-alive). While the status is anything but `online`, also when there is
+  none, the panel keeps the colours and lights one dim white LED, which belongs
+  to no task. Presses still count: the broker queues them. Without a broker
+  connection the panel shows only the disconnected pattern of OD-010.
+  `online` says that the backend runs and receives events, not that its
+  database answers (OD-030).
 - **Device offline ([OD-010](../open-decisions.md), resolved):** no offline
   queue; presses are ignored and the LEDs show a distinct disconnected pattern.
   On reconnect the device subscribes to `home/task/+/state` and gets the retained values.
@@ -116,6 +128,8 @@ time rules are in [AD-009](../arc42/decisions/AD-009-derived-state-and-time.md).
 - Restart: the backend stops at 08:55 and the due time is 09:00. On a 09:10
   start it publishes `overdue` and sends one notification.
 - Reconnect: the panel reboots, and the retained `due_soon` arrives, turning the LED yellow.
+- Crash: the backend stops unexpectedly; the broker publishes `offline`, and the panel
+  adds the white LED to the colours. After the restart `online` turns it off.
 - Undo: `done`@10:00, `undo`@10:04 cancels it and republishes the earlier
   state; `undo`@10:15 for a 10:00 completion is ignored.
 - Collection (illustrative weekday): plastica on Monday; at 12:00 Sunday
