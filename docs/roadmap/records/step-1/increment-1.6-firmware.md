@@ -61,5 +61,13 @@ with `mosquitto_pub` and `mosquitto_sub`: with the new
 status published by the panel was dropped. With the old file the backend's
 login and publish looked successful, but nobody received the status.
 
-**Not verified:** the white LED on the real panel; the 45 seconds of a
-connection that goes silent, which follow from the MQTT keep-alive rule.
+After the agent review: a start that gave up, or a stop soon after a reconnect,
+could leave `online` on the broker, because the connect handler published it
+after `offline`. A test holds back the broker's answer to the subscription: it
+failed in 8 of 8 runs before the fix and passed in 12 of 12 after it. A second
+new test checks that `online` waits for the subscription. `ok`, 163 top-level
+tests. The reviewer measured `offline` 46 seconds after a connection went
+silent, and found that a broker killed together with the backend comes back
+with the old `online` (known limit in the contract).
+
+**Not verified:** the white LED on the real panel.

@@ -92,11 +92,16 @@ time rules are in [AD-009](../arc42/decisions/AD-009-derived-state-and-time.md).
   none, the panel keeps the colours and lights one dim white LED, which belongs
   to no task. Presses still count: the broker queues them. Without a broker
   connection the panel shows only the disconnected pattern of OD-010.
-  `online` says that the backend runs and receives events, not that its
-  database answers (OD-030).
+  `online` says that the backend runs and has subscribed, not that its
+  database answers (OD-030) or that the access list lets the events through:
+  Mosquitto accepts a forbidden subscription without an error.
+  Known limit: Mosquitto saves retained messages to disk, but not last wills.
+  If the broker and the backend lose power together, the broker comes back with
+  the old `online`, and it stays until the backend starts again.
 - **Device offline ([OD-010](../open-decisions.md), resolved):** no offline
   queue; presses are ignored and the LEDs show a distinct disconnected pattern.
-  On reconnect the device subscribes to `home/task/+/state` and gets the retained values.
+  On reconnect the device subscribes to `home/task/+/state`, and the panel also
+  to `home/device/backend/status`, and gets the retained values.
 - **Short and long press (proposal):** the panel publishes `done` on release of
   a press shorter than 2 seconds, and `undo` once a press reaches 2 seconds, so
   a long press never also counts as a completion (FR-021).

@@ -106,7 +106,7 @@ uses an injected clock (owner answer, 2026-11-24); since 2026-12-18 in Go
 5. **1.5 Scheduler and notifications:** coroutine scheduler, retained state
    publishing, Telegram adapter, notification log, escalation (OD-008), the calendar renewal reminder (FR-060),
    and the `kronos check` command (OD-031, moved here from 1.4).
-6. **1.6 Firmware:** 9 buttons and 9 LEDs mapped by configuration to the nine
+6. **1.6 Firmware:** 9 buttons and 9 task LEDs mapped by configuration to the nine
    tasks, in two visibly separate groups (FR-022), with the disconnected
    indication (OD-010), the white LED for a stopped backend (OD-029) and
    long-press undo (FR-021). Check that the kit has nine

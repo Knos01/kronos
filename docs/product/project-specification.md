@@ -44,7 +44,7 @@ reading the agents' summaries rather than typing the code (C-003).
 
 The first release is roadmap **Step 1: MVP, trash and fountain**:
 
-- One ESP32-WROOM-32 DevKitC dev board (AYWHP, CP2102, received 2026-11-13) on a breadboard, with nine buttons and nine WS2812B LEDs and no enclosure.
+- One ESP32-WROOM-32 DevKitC dev board (AYWHP, CP2102, received 2026-11-13) on a breadboard, with nine buttons, nine WS2812B task LEDs, one more for the backend status ([OD-029](../open-decisions.md)), and no enclosure.
   The owner chose this board on 2026-11-11 instead of the planned ESP32-C3 Super Mini, for faster delivery.
 - Nine tasks (changed at Step 1 start, 2026-11-15, OD-006): five collection tasks
   that follow the municipal collection calendar (plastica, carta, secco, umido, vetro), three

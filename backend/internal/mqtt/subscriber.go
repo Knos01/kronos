@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -49,6 +50,9 @@ type HandleFunc func(ctx context.Context, topic string)
 type Subscriber struct {
 	client paho.Client
 	logger *slog.Logger
+
+	statusMu sync.Mutex // orders online before offline
+	closing  bool       // set by Close; online is never published after it
 }
 
 // Start connects to the broker and subscribes to the done and undo events of
@@ -90,6 +94,7 @@ func Start(ctx context.Context, config Config, handle HandleFunc, logger *slog.L
 	if startTimeout == 0 {
 		startTimeout = connectTimeout
 	}
+	subscriber := &Subscriber{logger: logger}
 	subscribed := make(chan error, 1)
 	// Paho runs the connect handler on a new goroutine for each connection.
 	var connected atomic.Bool
@@ -114,9 +119,7 @@ func Start(ctx context.Context, config Config, handle HandleFunc, logger *slog.L
 			} else {
 				logger.Info("mqtt_connected")
 				// Only now: a backend that gets no events is not online.
-				if err := publishRetained(client, BackendStatusTopic, []byte(statusOnline), publishTimeout); err != nil {
-					logger.Error("backend_status_failed", "status", statusOnline, "error", err)
-				}
+				subscriber.sayOnline(client)
 			}
 			if connected.Swap(true) && config.OnReconnect != nil {
 				config.OnReconnect()
@@ -132,24 +135,23 @@ func Start(ctx context.Context, config Config, handle HandleFunc, logger *slog.L
 		})
 
 	client := paho.NewClient(options)
+	subscriber.client = client
 	token := client.Connect()
 	if !token.WaitTimeout(startTimeout) {
-		client.Disconnect(0)
+		subscriber.Close()
 		return nil, errors.New("connect to the MQTT broker: timed out")
 	}
 	if err := token.Error(); err != nil {
 		return nil, fmt.Errorf("connect to the MQTT broker: %w", err)
 	}
 
-	subscriber := &Subscriber{client: client, logger: logger}
 	select {
 	case err := <-subscribed:
 		if err != nil {
-			client.Disconnect(0)
+			subscriber.Close()
 			return nil, fmt.Errorf("subscribe to done and undo events: %w", err)
 		}
 	case <-time.After(startTimeout):
-		// It may already have said online.
 		subscriber.Close()
 		return nil, errors.New("subscribe to done and undo events: timed out")
 	}
@@ -160,15 +162,39 @@ func Start(ctx context.Context, config Config, handle HandleFunc, logger *slog.L
 // unsubscribing, so the broker keeps the session and queues the events that
 // arrive until the next start.
 func (s *Subscriber) Close() {
-	// The broker drops the last will on a clean disconnect. Without a
-	// connection it has sent the will, or will when it notices.
-	if s.client.IsConnectionOpen() {
-		if err := publishRetained(s.client, BackendStatusTopic, []byte(statusOffline), closeTimeout); err != nil {
-			s.logger.Warn("backend_status_failed", "status", statusOffline, "error", err)
-		}
-	}
+	s.sayOffline()
 	const quiesceMillis = 250 // time to finish the work in progress
 	s.client.Disconnect(quiesceMillis)
+}
+
+// sayOnline publishes online, unless Close has begun: the subscription can
+// succeed while the backend is already stopping.
+func (s *Subscriber) sayOnline(client paho.Client) {
+	s.statusMu.Lock()
+	if s.closing {
+		s.statusMu.Unlock()
+		return
+	}
+	token := client.Publish(BackendStatusTopic, atLeastOnce, true, statusOnline)
+	s.statusMu.Unlock() // the wait below must not delay Close
+	if err := waitForPublish(token, BackendStatusTopic, publishTimeout); err != nil {
+		s.logger.Error("backend_status_failed", "status", statusOnline, "error", err)
+	}
+}
+
+// sayOffline publishes offline as the last status. The broker drops the last
+// will on a clean disconnect. Without a connection it has sent the will, or
+// will when it notices.
+func (s *Subscriber) sayOffline() {
+	s.statusMu.Lock()
+	s.closing = true
+	s.statusMu.Unlock()
+	if !s.client.IsConnectionOpen() {
+		return
+	}
+	if err := publishRetained(s.client, BackendStatusTopic, []byte(statusOffline), closeTimeout); err != nil {
+		s.logger.Warn("backend_status_failed", "status", statusOffline, "error", err)
+	}
 }
 
 // publishTimeout bounds the wait for the broker's acknowledgement of a
@@ -193,7 +219,10 @@ func (s *Subscriber) ClearState(taskID string) error {
 }
 
 func publishRetained(client paho.Client, topic string, payload []byte, timeout time.Duration) error {
-	token := client.Publish(topic, atLeastOnce, true, payload)
+	return waitForPublish(client.Publish(topic, atLeastOnce, true, payload), topic, timeout)
+}
+
+func waitForPublish(token paho.Token, topic string, timeout time.Duration) error {
 	if !token.WaitTimeout(timeout) {
 		return fmt.Errorf("publish %s: timed out", topic)
 	}
