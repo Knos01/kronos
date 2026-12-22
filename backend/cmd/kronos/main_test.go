@@ -317,11 +317,13 @@ func (c *chat) sent() []string {
 }
 
 // TestBackendNotifiesOnceAcrossARestart runs the whole backend with a red
-// task: one message at the first start, and none after a restart, because the
-// notification log in PostgreSQL remembers it (J-007).
+// task: one message when it is red, and after a restart the next evening only
+// the reminder, because the notification log in PostgreSQL remembers the first
+// message (J-007).
 func TestBackendNotifiesOnceAcrossARestart(t *testing.T) {
-	// Noon in Rome, outside the quiet hours whenever the test runs.
-	noon := time.Date(2027, time.January, 20, 11, 0, 0, 0, time.UTC)
+	// Noon in Rome, outside the quiet hours whenever the test runs. The year
+	// is past, so tasks that other tests create today are never red here.
+	noon := time.Date(2020, time.January, 20, 11, 0, 0, 0, time.UTC)
 	settings := config.Config{DatabaseURL: testDatabaseURL, MQTTBroker: testBrokerURL, TasksFile: writeTasksFile(t, `
 tasks:
   - id: litter
@@ -359,9 +361,9 @@ tasks:
 		t.Fatalf("messages about a new task = %q, want none", got)
 	}
 	runUntil(noon, "the message", func([]string) bool { return len(household.sent()) > 0 })
-	// Shutdown waits for the notifier's first check, so it has run by then.
-	runUntil(noon.Add(time.Minute), "the restart", ready)
-	if got := household.sent(); !slices.Equal(got, []string{"Overdue:\n- Clean the litter box"}) {
-		t.Errorf("messages = %q, want one about the litter box", got)
+	runUntil(noon.Add(31*time.Hour), "the reminder", func([]string) bool { return len(household.sent()) > 1 })
+	want := []string{"Overdue:\n- Clean the litter box", "Still overdue:\n- Clean the litter box"}
+	if got := household.sent(); !slices.Equal(got, want) {
+		t.Errorf("messages = %q, want %q", got, want)
 	}
 }

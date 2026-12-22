@@ -37,11 +37,20 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		MQTTPassword: getenv("KRONOS_MQTT_PASSWORD"),
 		TasksFile:    getenv("KRONOS_TASKS_FILE"),
 		CalendarFile: getenv("KRONOS_CALENDAR_FILE"),
+
+		TelegramToken:  getenv("KRONOS_TELEGRAM_TOKEN"),
+		TelegramChatID: getenv("KRONOS_TELEGRAM_CHAT_ID"),
 	}
 	required := []struct{ name, value string }{
 		{"KRONOS_DATABASE_URL", config.DatabaseURL},
 		{"KRONOS_MQTT_BROKER", config.MQTTBroker},
 		{"KRONOS_TASKS_FILE", config.TasksFile},
+	}
+	// Half a Telegram configuration is a mistake, not a choice.
+	if config.TelegramToken != "" || config.TelegramChatID != "" {
+		required = append(required,
+			struct{ name, value string }{"KRONOS_TELEGRAM_TOKEN", config.TelegramToken},
+			struct{ name, value string }{"KRONOS_TELEGRAM_CHAT_ID", config.TelegramChatID})
 	}
 	var missing []string
 	for _, variable := range required {
