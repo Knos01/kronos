@@ -114,6 +114,9 @@ func TestUnrecordedRenewalWarningIsNotRepeated(t *testing.T) {
 	if len(f.store.renewals) != 1 {
 		t.Errorf("recorded = %v, want one warning", f.store.renewals)
 	}
+	if len(f.notifier.unrecorded) != 0 {
+		t.Errorf("unrecorded = %v once recorded, want none: it would be written at every tick", f.notifier.unrecorded)
+	}
 }
 
 // The record is written even when the backend stops during the send.

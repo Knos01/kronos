@@ -256,3 +256,27 @@ reported it.
 **Not verified:** that both household members received it (needed for the Step
 1 acceptance); a reminder at 19:00 through the real bot; the owner's own
 tasks, database and broker.
+
+## 2026-12-22: calendar renewal warnings sent, Windows PC (owner's machine), run by the agent
+
+**Change verified:** `notify.Notifier` sends the warnings of FR-060 and
+`store` remembers them (migration `00003`), on branch
+`feat/step-1-send-renewal`.
+
+**Environment:** Windows 11, Go 1.27.5, Docker Desktop with `postgres:17.12`
+and `eclipse-mosquitto:2.0.22`. **Boundary:** the store against real
+PostgreSQL; the notifier with an injected clock, a fake log and a fake sender.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 -p 2 ./internal/domain ./internal/store ./internal/notify` with stubs (commit "test: expect the calendar renewal warnings…") | `FAIL`: 12 of the 13 new tests; the one that expects nothing without a calendar passes |
+| GREEN | `go test -count=1 -p 2 ./...` | `ok` for all nine packages; 141 top-level tests |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+Covered: one warning at each stage, also across restarts; none in the quiet
+hours, after the last valid day, for a newly loaded calendar or without one;
+the days really left; one message together with red tasks; the retry; no repeat
+when only the record fails; the record during a shutdown; red tasks announced
+although the sent warnings cannot be read.
+
+**Not verified:** a renewal warning through the real bot.
