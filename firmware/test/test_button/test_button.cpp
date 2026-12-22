@@ -128,6 +128,30 @@ void test_a_press_cancelled_while_it_still_bounces_reports_nothing() {
   ExpectOnly(Press::kShort, Hold(button, false, 100, now));
 }
 
+// While the main loop is blocked nobody sees the button. Two taps around the
+// block must not look like one long press, which would undo a completion.
+void test_a_press_does_not_continue_over_a_gap_in_the_updates() {
+  Button button;
+  uint32_t now = 0;
+  Hold(button, false, 100, now);
+  Hold(button, true, 50, now);
+  now += 3000;
+  ExpectNothing(Hold(button, true, 100, now));
+  ExpectNothing(Hold(button, false, 100, now));
+  Hold(button, true, 100, now);
+  ExpectOnly(Press::kShort, Hold(button, false, 100, now));
+}
+
+void test_a_short_gap_does_not_lose_the_press() {
+  Button button;
+  uint32_t now = 0;
+  Hold(button, false, 100, now);
+  Hold(button, true, 50, now);
+  now += panel::kMaxGapMs - 1;
+  ExpectNothing(Hold(button, true, 50, now));
+  ExpectOnly(Press::kShort, Hold(button, false, 100, now));
+}
+
 void test_a_press_counts_from_exactly_the_debounce_time() {
   for (uint32_t held : {panel::kDebounceMs, panel::kDebounceMs + 1}) {
     Button button;
@@ -165,6 +189,8 @@ int main() {
   RUN_TEST(test_a_cancelled_press_reports_nothing);
   RUN_TEST(test_a_cancel_while_released_does_not_lose_the_next_press);
   RUN_TEST(test_a_press_cancelled_while_it_still_bounces_reports_nothing);
+  RUN_TEST(test_a_press_does_not_continue_over_a_gap_in_the_updates);
+  RUN_TEST(test_a_short_gap_does_not_lose_the_press);
   RUN_TEST(test_a_press_counts_from_exactly_the_debounce_time);
   RUN_TEST(test_presses_work_while_the_clock_wraps_around);
   return UNITY_END();

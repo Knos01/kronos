@@ -13,6 +13,7 @@ enum class Press {
 
 constexpr uint32_t kDebounceMs = 30;
 constexpr uint32_t kLongPressMs = 2000;
+constexpr uint32_t kMaxGapMs = 200;  // the longest pause between two updates of one press
 
 // Button turns the raw level of one button into presses. A long press is
 // reported once, while the button is still held, and its release reports
