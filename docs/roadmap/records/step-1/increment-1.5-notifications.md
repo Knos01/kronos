@@ -322,3 +322,7 @@ with a fake chat.
 | Format and vet | `gofmt -l .`, `go vet ./...` | no output |
 
 **Not verified:** an Italian message through the real bot.
+
+After the agent review: a test for a last valid day with one digit in the day
+and the month; it passed at once, and kills a mutant that survived before.
+`ok`, 146 top-level tests.

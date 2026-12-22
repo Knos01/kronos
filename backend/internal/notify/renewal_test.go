@@ -78,6 +78,14 @@ func TestRenewalWarningCountsTheDaysLeft(t *testing.T) {
 	}
 }
 
+func TestRenewalWarningWritesTheDateWithTwoDigits(t *testing.T) {
+	f := newRenewalFixture(t)
+	schedule := f.notifier.calendar["collect-paper"]
+	schedule.ValidUntil = domain.Date{Year: 2028, Month: time.February, Day: 5}
+	f.restart(domain.Calendar{"collect-paper": schedule})
+	f.expect("2028-02-04 10:00", "Il calendario della raccolta finisce domani (ultimo giorno valido: 05/02/2028). Carica quello nuovo.")
+}
+
 // OD-032: everything due at the same time is one message, tasks first.
 func TestRenewalWarningJoinsTheGroupedMessage(t *testing.T) {
 	f := newFixture(t)
