@@ -23,15 +23,15 @@ var (
 )
 
 // overdue and reminder build the fountain's messages for the red period
-// that is due at due.
+// that is due at due, delivered at noon of their day.
 func overdue(t *testing.T, due time.Time, day string) Notification {
 	t.Helper()
-	return Notification{TaskID: "fountain", Due: due, Kind: FirstOverdue, Day: date(t, day)}
+	return Notification{TaskID: "fountain", Due: due, Kind: FirstOverdue, Day: date(t, day), DeliveredAt: romeTime(t, day+" 12:00")}
 }
 
 func reminder(t *testing.T, due time.Time, day string) Notification {
 	t.Helper()
-	return Notification{TaskID: "fountain", Due: due, Kind: DailyReminder, Day: date(t, day)}
+	return Notification{TaskID: "fountain", Due: due, Kind: DailyReminder, Day: date(t, day), DeliveredAt: romeTime(t, day+" 12:00")}
 }
 
 func TestNotificationPolicyOwed(t *testing.T) {
@@ -124,6 +124,7 @@ func TestNotificationPolicyBoundOverSeveralDays(t *testing.T) {
 						t.Errorf("reminder owed at %s, want 19:00", local)
 					}
 					perDay[n.Day]++
+					n.DeliveredAt = now
 					sent = append(sent, n)
 				}
 			}
@@ -181,6 +182,19 @@ func assertNotifications(t *testing.T, got, want []Notification) {
 // first message only.
 func TestNotificationPolicyNeverRemindsAboutACollection(t *testing.T) {
 	due := romeTime(t, "2027-01-06 19:00")
-	sent := []Notification{{TaskID: "collect-paper", Due: due, Kind: FirstOverdue, Day: date(t, "2027-01-06")}}
+	sent := []Notification{{TaskID: "collect-paper", Due: due, Kind: FirstOverdue, Day: date(t, "2027-01-06"), DeliveredAt: due}}
 	assertNotifications(t, policy(t).Owed(collectPaper, due, romeTime(t, "2027-01-07 19:00"), sent), nil)
+}
+
+// OD-034 counts from the day the household got the first message. One
+// recorded in the evening but delivered the next morning, after an outage,
+// has no reminder that same evening, and one not delivered yet has none.
+func TestNotificationPolicyCountsReminderDaysFromTheDelivery(t *testing.T) {
+	due := romeTime(t, "2027-01-10 21:00")
+	first := overdue(t, due, "2027-01-10")
+	first.DeliveredAt = time.Time{}
+	assertNotifications(t, policy(t).Owed(fountain, due, romeTime(t, "2027-01-11 19:00"), []Notification{first}), nil)
+	first.DeliveredAt = romeTime(t, "2027-01-11 08:00")
+	assertNotifications(t, policy(t).Owed(fountain, due, romeTime(t, "2027-01-11 19:00"), []Notification{first}), nil)
+	assertNotifications(t, policy(t).Owed(fountain, due, romeTime(t, "2027-01-12 19:00"), []Notification{first}), []Notification{reminder(t, due, "2027-01-12")})
 }

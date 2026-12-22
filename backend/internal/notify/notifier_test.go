@@ -16,20 +16,20 @@ import (
 // The fakes below stand in for the store, which has its own tests against
 // real PostgreSQL, and for Telegram.
 
-type logRow struct {
-	notification domain.Notification
-	delivered    bool
-}
-
 type fakeStore struct {
 	tasks       []domain.Task
 	latest      map[string]*domain.Completion
-	rows        []logRow
+	rows        []domain.Notification
 	failReadsOf string // task whose completions cannot be read
 	failMarks   bool
+	// readsBounded is whether the last read of the tasks had a deadline.
+	readsBounded bool
 }
 
-func (f *fakeStore) Tasks(context.Context) ([]domain.Task, error) { return f.tasks, nil }
+func (f *fakeStore) Tasks(ctx context.Context) ([]domain.Task, error) {
+	_, f.readsBounded = ctx.Deadline()
+	return f.tasks, nil
+}
 
 func (f *fakeStore) LatestCompletion(_ context.Context, taskID string) (*domain.Completion, error) {
 	if taskID == f.failReadsOf {
@@ -39,24 +39,29 @@ func (f *fakeStore) LatestCompletion(_ context.Context, taskID string) (*domain.
 }
 
 func (f *fakeStore) RecordNotification(_ context.Context, n domain.Notification, _ time.Time) (bool, error) {
-	if slices.ContainsFunc(f.rows, func(r logRow) bool { return r.notification.Same(n) }) {
+	// The table's two unique keys: the message, and one first message for
+	// each red period.
+	refused := func(r domain.Notification) bool {
+		return r.Same(n) || n.Kind == domain.FirstOverdue && r.Kind == n.Kind && r.TaskID == n.TaskID && r.Due.Equal(n.Due)
+	}
+	if slices.ContainsFunc(f.rows, refused) {
 		return false, nil
 	}
-	f.rows = append(f.rows, logRow{notification: n})
+	f.rows = append(f.rows, n)
 	return true, nil
 }
 
 func (f *fakeStore) Notifications(_ context.Context, taskID string, due time.Time) ([]domain.Notification, error) {
 	var found []domain.Notification
 	for _, r := range f.rows {
-		if r.notification.TaskID == taskID && r.notification.Due.Equal(due) {
-			found = append(found, r.notification)
+		if r.TaskID == taskID && r.Due.Equal(due) {
+			found = append(found, r)
 		}
 	}
 	return found, nil
 }
 
-func (f *fakeStore) MarkDelivered(ctx context.Context, n domain.Notification, _ time.Time) error {
+func (f *fakeStore) MarkDelivered(ctx context.Context, n domain.Notification, at time.Time) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -64,18 +69,19 @@ func (f *fakeStore) MarkDelivered(ctx context.Context, n domain.Notification, _ 
 		return errors.New("database unavailable")
 	}
 	for i := range f.rows {
-		if f.rows[i].notification.Same(n) {
-			f.rows[i].delivered = true
+		if f.rows[i].Same(n) {
+			f.rows[i].DeliveredAt = at
+			return nil
 		}
 	}
-	return nil
+	return errors.New("not in the log")
 }
 
 func (f *fakeStore) Undelivered(context.Context) ([]domain.Notification, error) {
 	var found []domain.Notification
 	for _, r := range f.rows {
-		if !r.delivered {
-			found = append(found, r.notification)
+		if r.DeliveredAt.IsZero() {
+			found = append(found, r)
 		}
 	}
 	return found, nil
@@ -233,6 +239,16 @@ func TestTickRetriesAFailedMessageWithBackoff(t *testing.T) {
 	f.sender.fail = nil
 	assertSent(t, f.tick("2027-01-05 16:00"), "Overdue:\n- Refill the fountain")
 	assertSent(t, f.tick("2027-01-05 16:01"))
+	if !strings.Contains(f.logs.String(), `"msg":"notification_send_failed"`) {
+		t.Errorf("logs = %s, want notification_send_failed", f.logs)
+	}
+
+	// After a success the next failure waits one minute again.
+	f.store.tasks = f.store.tasks[2:]
+	f.sender.fail = errors.New("telegram unreachable")
+	f.tick("2027-01-06 19:00")
+	f.sender.fail = nil
+	assertSent(t, f.tick("2027-01-06 19:01"), "Overdue:\n- Clean the litter box\n\nStill overdue:\n- Refill the fountain")
 }
 
 // J-007: a message recorded but not delivered before a crash is sent once.
@@ -253,6 +269,10 @@ func TestTickSendsAnUndeliveredFirstMessageAfterTheQuietHours(t *testing.T) {
 	f.sender.fail = nil
 	assertSent(t, f.tick("2027-01-05 22:15"))
 	assertSent(t, f.tick("2027-01-06 08:00"), "Overdue:\n- Refill the fountain")
+	// The first message came this morning, so no reminder tonight (OD-034).
+	f.store.tasks = f.store.tasks[2:3] // the fountain only
+	assertSent(t, f.tick("2027-01-06 19:00"))
+	assertSent(t, f.tick("2027-01-07 19:00"), "Still overdue:\n- Refill the fountain")
 }
 
 func TestTickDropsAnUndeliveredMessageThatNoLongerHolds(t *testing.T) {
@@ -276,7 +296,8 @@ func TestTickDropsAnUndeliveredMessageThatNoLongerHolds(t *testing.T) {
 	})
 }
 
-// An undelivered first message and today's reminder name the task once.
+// A first message still undelivered at the reminder time is sent as the
+// first message, with no reminder next to it.
 func TestTickNamesATaskOnce(t *testing.T) {
 	f := newFixture(t)
 	f.store.tasks = f.store.tasks[2:3]
@@ -309,7 +330,7 @@ func TestTickMarksAMessageSentDuringShutdown(t *testing.T) {
 	f.sender.onSend = cancel
 	f.now = at(t, "2027-01-05 15:00")
 	f.notifier.Tick(ctx)
-	if len(f.store.rows) != 1 || !f.store.rows[0].delivered {
+	if len(f.store.rows) != 1 || f.store.rows[0].DeliveredAt.IsZero() {
 		t.Errorf("log = %+v, want one delivered message", f.store.rows)
 	}
 }
@@ -320,5 +341,75 @@ func TestTickSkipsOnlyTheTaskItCannotRead(t *testing.T) {
 	assertSent(t, f.tick("2027-01-05 15:00"), "Overdue:\n- Refill the fountain")
 	if !strings.Contains(f.logs.String(), `"msg":"notification_check_failed"`) {
 		t.Errorf("logs = %s, want notification_check_failed", f.logs)
+	}
+}
+
+// Messages that could not be marked are kept when later ones are sent, and
+// each is marked with the time it was really sent.
+func TestTickKeepsEarlierUnmarkedMessages(t *testing.T) {
+	f := newFixture(t)
+	f.store.tasks = f.store.tasks[2:]
+	f.store.failMarks = true
+	f.tick("2027-01-05 15:00")
+	f.tick("2027-01-06 19:00")
+	f.store.failMarks = false
+	assertSent(t, f.tick("2027-01-06 19:01"))
+	for i, want := range []string{"2027-01-05 15:00", "2027-01-06 19:00"} {
+		if got := f.store.rows[i].DeliveredAt; !got.Equal(at(t, want)) {
+			t.Errorf("row %d delivered at %s, want %s", i, got, want)
+		}
+	}
+}
+
+// Every call out has a time limit, so a hung service cannot stop the loop.
+func TestTickBoundsTheSendAndTheReads(t *testing.T) {
+	f := newFixture(t)
+	f.now = at(t, "2027-01-05 15:00")
+	f.notifier.sender = senderFunc(func(ctx context.Context, _ string) error {
+		if _, ok := ctx.Deadline(); !ok {
+			t.Error("Send has no deadline")
+		}
+		return nil
+	})
+	f.notifier.Tick(context.Background())
+	if !f.store.readsBounded {
+		t.Error("the task read has no deadline")
+	}
+}
+
+func TestRunTicksAtOnceThenAtEveryIntervalUntilCancelled(t *testing.T) {
+	f := newFixture(t)
+	f.now = at(t, "2027-01-05 15:00")
+	f.sender.fail = errors.New("telegram unreachable")
+	attempts := make(chan struct{}, 10)
+	f.notifier.now = func() time.Time {
+		f.now = f.now.Add(time.Hour) // past every retry wait
+		return f.now
+	}
+	f.notifier.sender = senderFunc(func(context.Context, string) error {
+		select {
+		case attempts <- struct{}{}:
+		default:
+		}
+		return errors.New("telegram unreachable")
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() {
+		f.notifier.Run(ctx, 10*time.Millisecond)
+		close(stopped)
+	}()
+	for _, tick := range []string{"first", "second"} {
+		select {
+		case <-attempts:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("no %s tick within 5 s", tick)
+		}
+	}
+	cancel()
+	select {
+	case <-stopped:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run did not stop within 5 s of cancel")
 	}
 }

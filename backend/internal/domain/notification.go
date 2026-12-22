@@ -23,6 +23,9 @@ type Notification struct {
 	Due    time.Time // when the red period began; a completion starts a new one
 	Kind   NotificationKind
 	Day    Date
+	// DeliveredAt is when the message was sent, and zero until then. It is
+	// not part of the message's identity.
+	DeliveredAt time.Time
 }
 
 // Same reports whether n and other are the same message. Due times are

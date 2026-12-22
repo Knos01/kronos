@@ -90,7 +90,7 @@ func TestUndeliveredUntilMarkedDelivered(t *testing.T) {
 	}
 
 	pending, err := store.Undelivered(ctx)
-	if err != nil || !sameNotifications(pending, []domain.Notification{first}) {
+	if err != nil || !sameNotifications(pending, []domain.Notification{first}) || !pending[0].DeliveredAt.IsZero() {
 		t.Fatalf("Undelivered = %+v, %v; want the first message", pending, err)
 	}
 
@@ -127,10 +127,17 @@ func TestNotificationsFeedThePolicy(t *testing.T) {
 	if _, err := store.RecordNotification(ctx, first, due); err != nil {
 		t.Fatalf("RecordNotification: %v", err)
 	}
+	delivered := due.Add(5 * time.Second)
+	if err := store.MarkDelivered(ctx, first, delivered); err != nil {
+		t.Fatalf("MarkDelivered: %v", err)
+	}
 
 	sent, err := store.Notifications(ctx, "fountain", due)
 	if err != nil {
 		t.Fatalf("Notifications: %v", err)
+	}
+	if len(sent) != 1 || !sent[0].DeliveredAt.Equal(delivered.Truncate(time.Microsecond)) {
+		t.Errorf("Notifications = %+v, want one delivered at %s", sent, delivered)
 	}
 	got := policy.Owed(domain.Task{ID: "fountain", Schedule: domain.ScheduleInterval}, due, instant(t, "2027-01-11T18:30:00Z"), sent) // 19:30 in Rome
 	want := []domain.Notification{notification(t, due, domain.DailyReminder, "2027-01-11")}
