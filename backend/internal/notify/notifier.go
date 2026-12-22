@@ -26,6 +26,9 @@ type Log interface {
 	Notifications(ctx context.Context, taskID string, due time.Time) ([]domain.Notification, error)
 	MarkDelivered(ctx context.Context, n domain.Notification, at time.Time) error
 	Undelivered(ctx context.Context) ([]domain.Notification, error)
+
+	RecordRenewal(ctx context.Context, notice domain.RenewalNotice, sentAt time.Time) error
+	SentRenewals(ctx context.Context, validUntil domain.Date) ([]domain.RenewalNotice, error)
 }
 
 // Sender delivers one message to the household's chat.

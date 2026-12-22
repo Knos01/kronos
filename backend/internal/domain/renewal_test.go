@@ -61,3 +61,27 @@ func TestRenewalOwedStopsWhenTheNextCalendarIsLoaded(t *testing.T) {
 		t.Errorf("RenewalOwed with the next calendar = %v, want nothing", got)
 	}
 }
+
+func TestCalendarValidUntilIsTheEarliestEnd(t *testing.T) {
+	if last, ok := (Calendar{}).ValidUntil(); ok {
+		t.Errorf("ValidUntil of an empty calendar = %v, want none", last)
+	}
+	calendar := Calendar{
+		"paper":   {ValidUntil: date(t, "2028-01-31")},
+		"plastic": {ValidUntil: date(t, "2027-12-31")},
+		"glass":   {ValidUntil: date(t, "2028-06-30")},
+	}
+	if last, ok := calendar.ValidUntil(); !ok || last != date(t, "2027-12-31") {
+		t.Errorf("ValidUntil = %v, %v; want 2027-12-31", last, ok)
+	}
+}
+
+func TestDaysUntilCountsCalendarDays(t *testing.T) {
+	// Across the autumn clock change, whose day has 25 hours.
+	if got := date(t, "2027-10-30").DaysUntil(date(t, "2027-11-01")); got != 2 {
+		t.Errorf("DaysUntil = %d, want 2", got)
+	}
+	if got := date(t, "2027-12-31").DaysUntil(date(t, "2027-12-31")); got != 0 {
+		t.Errorf("DaysUntil the same day = %d, want 0", got)
+	}
+}

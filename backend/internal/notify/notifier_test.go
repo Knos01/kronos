@@ -24,6 +24,9 @@ type fakeStore struct {
 	failReadsOf string // task whose completions cannot be read
 	failMarks   bool
 	hang        bool // reads of completions wait until ctx ends
+
+	renewals     map[domain.RenewalNotice]time.Time
+	failRenewals bool // sent renewal warnings cannot be read
 	// readsBounded is whether the last read of the tasks had a deadline.
 	readsBounded bool
 }
@@ -93,6 +96,30 @@ func (f *fakeStore) Undelivered(context.Context) ([]domain.Notification, error) 
 	return found, nil
 }
 
+func (f *fakeStore) RecordRenewal(ctx context.Context, notice domain.RenewalNotice, sentAt time.Time) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if f.failMarks {
+		return errors.New("database unavailable")
+	}
+	f.renewals[notice] = sentAt
+	return nil
+}
+
+func (f *fakeStore) SentRenewals(_ context.Context, validUntil domain.Date) ([]domain.RenewalNotice, error) {
+	if f.failRenewals {
+		return nil, errors.New("database unavailable")
+	}
+	var sent []domain.RenewalNotice
+	for notice := range f.renewals {
+		if notice.ValidUntil == validUntil {
+			sent = append(sent, notice)
+		}
+	}
+	return sent, nil
+}
+
 type fakeSender struct {
 	attempts int
 	sent     []string
@@ -141,7 +168,7 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	schedule := domain.CollectionSchedule{Days: []domain.Date{day}, DueAt: domain.ClockTime{Hour: 19}, Location: rome(t), ValidUntil: day}
+	schedule := domain.CollectionSchedule{Days: []domain.Date{day}, DueAt: domain.ClockTime{Hour: 19}, Location: rome(t), ValidUntil: domain.Date{Year: 2027, Month: time.December, Day: 31}}
 	store := &fakeStore{
 		tasks: []domain.Task{
 			{ID: "collect-paper", Name: "Paper", Schedule: domain.ScheduleCalendar, YellowThreshold: 7 * time.Hour},
@@ -149,7 +176,8 @@ func newFixture(t *testing.T) *fixture {
 			{ID: "fountain", Name: "Refill the fountain", Schedule: domain.ScheduleInterval, Interval: 24 * time.Hour, CreatedAt: at(t, "2027-01-04 15:00")},
 			{ID: "litter", Name: "Clean the litter box", Schedule: domain.ScheduleInterval, Interval: 24 * time.Hour, CreatedAt: at(t, "2027-01-05 19:00")},
 		},
-		latest: map[string]*domain.Completion{},
+		latest:   map[string]*domain.Completion{},
+		renewals: map[domain.RenewalNotice]time.Time{},
 	}
 	f := &fixture{t: t, store: store, sender: &fakeSender{}, logs: &bytes.Buffer{}}
 	f.restart(domain.Calendar{"collect-paper": schedule, "collect-plastic": schedule})
