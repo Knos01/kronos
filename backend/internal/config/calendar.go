@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -39,7 +40,8 @@ type moveEntry struct {
 // LoadCalendar reads the collection calendar (FR-008) and checks it against
 // the tasks: every calendar task needs a collection, and every collection
 // must belong to a calendar task. An empty path is fine only when no task
-// uses the calendar. Any mistake stops the backend at start-up.
+// uses the calendar. Any mistake stops the backend at start-up; the error
+// lists every mistake.
 func LoadCalendar(path string, tasks []domain.Task) (domain.Calendar, error) {
 	var calendarTasks []string
 	for _, task := range tasks {
@@ -60,82 +62,90 @@ func LoadCalendar(path string, tasks []domain.Task) (domain.Calendar, error) {
 	}
 	calendar, err := file.toCalendar(calendarTasks)
 	if err != nil {
-		return nil, fmt.Errorf("calendar file %s: %w", path, err)
+		return nil, prefixEach("calendar file "+path, err)
 	}
 	return calendar, nil
 }
 
+// toCalendar checks the file and converts it. The error joins every mistake.
 func (f calendarFile) toCalendar(calendarTasks []string) (domain.Calendar, error) {
+	var problems []error
 	location, err := time.LoadLocation(f.TimeZone)
 	// Local would follow the host, often UTC in a container.
 	if f.TimeZone == "" || f.TimeZone == "Local" || err != nil {
-		return nil, fmt.Errorf("time_zone %q is not a known time zone such as Europe/Rome", f.TimeZone)
+		problems = append(problems, fmt.Errorf("time_zone %q is not a known time zone such as Europe/Rome", f.TimeZone))
 	}
 	dueAt, err := parseClockTime(f.DueTime)
 	if err != nil {
-		return nil, fmt.Errorf("due_time: %w", err)
+		problems = append(problems, fmt.Errorf("due_time: %w", err))
 	}
-	validFrom, err := domain.ParseDate(f.ValidFrom)
-	if err != nil {
-		return nil, fmt.Errorf("valid_from: %w", err)
+	validFrom, fromErr := domain.ParseDate(f.ValidFrom)
+	if fromErr != nil {
+		problems = append(problems, fmt.Errorf("valid_from: %w", fromErr))
 	}
-	validUntil, err := domain.ParseDate(f.ValidUntil)
-	if err != nil {
-		return nil, fmt.Errorf("valid_until: %w", err)
+	validUntil, untilErr := domain.ParseDate(f.ValidUntil)
+	if untilErr != nil {
+		problems = append(problems, fmt.Errorf("valid_until: %w", untilErr))
 	}
 
-	for taskID := range f.Collections {
+	for _, taskID := range slices.Sorted(maps.Keys(f.Collections)) {
 		if !slices.Contains(calendarTasks, taskID) {
-			return nil, fmt.Errorf("collection %q is not a calendar task in the task file", taskID)
+			problems = append(problems, fmt.Errorf("collection %q is not a calendar task in the task file", taskID))
 		}
 	}
 	calendar := domain.Calendar{}
 	for _, taskID := range calendarTasks {
 		entry, ok := f.Collections[taskID]
 		if !ok {
-			return nil, fmt.Errorf("calendar task %q has no collection", taskID)
+			problems = append(problems, fmt.Errorf("calendar task %q has no collection", taskID))
+			continue
 		}
 		rules, err := entry.toRules(validFrom, validUntil)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", taskID, err)
+			problems = append(problems, prefixEach(taskID, err))
+			continue
+		}
+		if fromErr != nil || untilErr != nil {
+			continue // the days cannot be computed without the validity period
 		}
 		days, err := rules.Days()
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", taskID, err)
+			problems = append(problems, prefixEach(taskID, err))
+			continue
 		}
 		calendar[taskID] = domain.CollectionSchedule{Days: days, DueAt: dueAt, Location: location, ValidUntil: validUntil}
+	}
+	if len(problems) > 0 {
+		return nil, errors.Join(problems...)
 	}
 	return calendar, nil
 }
 
+// toRules converts one collection. The error joins every mistake.
 func (e collectionEntry) toRules(validFrom, validUntil domain.Date) (domain.CollectionRules, error) {
 	rules := domain.CollectionRules{ValidFrom: validFrom, ValidUntil: validUntil}
+	var problems []error
+	date := func(field, value string) domain.Date {
+		day, err := domain.ParseDate(value)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("%s: %w", field, err))
+		}
+		return day
+	}
 	for _, name := range e.Weekdays {
 		weekday, ok := weekdays[strings.ToLower(name)]
 		if !ok {
-			return rules, fmt.Errorf("weekday %q must be one of monday ... sunday", name)
+			problems = append(problems, fmt.Errorf("weekday %q must be one of monday ... sunday", name))
 		}
 		rules.Weekdays = append(rules.Weekdays, weekday)
 	}
 	for _, value := range e.Dates {
-		day, err := domain.ParseDate(value)
-		if err != nil {
-			return rules, fmt.Errorf("dates: %w", err)
-		}
-		rules.Dates = append(rules.Dates, day)
+		rules.Dates = append(rules.Dates, date("dates", value))
 	}
 	for _, move := range e.Moves {
-		from, err := domain.ParseDate(move.From)
-		if err != nil {
-			return rules, fmt.Errorf("moves: from: %w", err)
-		}
-		to, err := domain.ParseDate(move.To)
-		if err != nil {
-			return rules, fmt.Errorf("moves: to: %w", err)
-		}
-		rules.Moves = append(rules.Moves, domain.Move{From: from, To: to})
+		rules.Moves = append(rules.Moves, domain.Move{From: date("moves: from", move.From), To: date("moves: to", move.To)})
 	}
-	return rules, nil
+	return rules, errors.Join(problems...)
 }
 
 var weekdays = map[string]time.Weekday{

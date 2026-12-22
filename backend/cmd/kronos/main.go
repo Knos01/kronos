@@ -2,6 +2,9 @@
 // brings the database schema up to date, stores the done events that panels
 // publish over MQTT, and keeps each task's retained state on the broker
 // current (AD-017). Notifications are added by later pull requests.
+//
+// `kronos check` only checks the task file and the collection calendar, and
+// prints the next collections (OD-031).
 package main
 
 import (
@@ -16,6 +19,7 @@ import (
 	// time zone files for Europe/Rome.
 	_ "time/tzdata"
 
+	"github.com/Knos01/kronos/backend/internal/check"
 	"github.com/Knos01/kronos/backend/internal/config"
 	"github.com/Knos01/kronos/backend/internal/mqtt"
 	"github.com/Knos01/kronos/backend/internal/state"
@@ -27,6 +31,22 @@ import (
 const stateRefreshInterval = time.Minute
 
 func main() {
+	switch arguments := os.Args[1:]; {
+	case len(arguments) == 0:
+		runBackend()
+	case len(arguments) == 1 && arguments[0] == "check":
+		if err := check.Run(os.Getenv, os.Stdout, time.Now()); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	default:
+		fmt.Fprintln(os.Stderr, "usage: kronos [check]")
+		os.Exit(2)
+	}
+}
+
+// runBackend runs the backend until it is told to stop.
+func runBackend() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 
 	// Stop on Ctrl+C locally and on SIGTERM from a service manager or container.

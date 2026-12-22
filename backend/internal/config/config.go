@@ -65,7 +65,7 @@ type taskEntry struct {
 }
 
 // LoadTasks reads and checks the task file. Any mistake stops the backend
-// at start-up, with the task and field named in the error.
+// at start-up. The error lists every mistake, with its task and field.
 func LoadTasks(path string) ([]domain.Task, error) {
 	var file tasksFile
 	if err := decodeStrictYAML(path, "task file", &file); err != nil {
@@ -77,55 +77,75 @@ func LoadTasks(path string) ([]domain.Task, error) {
 
 	tasks := make([]domain.Task, 0, len(file.Tasks))
 	seen := make(map[string]bool)
+	var problems []error
 	for i, entry := range file.Tasks {
 		task, err := entry.toTask()
 		if err != nil {
-			return nil, fmt.Errorf("task file %s, task %d: %w", path, i+1, err)
+			problems = append(problems, prefixEach(fmt.Sprintf("task file %s, task %d", path, i+1), err))
 		}
-		if seen[task.ID] {
-			return nil, fmt.Errorf("task file %s: duplicate task ID %q", path, task.ID)
+		if seen[entry.ID] {
+			problems = append(problems, fmt.Errorf("task file %s: duplicate task ID %q", path, entry.ID))
 		}
-		seen[task.ID] = true
+		seen[entry.ID] = true
 		tasks = append(tasks, task)
+	}
+	if len(problems) > 0 {
+		return nil, errors.Join(problems...)
 	}
 	return tasks, nil
 }
 
-// toTask checks one entry and converts it.
+// prefixEach puts prefix before err or, when err joins several errors,
+// before each of them, so every line of the message says where it belongs.
+func prefixEach(prefix string, err error) error {
+	joined, ok := err.(interface{ Unwrap() []error })
+	if !ok {
+		return fmt.Errorf("%s: %w", prefix, err)
+	}
+	var prefixed []error
+	for _, one := range joined.Unwrap() {
+		prefixed = append(prefixed, prefixEach(prefix, one))
+	}
+	return errors.Join(prefixed...)
+}
+
+// toTask checks one entry and converts it. The error joins every mistake.
 func (e taskEntry) toTask() (domain.Task, error) {
+	var problems []error
 	if !domain.ValidTaskID(e.ID) {
-		return domain.Task{}, fmt.Errorf("id %q must use only a-z, 0-9 and -", e.ID)
+		problems = append(problems, fmt.Errorf("id %q must use only a-z, 0-9 and -", e.ID))
 	}
 	task := domain.Task{ID: e.ID, Name: strings.TrimSpace(e.Name), Schedule: domain.Schedule(e.Schedule)}
 	if task.Name == "" {
-		return domain.Task{}, fmt.Errorf("%s: name is missing", e.ID)
+		problems = append(problems, fmt.Errorf("%s: name is missing", e.ID))
 	}
 
 	switch task.Schedule {
 	case domain.ScheduleInterval:
 		interval, err := positiveDuration(e.Interval)
 		if err != nil {
-			return domain.Task{}, fmt.Errorf("%s: interval: %w", e.ID, err)
+			problems = append(problems, fmt.Errorf("%s: interval: %w", e.ID, err))
 		}
 		task.Interval = interval
 	case domain.ScheduleCalendar:
 		if e.Interval != "" {
-			return domain.Task{}, fmt.Errorf("%s: a calendar task has no interval", e.ID)
+			problems = append(problems, fmt.Errorf("%s: a calendar task has no interval", e.ID))
 		}
 	default:
-		return domain.Task{}, fmt.Errorf("%s: schedule %q must be interval or calendar", e.ID, e.Schedule)
+		problems = append(problems, fmt.Errorf("%s: schedule %q must be interval or calendar", e.ID, e.Schedule))
 	}
 
 	threshold, err := positiveDuration(e.YellowThreshold)
 	if err != nil {
-		return domain.Task{}, fmt.Errorf("%s: yellow_threshold: %w", e.ID, err)
+		problems = append(problems, fmt.Errorf("%s: yellow_threshold: %w", e.ID, err))
 	}
 	task.YellowThreshold = threshold
-	// Otherwise the task would turn yellow as soon as it is done.
-	if task.Schedule == domain.ScheduleInterval && threshold >= task.Interval {
-		return domain.Task{}, fmt.Errorf("%s: yellow_threshold %s must be shorter than the interval %s", e.ID, e.YellowThreshold, e.Interval)
+	// Otherwise the task would turn yellow as soon as it is done. An interval
+	// of zero was already reported above.
+	if task.Interval > 0 && threshold >= task.Interval {
+		problems = append(problems, fmt.Errorf("%s: yellow_threshold %s must be shorter than the interval %s", e.ID, e.YellowThreshold, e.Interval))
 	}
-	return task, nil
+	return task, errors.Join(problems...)
 }
 
 // positiveDuration parses a Go duration such as 72h and requires it to be
