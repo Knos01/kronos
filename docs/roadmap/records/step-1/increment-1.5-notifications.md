@@ -249,7 +249,7 @@ reported it.
 
 | Check | Result |
 | --- | --- |
-| Setup guide, steps 1 to 7 | The test message arrived. Step 5 first printed nothing: Telegram had no event for the bot until it was removed from the group and added again. The guide now covers this |
+| Setup guide, steps 1 to 7 | The test message arrived. Step 5 first printed nothing, because Telegram had no event for the bot. After the advice to remove the bot from the group, add it again and repeat the command, the group was listed. The guide now covers this |
 | The backend starts with the red task | One message arrived in the group |
 | The backend stops and starts again | No second message |
 

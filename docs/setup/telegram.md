@@ -36,6 +36,7 @@ a chat.
 5. **Find the group's ID:**
 
    ```powershell
+   $r = @()
    $r = (Invoke-RestMethod "https://api.telegram.org/bot$env:KRONOS_TELEGRAM_TOKEN/getUpdates").result
    "Events: $(@($r).Count)"
    @($r.message.chat) + @($r.my_chat_member.chat) | Where-Object { $_ } | Select-Object id, title, type -Unique
@@ -52,8 +53,10 @@ a chat.
    (Invoke-RestMethod "https://api.telegram.org/bot$env:KRONOS_TELEGRAM_TOKEN/getMe").result.username
    ```
 
-   If it does, remove the bot from the group, add it again, repeat step 3, and
-   run the first command of this step again. Telegram keeps these events for
+   If it prints another username, the token belongs to another bot: repeat
+   step 4 with the right token. If it is the same, remove the bot from the
+   group, add it again, repeat step 3, and run the first commands of this step
+   again. Telegram keeps these events for
    at most 24 hours.
 6. **Set the ID** in the same window, with your number:
 
