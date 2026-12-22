@@ -22,9 +22,11 @@ type Completions interface {
 	LatestCompletion(ctx context.Context, taskID string) (*domain.Completion, error)
 }
 
-// Publisher sends a task's state to the broker.
+// Publisher keeps a task's retained state on the broker.
 type Publisher interface {
 	PublishState(taskID string, state domain.TaskState) error
+	// ClearState removes the retained state, so the task shows as unknown.
+	ClearState(taskID string) error
 }
 
 // changeBuffer is how many completion notices wait for the refresh loop.

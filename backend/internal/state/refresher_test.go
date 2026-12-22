@@ -47,6 +47,7 @@ func (f *fakeStore) complete(taskID string, at time.Time) {
 type fakePublisher struct {
 	mu        sync.Mutex
 	published []string // "task=state"
+	cleared   []string // task IDs
 	fail      error
 	notify    chan struct{}
 }
@@ -61,6 +62,16 @@ func (f *fakePublisher) PublishState(taskID string, state domain.TaskState) erro
 	if f.notify != nil {
 		f.notify <- struct{}{}
 	}
+	return nil
+}
+
+func (f *fakePublisher) ClearState(taskID string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.fail != nil {
+		return f.fail
+	}
+	f.cleared = append(f.cleared, taskID)
 	return nil
 }
 
@@ -187,6 +198,35 @@ func TestRefreshAllLogsAnExpiredCalendarOnce(t *testing.T) {
 	if got := strings.Count(r.logs.String(), `"msg":"calendar_expired"`); got != 1 {
 		t.Errorf("calendar_expired logged %d times, want once; logs = %s", got, r.logs)
 	}
+}
+
+// TestRefreshAllClearsTheStateWhenTheCalendarEnds (OD-033): the last colour
+// must not stay on the panel once the calendar has ended. A new calendar,
+// loaded by a restart, publishes a colour again.
+func TestRefreshAllClearsTheStateWhenTheCalendarEnds(t *testing.T) {
+	r := newRefresherUnderTest(t)
+	r.store.tasks = r.store.tasks[1:] // the calendar task only
+	calendar := domain.Calendar{"collect-paper": {
+		Days:       []domain.Date{{Year: 2026, Month: time.December, Day: 3}},
+		DueAt:      domain.ClockTime{Hour: 19},
+		Location:   time.UTC,
+		ValidUntil: domain.Date{Year: 2026, Month: time.December, Day: 3},
+	}}
+	refresher := NewRefresher(r.store, r.store, calendar, r.clock.Now, slog.New(slog.NewJSONHandler(r.logs, nil)))
+
+	r.clock.set(time.Date(2026, 12, 3, 23, 59, 0, 0, time.UTC))
+	refresher.RefreshAll(context.Background(), r.publisher)
+	assertPublished(t, r.publisher.take(), "collect-paper=overdue")
+	assertPublished(t, r.publisher.cleared)
+
+	r.clock.set(time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC))
+	r.publisher.fail = errors.New("not connected")
+	refresher.RefreshAll(context.Background(), r.publisher)
+	r.publisher.fail = nil
+	refresher.RefreshAll(context.Background(), r.publisher) // tried again
+	refresher.RefreshAll(context.Background(), r.publisher) // once is enough
+	assertPublished(t, r.publisher.take())
+	assertPublished(t, r.publisher.cleared, "collect-paper")
 }
 
 // TestRefreshAllRetriesAFailedPublish: a state the broker did not take is

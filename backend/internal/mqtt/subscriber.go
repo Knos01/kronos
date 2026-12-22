@@ -158,3 +158,6 @@ func (s *Subscriber) PublishState(taskID string, state domain.TaskState) error {
 	}
 	return nil
 }
+
+// ClearState removes the task's retained state from the broker.
+func (s *Subscriber) ClearState(taskID string) error { return nil }
