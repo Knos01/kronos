@@ -222,7 +222,9 @@ tasks:
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	stopped := make(chan error, 1)
-	go func() { stopped <- run(ctx, slog.New(slog.NewJSONHandler(logs, nil)), settings) }()
+	go func() {
+		stopped <- run(ctx, slog.New(slog.NewJSONHandler(logs, nil)), settings, services{now: time.Now})
+	}()
 
 	waitFor(t, "backend_ready", func() bool { return slices.Contains(logs.events(t), "backend_ready") })
 	// A panel that connects now gets the retained states published at start-up.
@@ -280,7 +282,7 @@ func TestRunFailsFastOnAnInvalidTasksFile(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	err := run(ctx, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)), settings)
+	err := run(ctx, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)), settings, services{now: time.Now})
 	if err == nil || !strings.Contains(err.Error(), "no tasks") {
 		t.Errorf("run = %v, want an error about the task file", err)
 	}
@@ -292,5 +294,74 @@ func TestAnUnknownArgumentPrintsTheUsage(t *testing.T) {
 		if code := execute(arguments, &stdout, &stderr); code != 2 || !strings.Contains(stderr.String(), "usage: kronos [check]") {
 			t.Errorf("execute(%q) = %d with %q, want 2 and the usage", arguments, code, stderr.String())
 		}
+	}
+}
+
+// chat records the messages that would go to Telegram.
+type chat struct {
+	mu       sync.Mutex
+	messages []string
+}
+
+func (c *chat) Send(_ context.Context, text string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.messages = append(c.messages, text)
+	return nil
+}
+
+func (c *chat) sent() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.messages)
+}
+
+// TestBackendNotifiesOnceAcrossARestart runs the whole backend with a red
+// task: one message at the first start, and none after a restart, because the
+// notification log in PostgreSQL remembers it (J-007).
+func TestBackendNotifiesOnceAcrossARestart(t *testing.T) {
+	// Noon in Rome, outside the quiet hours whenever the test runs.
+	noon := time.Date(2027, time.January, 20, 11, 0, 0, 0, time.UTC)
+	settings := config.Config{DatabaseURL: testDatabaseURL, MQTTBroker: testBrokerURL, TasksFile: writeTasksFile(t, `
+tasks:
+  - id: litter
+    name: Clean the litter box
+    schedule: interval
+    interval: 24h
+    yellow_threshold: 4h
+`)}
+	household := &chat{}
+	runUntil := func(now time.Time, what string, condition func(events []string) bool) {
+		t.Helper()
+		logs := &logRecorder{}
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		stopped := make(chan error, 1)
+		go func() {
+			stopped <- run(ctx, slog.New(slog.NewJSONHandler(logs, nil)), settings,
+				services{now: func() time.Time { return now }, sender: household})
+		}()
+		waitFor(t, what, func() bool { return condition(logs.events(t)) })
+		cancel()
+		select {
+		case err := <-stopped:
+			if err != nil {
+				t.Fatalf("run: %v", err)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("run did not stop within 10 s")
+		}
+	}
+	ready := func(events []string) bool { return slices.Contains(events, "backend_ready") }
+
+	runUntil(noon.Add(-48*time.Hour), "the first start, which creates the task", ready)
+	if got := household.sent(); len(got) != 0 {
+		t.Fatalf("messages about a new task = %q, want none", got)
+	}
+	runUntil(noon, "the message", func([]string) bool { return len(household.sent()) > 0 })
+	// Shutdown waits for the notifier's first check, so it has run by then.
+	runUntil(noon.Add(time.Minute), "the restart", ready)
+	if got := household.sent(); !slices.Equal(got, []string{"Overdue:\n- Clean the litter box"}) {
+		t.Errorf("messages = %q, want one about the litter box", got)
 	}
 }

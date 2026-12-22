@@ -20,6 +20,10 @@ type Config struct {
 	MQTTPassword string // KRONOS_MQTT_PASSWORD, optional, secret
 	TasksFile    string // KRONOS_TASKS_FILE, required
 	CalendarFile string // KRONOS_CALENDAR_FILE, required only for calendar tasks
+	// The Telegram bot and the household's chat: both, or neither for a
+	// backend without notifications, such as one on a development machine.
+	TelegramToken  string // KRONOS_TELEGRAM_TOKEN, optional, secret
+	TelegramChatID string // KRONOS_TELEGRAM_CHAT_ID, optional, private
 }
 
 // FromEnv reads the settings with getenv, normally os.Getenv. It reports

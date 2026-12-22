@@ -23,8 +23,10 @@ import (
 	"github.com/Knos01/kronos/backend/internal/check"
 	"github.com/Knos01/kronos/backend/internal/config"
 	"github.com/Knos01/kronos/backend/internal/mqtt"
+	"github.com/Knos01/kronos/backend/internal/notify"
 	"github.com/Knos01/kronos/backend/internal/state"
 	"github.com/Knos01/kronos/backend/internal/store"
+	"github.com/Knos01/kronos/backend/internal/telegram"
 )
 
 // stateRefreshInterval is how often every state is recomputed, so a task
@@ -64,7 +66,7 @@ func runBackend(stdout io.Writer) int {
 
 	settings, err := config.FromEnv(os.Getenv)
 	if err == nil {
-		err = run(ctx, logger, settings)
+		err = run(ctx, logger, settings, services{now: time.Now, sender: newSender(settings)})
 	}
 	if err != nil {
 		logger.Error("backend_failed", "error", err)
@@ -73,10 +75,25 @@ func runBackend(stdout io.Writer) int {
 	return 0
 }
 
+// services are what run takes from outside the process, so tests can replace
+// them.
+type services struct {
+	now    func() time.Time
+	sender notify.Sender // nil when Telegram is not configured
+}
+
+// newSender returns the Telegram bot, or nil when it is not configured.
+func newSender(settings config.Config) notify.Sender {
+	if settings.TelegramToken == "" {
+		return nil
+	}
+	return telegram.NewBot(settings.TelegramToken, settings.TelegramChatID)
+}
+
 // run holds the backend's lifetime: it returns when ctx is cancelled, or
 // earlier with an error if start-up fails. It is separate from main so tests
-// can drive it with their own context, logger and settings.
-func run(ctx context.Context, logger *slog.Logger, settings config.Config) error {
+// can drive it with their own context, logger, settings and services.
+func run(ctx context.Context, logger *slog.Logger, settings config.Config, services services) error {
 	logger.Info("backend_started")
 
 	// The task and calendar files are checked first, so a mistake in them
@@ -98,12 +115,12 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config) error
 		return err
 	}
 	defer db.Close()
-	if err := db.SyncTasks(ctx, tasks, time.Now()); err != nil {
+	if err := db.SyncTasks(ctx, tasks, services.now()); err != nil {
 		return err
 	}
 
-	states := state.NewRefresher(db, db, calendar, time.Now, logger)
-	handler := mqtt.NewDoneHandler(db, time.Now, logger, states.TaskChanged)
+	states := state.NewRefresher(db, db, calendar, services.now, logger)
+	handler := mqtt.NewDoneHandler(db, services.now, logger, states.TaskChanged)
 	// The subscriber gets a context that the shutdown signal does not cancel.
 	// On Ctrl+C or SIGTERM ctx is cancelled before Close at the end of run;
 	// an event handled in between would fail its database calls, yet Paho
