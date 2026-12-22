@@ -75,7 +75,7 @@ point to the [roadmap](../roadmap.md).
 | --- | --- | --- | --- |
 | FR-001 | Tasks are data. Each task is a database record with `id`, `name`, `schedule type` (interval or calendar), `interval` (interval type only), `yellow threshold`, and `source` (button or sensor). | Confirmed, OB "Tasks are data". | A task's behavior is fully determined by its record and the calendar configuration. No task-specific branches exist in backend code (review check). |
 | FR-002 | Adding a task requires no backend code change and no backend redeploy. | Confirmed, OB principle "No rewrites". | Insert a new task record into a running system. Its state is published on `home/task/{id}/state` without rebuilding or redeploying the backend. Whether a restart is acceptable is in [OD-014](../open-decisions.md). |
-| FR-003 | Each task has exactly one of three states: up to date (green), due soon (yellow), overdue (red). | Confirmed, OB step 1. | For every task and instant, the backend computes exactly one state. The LED shows the matching colour. |
+| FR-003 | Each task has exactly one of three states: up to date (green), due soon (yellow), overdue (red). | Confirmed, OB step 1. | For every task and instant, the backend computes exactly one state. The LED shows the matching colour. Exception: a collection task has no state after its calendar's last valid day (FR-060), and the panel shows it as unknown ([OD-033](../open-decisions.md)). |
 | FR-004 | A task becomes due soon when the current time is within its yellow threshold before its due time. It becomes overdue at its due time. | Confirmed meaning of yellow threshold ("when the LED turns yellow"). Boundary rule confirmed by the owner on 2026-11-25: inclusive, due soon from `due time − threshold` and overdue from the due time. | Unit tests at the threshold and due instants, including across DST changes (FR-013). |
 | FR-005 | Pressing a task's button marks it done and resets its timer. | Confirmed, OB step 1. | After a press, the backend records one completion and the state becomes up to date. The LED turns green while the panel is connected ([QA-001](../arc42/README.md#10-quality-requirements)). |
 | FR-006 | A completion records who and when. | Confirmed, OB work plan block 2. Step 1 records `source = panel` and `who = null`; attribution is revisited at Step 6 ([OD-009](../open-decisions.md), resolved). | Each stored completion has a timestamp and a source; `who` may be empty in Step 1. |
@@ -162,7 +162,8 @@ contract are specified in the
 - **Derived state (proposal, [AD-009](../arc42/decisions/AD-009-derived-state-and-time.md)):**
   a task's state is computed from its record, its latest effective completion,
   the calendar, and the current time. It is not edited directly.
-- **Exactly one state per task at any instant** (FR-003). The order is up to
+- **Exactly one state per task at any instant** (FR-003), except a collection
+  task whose calendar has ended, which has none (OD-033). The order is up to
   date → due soon → overdue as time passes. Only a completion moves a task back
   to up to date.
 - **Completion ownership:** a completion is a fact created only from a valid

@@ -22,10 +22,16 @@ type Completions interface {
 	LatestCompletion(ctx context.Context, taskID string) (*domain.Completion, error)
 }
 
-// Publisher sends a task's state to the broker.
+// Publisher keeps a task's retained state on the broker.
 type Publisher interface {
 	PublishState(taskID string, state domain.TaskState) error
+	// ClearState removes the retained state, so the task shows as unknown.
+	ClearState(taskID string) error
 }
+
+// noState is kept in Refresher.published for a task whose retained state was
+// cleared.
+const noState domain.TaskState = ""
 
 // changeBuffer is how many completion notices wait for the refresh loop.
 // More are dropped: they all ask for the same refresh, and the periodic
@@ -119,14 +125,15 @@ func (r *Refresher) refresh(ctx context.Context, publisher Publisher, task domai
 	}
 	state, ok := domain.CurrentState(task, r.calendar, latest, now)
 	if !ok {
-		// Only a calendar task past its calendar's last valid day gets here
-		// (the loader gives every calendar task a schedule).
-		// The panel keeps the last state it got (a known limit); the log
+		// A calendar task past its calendar's last valid day, or one that is
+		// still in the database but no longer in the files.
+		// Its last colour must not stay on the panel (OD-033); the log
 		// tells the household to load the next calendar (FR-060).
 		if !r.expired[task.ID] {
 			r.expired[task.ID] = true
 			r.logger.Warn("calendar_expired", "task_id", task.ID)
 		}
+		r.clear(publisher, task.ID)
 		return
 	}
 	if r.published[task.ID] == state {
@@ -138,6 +145,20 @@ func (r *Refresher) refresh(ctx context.Context, publisher Publisher, task domai
 	}
 	r.published[task.ID] = state
 	r.logger.Info("state_published", "task_id", task.ID, "state", string(state))
+}
+
+// clear removes the task's retained state, once. After a restart it does so
+// again, because the broker may still hold a state from before.
+func (r *Refresher) clear(publisher Publisher, taskID string) {
+	if state, sent := r.published[taskID]; sent && state == noState {
+		return
+	}
+	if err := publisher.ClearState(taskID); err != nil {
+		r.logger.Error("state_clear_failed", "task_id", taskID, "error", err)
+		return
+	}
+	r.published[taskID] = noState
+	r.logger.Info("state_cleared", "task_id", taskID)
 }
 
 // logFailure logs a failed read, unless the backend is shutting down: then

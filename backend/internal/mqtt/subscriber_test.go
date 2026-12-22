@@ -180,6 +180,43 @@ func TestPublishStateIsRetainedForLaterSubscribers(t *testing.T) {
 	}
 }
 
+// TestClearStateRemovesTheRetainedState (OD-033): a panel that is connected
+// gets an empty payload, and one that connects later gets nothing.
+func TestClearStateRemovesTheRetainedState(t *testing.T) {
+	subscriber, _ := startSubscriber(t, newClientID("clear"))
+	defer subscriber.Close()
+	const topic = "home/task/clear-test/state"
+	t.Cleanup(func() { publish(t, topic, true, "") })
+	listen := func() chan string {
+		received := make(chan string, 10)
+		panel := paho.NewClient(paho.NewClientOptions().AddBroker(testBrokerURL).SetClientID(newClientID("panel")))
+		if token := panel.Connect(); !token.WaitTimeout(5*time.Second) || token.Error() != nil {
+			t.Fatalf("panel connect: %v", token.Error())
+		}
+		t.Cleanup(func() { panel.Disconnect(250) })
+		token := panel.Subscribe(topic, 1, func(_ paho.Client, m paho.Message) { received <- string(m.Payload()) })
+		if !token.WaitTimeout(5*time.Second) || token.Error() != nil {
+			t.Fatalf("panel subscribe: %v", token.Error())
+		}
+		return received
+	}
+
+	if err := subscriber.PublishState("clear-test", domain.Overdue); err != nil {
+		t.Fatalf("PublishState: %v", err)
+	}
+	connected := listen()
+	expectTopic(t, connected, "overdue")
+	if err := subscriber.ClearState("clear-test"); err != nil {
+		t.Fatalf("ClearState: %v", err)
+	}
+	expectTopic(t, connected, "")
+	select {
+	case payload := <-listen():
+		t.Errorf("a new panel got %q, want nothing", payload)
+	case <-time.After(500 * time.Millisecond):
+	}
+}
+
 // TestSubscriberReportsAReconnectButNotTheFirstConnect: another client that
 // takes over the client ID makes the broker drop the subscriber, which then
 // reconnects on its own. Only that reconnect is reported.

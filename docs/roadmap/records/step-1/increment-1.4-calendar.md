@@ -100,3 +100,30 @@ the host), and the refresher logs `calendar_expired` once per task when the
 calendar has ended. Known limit: the panel then keeps the last colour it got;
 what it should show is OD-033. `go test -count=1 -p 1 ./...`: `ok` for all
 six packages, 65 top-level tests.
+
+## 2026-12-22: state cleared when the calendar ends, Windows PC (owner's machine), run by the agent
+
+**Change verified:** `mqtt.Subscriber.ClearState` and its use in
+`state.Refresher` (OD-033), on branch `feat/step-1-clear-expired-state`.
+This removes the known limit of the previous run.
+
+**Environment:** Windows 11, Go 1.27.5, Docker Desktop. **Boundary:** the
+refresher with a fake publisher and an injected clock; `ClearState` against
+real Mosquitto 2.0.22.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 ./internal/state ./internal/mqtt` with a stub (commit `35a6f34`) | `FAIL`: both new tests (`published [], want [collect-paper]`; no empty payload within 5 s) |
+| GREEN | `go test -count=1 ./...` | `ok` for all six packages; 88 top-level tests |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+Covered: the last colour until the last valid day ends; the clear at
+midnight, tried again after a failed publish and then not repeated; a
+connected panel gets the empty payload and a later one gets nothing.
+
+**Not verified:** the panel's "unknown" display (firmware, increment 1.6).
+
+After the agent review: a new test covers the clear after a restart past the
+last valid day, after a reconnect, and the colour of a new calendar. It passed
+at once, because the behaviour existed; without the restart and reconnect
+handling it fails. 89 top-level tests.

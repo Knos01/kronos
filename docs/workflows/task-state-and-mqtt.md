@@ -7,7 +7,7 @@
   details the owner may settle while coding.
 - Authority: project owner
 - Related requirements / journeys / ADRs: FR-003–FR-016, FR-021; J-001–J-010; AD-001, AD-003, AD-009, AD-011
-- Implementation / conformance evidence: partial, in the [increment 1.3 record](../roadmap/records/step-1/increment-1.3-domain.md). The `done` topic format, the persistent QoS 1 session and the retained-message filter are tested against real Mosquitto; the duplicate window and the unknown task in handler tests with a fake store and in store tests against real PostgreSQL. One end-to-end test runs the whole backend against both: a panel press becomes one stored completion and an immediate second press is a duplicate. No QoS 1 redelivery over the broker is exercised. The retained `state` of every task is published at start-up, after each stored completion, on a one-minute tick and in full after each MQTT reconnect (2026-12-20): the refresher is tested with a fake store, publisher and clock, and `PublishState`, the start-up publish and the reconnect report against real Mosquitto; calendar tasks follow the collection calendar ([increment 1.4 record](../roadmap/records/step-1/increment-1.4-calendar.md)); clearing a deleted task's `state`, `undo` and the firmware are not implemented yet.
+- Implementation / conformance evidence: partial, in the [increment 1.3 record](../roadmap/records/step-1/increment-1.3-domain.md). The `done` topic format, the persistent QoS 1 session and the retained-message filter are tested against real Mosquitto; the duplicate window and the unknown task in handler tests with a fake store and in store tests against real PostgreSQL. One end-to-end test runs the whole backend against both: a panel press becomes one stored completion and an immediate second press is a duplicate. No QoS 1 redelivery over the broker is exercised. The retained `state` of every task is published at start-up, after each stored completion, on a one-minute tick and in full after each MQTT reconnect (2026-12-20): the refresher is tested with a fake store, publisher and clock, and `PublishState`, the start-up publish and the reconnect report against real Mosquitto; calendar tasks follow the collection calendar ([increment 1.4 record](../roadmap/records/step-1/increment-1.4-calendar.md)); the `state` of a collection task whose calendar has ended is cleared (2026-12-22, same record), against real Mosquitto; clearing a deleted interval task's `state`, `undo` and the firmware are not implemented yet.
 
 ## Purpose and boundary
 
@@ -78,6 +78,10 @@ time rules are in [AD-009](../arc42/decisions/AD-009-derived-state-and-time.md).
   a press shorter than 2 seconds, and `undo` once a press reaches 2 seconds, so
   a long press never also counts as a completion (FR-021).
 - **Task deleted:** the backend publishes an empty retained payload to clear `state`.
+- **Calendar ended ([OD-033](../open-decisions.md)):** after the calendar's
+  last valid day a collection task has no state. The backend clears its `state`
+  in the same way. A device that receives an empty `state`, or none after it
+  subscribes, shows the task as unknown, never as the last colour.
 - **Notification delivery:** at-least-once. A log row is written before the
   send. A crash before it is marked sent means one resend on restart. A failed
   send is retried after 1 minute, then after twice as long each time, up to 15
