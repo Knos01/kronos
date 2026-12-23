@@ -148,7 +148,7 @@ logins; against the `infra/compose.yaml` services it needs the owner's
 
 The panel is written in Arduino C++ with PlatformIO
 ([AD-006](arc42/decisions/AD-006-firmware-toolkit.md)). `firmware/lib/panel`
-holds the logic that needs no hardware: buttons and colours. Its tests run on
+holds the logic that needs no hardware: buttons, colours and when to restart the Wi-Fi. Its tests run on
 the computer. `firmware/src/main.cpp` connects it to the board, Wi-Fi and MQTT,
 and `firmware/include/config.h` maps buttons and LEDs to tasks (AD-005). There
 is no CI for the firmware yet.
@@ -158,10 +158,10 @@ the mapping, not `main.cpp`:
 
 | Needs | Command | Expected result |
 | --- | --- | --- |
-| Docker | `docker run --rm -v "${PWD}:/src:ro" python:3.12-bookworm sh -c "pip install -q platformio==6.2.0 && cp -r /src /fw && cd /fw && pio test -e native"` | `27 test cases: 27 succeeded` |
+| Docker | `docker run --rm -v "${PWD}:/src:ro" python:3.12-bookworm sh -c "pip install -q platformio==6.2.0 && cp -r /src /fw && cd /fw && pio test -e native"` | `30 test cases: 30 succeeded` |
 | PlatformIO and a C++ compiler (`g++`) | `pio test -e native` | the same |
 
-**Verified 2026-12-23:** the Docker command, in Windows PowerShell. The second
+**Verified 2026-12-24:** the Docker command, in Windows PowerShell. The second
 one ran inside that container, not on Windows or the Mac.
 
 Build for the board with `pio run`, which needs `include/secrets.h`; a copy of

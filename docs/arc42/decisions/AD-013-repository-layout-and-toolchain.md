@@ -53,4 +53,5 @@ Accepted on 2026-11-15 by the project owner in the agent conversation
 is not verified. The `backend/` skeleton follows
 [AD-016](AD-016-backend-skeleton-conventions.md); its integration test passes
 on Windows ([evidence](../../roadmap/records/step-1/increment-1.2-backend-skeleton.md)).
-`firmware/` does not exist yet.
+`firmware/` compiles, and has not run on a board yet
+([evidence](../../roadmap/records/step-1/increment-1.6-firmware.md)).

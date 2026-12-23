@@ -13,6 +13,7 @@
 #include "button.h"
 #include "config.h"
 #include "panel.h"
+#include "wifi_watch.h"
 
 #if __has_include("secrets.h")
 #include "secrets.h"
@@ -43,6 +44,8 @@ void ShowColors() {
 
 void ReceiveMessage(String& topic, String& payload) { dashboard.Receive(topic.c_str(), payload.c_str()); }
 
+void StartWifi() { WiFi.begin(secrets::kWifiName, secrets::kWifiPassword); }
+
 // Connect tries once and can block for some seconds.
 bool Connect() {
   if (!mqtt.connect(kClientId, secrets::kBrokerUser, secrets::kBrokerPassword)) {
@@ -67,9 +70,15 @@ bool Connect() {
 void KeepConnected() {
   static bool was_connected = false;
   static uint32_t last_attempt_ms = 0;
+  static panel::WifiWatch wifi_watch;
 
   // Without Wi-Fi the library would notice only after its keep-alive time.
   const bool wifi = WiFi.status() == WL_CONNECTED;
+  if (wifi_watch.ShouldRestart(wifi, millis())) {
+    Serial.println("wifi_restarted");
+    WiFi.disconnect();
+    StartWifi();
+  }
   if (was_connected && wifi && mqtt.loop()) return;
   if (was_connected) {
     was_connected = false;
@@ -90,6 +99,8 @@ void ReadButtons() {
     if (topic.empty()) continue;
     // Waits for the broker's answer. On a failure the library closes the
     // connection, so the LEDs turn blue and the person presses again.
+    // The event may still have arrived: wait for the colours before repeating
+    // an undo.
     const bool sent = mqtt.publish(topic.c_str(), "", false, kAtLeastOnce);
     Serial.printf("%s topic=%s\n", sent ? "event_published" : "event_not_confirmed", topic.c_str());
   }
@@ -105,7 +116,7 @@ void setup() {
 
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
-  WiFi.begin(secrets::kWifiName, secrets::kWifiPassword);
+  StartWifi();
 
   mqtt.begin(secrets::kBrokerHost, secrets::kBrokerPort, network);
   mqtt.dropOverflow(true);  // a message too long to be ours must not end the connection
