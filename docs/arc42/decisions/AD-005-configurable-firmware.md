@@ -41,4 +41,5 @@ initialization. The owner confirmed this record on 2026-11-11 when accepting the
 
 `firmware/lib/panel` takes the mapping as data (`panel::Mapping`) and is tested
 on the computer ([increment 1.6 record](../../roadmap/records/step-1/increment-1.6-firmware.md)).
-The real mapping and a build for the ESP32 do not exist yet.
+The mapping of the nine tasks is `firmware/include/config.h`, checked by
+`firmware/test/test_config`. It has not run on a board yet.

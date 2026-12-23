@@ -12,10 +12,10 @@ hardware.
 task file and waste-collection calendar, migrates PostgreSQL, stores the
 `done` presses it receives over MQTT, once per press, and keeps every task's
 state (green, yellow, red) retained on the broker, and writes to the household
-on Telegram; the button and LED logic of the panel (`firmware/`), tested on the
-computer only; local development services (MQTT broker and database in
-`infra/`); and the documentation baseline. Nothing runs on the ESP32 yet, and
-nothing is deployed.
+on Telegram; the panel's firmware (`firmware/`), which compiles but has not run on
+the board yet; local development services (MQTT broker and database in
+`infra/`); and the documentation baseline. Nothing is
+deployed.
 Step 1 is active; the current checkpoint is in the
 [handoff index](docs/handoffs/README.md).
 

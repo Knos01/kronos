@@ -135,7 +135,7 @@ void test_a_press_does_not_continue_over_a_gap_in_the_updates() {
   uint32_t now = 0;
   Hold(button, false, 100, now);
   Hold(button, true, 50, now);
-  now += 3000;
+  now += panel::kMaxGapMs + 1;
   ExpectNothing(Hold(button, true, 100, now));
   ExpectNothing(Hold(button, false, 100, now));
   Hold(button, true, 100, now);
@@ -163,19 +163,20 @@ void test_a_press_counts_from_exactly_the_debounce_time() {
 }
 
 // millis() wraps around after 49 days.
-void test_presses_work_while_the_clock_wraps_around() {
+void test_a_long_press_works_while_the_clock_wraps_around() {
   Button button;
   uint32_t now = UINT32_MAX - 1000;
   Hold(button, false, 100, now);
   ExpectNothing(Hold(button, true, 1990, now));
   ExpectOnly(Press::kLong, Hold(button, true, 100, now));
+}
+
+void test_the_debounce_works_while_the_clock_wraps_around() {
+  Button button;
+  uint32_t now = UINT32_MAX - 110;
   Hold(button, false, 100, now);
-  now = UINT32_MAX - 10;  // wraps during the debounce time
-  ExpectNothing(Hold(button, true, 20, now));
+  ExpectNothing(Hold(button, true, 20, now));  // wraps during this spike
   ExpectNothing(Hold(button, false, 100, now));
-  now = UINT32_MAX - 10;
-  Hold(button, true, 100, now);
-  ExpectOnly(Press::kShort, Hold(button, false, 100, now));
 }
 
 int main() {
@@ -192,6 +193,7 @@ int main() {
   RUN_TEST(test_a_press_does_not_continue_over_a_gap_in_the_updates);
   RUN_TEST(test_a_short_gap_does_not_lose_the_press);
   RUN_TEST(test_a_press_counts_from_exactly_the_debounce_time);
-  RUN_TEST(test_presses_work_while_the_clock_wraps_around);
+  RUN_TEST(test_a_long_press_works_while_the_clock_wraps_around);
+  RUN_TEST(test_the_debounce_works_while_the_clock_wraps_around);
   return UNITY_END();
 }

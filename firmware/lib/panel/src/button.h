@@ -21,15 +21,15 @@ constexpr uint32_t kMaxGapMs = 200;  // the longest pause between two updates of
 class Button {
  public:
   // Update takes the level read at now_ms, a clock in milliseconds that may
-  // wrap around. Call it every few milliseconds: it cannot see a release and a
-  // new press between two calls.
+  // wrap around. Call it every few milliseconds. After a pause of more than
+  // kMaxGapMs it cancels the press in progress, because the button may have
+  // been released and pressed again meanwhile.
   Press Update(bool pressed, uint32_t now_ms);
 
   // Cancel forgets the press in progress: nothing is reported until the
   // button has been released for kDebounceMs and pressed again. The main loop
   // calls it on every button after each connect, so that a press begun without
-  // the broker does not count (OD-010), and after anything that kept it from
-  // calling Update.
+  // the broker does not count (OD-010).
   void Cancel();
 
  private:
@@ -40,6 +40,7 @@ class Button {
   bool changing_ = false;       // the raw level differs from level_
   uint32_t changed_at_ms_ = 0;  // since when it differs
   uint32_t held_since_ms_ = 0;
+  uint32_t updated_at_ms_ = 0;
 };
 
 }  // namespace panel

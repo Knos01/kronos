@@ -57,6 +57,8 @@ chose code practice. Wi-Fi and MQTT reconnect, long-press detection, and TLS
 
 ## Implementation and evidence
 
-The project and the logic without hardware exist, tested on the computer
+The firmware exists: its logic is tested on the computer, and the program for
+the ESP32 compiles (Arduino core 4.0 through `espressif32` 9.0.0, Adafruit
+NeoPixel 1.16.0, 256dpi MQTT 2.6.0)
 ([increment 1.6 record](../../roadmap/records/step-1/increment-1.6-firmware.md)).
-Nothing runs on the ESP32 yet.
+It has not run on a board yet.
