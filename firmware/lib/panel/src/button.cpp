@@ -4,6 +4,9 @@ namespace panel {
 
 Press Button::Update(bool pressed, uint32_t now_ms) {
   // Unsigned subtraction gives the right duration also when the clock wraps.
+  if (now_ms - updated_at_ms_ > kMaxGapMs) Cancel();
+  updated_at_ms_ = now_ms;
+
   if (pressed == level_) {
     changing_ = false;
     if (counts_ && now_ms - held_since_ms_ >= kLongPressMs) {

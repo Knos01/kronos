@@ -44,3 +44,6 @@ build/
 
 # PlatformIO (firmware): downloaded libraries and build output
 .pio/
+
+# Wi-Fi and broker credentials of the panel (created by the owner)
+firmware/include/secrets.h

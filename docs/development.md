@@ -83,8 +83,9 @@ Step-by-step setup for each development machine
 - [Windows setup](setup/windows.md)
 - [macOS setup](setup/macos.md)
 - [Telegram bot setup](setup/telegram.md), written for PowerShell on Windows; the macOS commands are not written yet
+- [Panel setup](setup/panel.md): wiring, first flash and bench check
 
-Both cover the same tools in the same order: Git and GitHub CLI, Docker
+The Windows and macOS guides cover the same tools in the same order: Git and GitHub CLI, Docker
 Desktop, the local services, Go, PlatformIO, and later Terraform and the
 AWS CLI. **Status:** Windows steps 1–4 verified; step 5 (Go) checks passed, its install command not yet; the rest not yet.
 
@@ -148,17 +149,24 @@ logins; against the `infra/compose.yaml` services it needs the owner's
 The panel is written in Arduino C++ with PlatformIO
 ([AD-006](arc42/decisions/AD-006-firmware-toolkit.md)). `firmware/lib/panel`
 holds the logic that needs no hardware: buttons and colours. Its tests run on
-the computer. There is no build for the ESP32 yet, and no CI for the firmware.
+the computer. `firmware/src/main.cpp` connects it to the board, Wi-Fi and MQTT,
+and `firmware/include/config.h` maps buttons and LEDs to tasks (AD-005). There
+is no CI for the firmware yet.
 
-Run the tests from `firmware/`, one of the two ways:
+Run the tests from `firmware/`, one of the two ways. They cover the logic and
+the mapping, not `main.cpp`:
 
 | Needs | Command | Expected result |
 | --- | --- | --- |
-| Docker | `docker run --rm -v "${PWD}:/src:ro" python:3.12-bookworm sh -c "pip install -q platformio==6.2.0 && cp -r /src /fw && cd /fw && pio test -e native"` | `20 test cases: 20 succeeded` |
+| Docker | `docker run --rm -v "${PWD}:/src:ro" python:3.12-bookworm sh -c "pip install -q platformio==6.2.0 && cp -r /src /fw && cd /fw && pio test -e native"` | `27 test cases: 27 succeeded` |
 | PlatformIO and a C++ compiler (`g++`) | `pio test -e native` | the same |
 
 **Verified 2026-12-23:** the Docker command, in Windows PowerShell. The second
 one ran inside that container, not on Windows or the Mac.
+
+Build for the board with `pio run`, which needs `include/secrets.h`; a copy of
+`include/secrets.example.h` is enough to compile. **Verified 2026-12-23** in the
+same container. Flashing: [panel setup](setup/panel.md).
 
 ## Add project-specific development guidance
 

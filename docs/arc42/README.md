@@ -5,8 +5,8 @@
 - Current system: a Go backend (`backend/`) that reads its settings, task
   file and collection calendar, migrates PostgreSQL, stores the `done` presses
   it receives over MQTT, once per press, and publishes every task's retained
-  state, and notifies the household on Telegram; the panel's button and LED
-  logic (`firmware/lib/panel`), not yet on a device; local Mosquitto and
+  state, and notifies the household on Telegram; the panel's firmware
+  (`firmware/`), which compiles and has not run on a device yet; local Mosquitto and
   PostgreSQL in `infra/`; and a Python documentation checker. Nothing is
   deployed.
 - Target application architecture: event-only ESP32 devices, an MQTT broker,
@@ -162,7 +162,7 @@ flowchart TB
 | MQTT adapter | Subscribes to `home/task/+/done` and `home/task/+/undo`, and publishes `home/task/{id}/state` and its own `home/device/backend/status` retained | Eclipse Paho for Go (AD-017) | Partial: `backend/internal/mqtt` subscribes to `done` and `undo` with a persistent QoS 1 session and publishes retained `state` with QoS 1, again in full after a reconnect; clearing the state of a deleted task is target |
 | Persistence adapter | Tasks, completions, notification log; schema migrations | PostgreSQL; pgx and goose (AD-017) | Partial: `backend/internal/store` with tasks, completions, the notification log (migration `00002`), the renewal warnings sent (migration `00003`), the undone completions (migration `00004`) and migrations applied at start-up |
 | Telegram adapter | Sends one text to the household's chat; the notifier retries | Bot token and chat ID (secrets) | Partial: `backend/internal/telegram`, tested against a local HTTP server, and once with the real bot (2026-12-22) |
-| Panel firmware | Reads mapping config, publishes `done` on press (debounced), and sets LEDs from retained state | Arduino C++ with PlatformIO (AD-006) | Partial: `firmware/lib/panel` holds the logic (debounce, short and long press, colours, disconnected and backend status), tested on the computer; Wi-Fi, MQTT, LEDs and the real mapping are not built yet |
+| Panel firmware | Reads mapping config, publishes `done` on press (debounced), and sets LEDs from retained state | Arduino C++ with PlatformIO (AD-006) | Partial: `firmware/lib/panel` holds the logic (debounce, short and long press, colours, disconnected and backend status), tested on the computer; `firmware/src/main.cpp` adds Wi-Fi, MQTT and the LEDs, and `firmware/include/config.h` the mapping. It compiles and has not run on a board yet |
 | REST API + Svelte PWA | Current state, history, who did what | Application layer | Target (Step 6, proposal) |
 | Mac agent | Subscribes to a presence topic and runs `pmset displaysleepnow` | Mac, broker | Target (Step 7) |
 

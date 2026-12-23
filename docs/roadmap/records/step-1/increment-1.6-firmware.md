@@ -106,3 +106,24 @@ the corrected code all fail. The reviewer compiled the logic for the ESP32
 a device.
 
 **Not verified:** anything on the real panel.
+
+## 2026-12-23: the program for the ESP32, Windows PC (owner's machine), run by the agent
+
+**Change verified:** `firmware/src/main.cpp` and the mapping of the nine tasks,
+on branch `feat/step-1-firmware-esp32`.
+
+**Environment:** as in the run above, plus `espressif32` 9.0.0 (Arduino core
+4.0), Adafruit NeoPixel 1.16.0 and 256dpi MQTT 2.6.0. **Boundary:** the logic
+and the mapping run on the computer; `main.cpp` is only compiled. **No board,
+button, LED, Wi-Fi or broker was involved.**
+
+| Phase | Command (in `firmware/`) | Result |
+| --- | --- | --- |
+| RED | `pio test -e native` with an empty mapping (commit "test: expect the panel's mapping...") | 4 tests fail: three on the mapping, and a press that continues while the main loop is blocked |
+| GREEN | `pio test -e native` | 27 of 27 pass |
+| Build | `pio run`, with a copy of `secrets.example.h` | success, no warnings from the project's code; 15% of RAM, 75% of flash |
+| No secrets | `pio run` without `include/secrets.h` | stops and says which file to copy |
+
+Mutants: 16, and all fail the tests.
+
+**Not verified:** everything in the [bench check](../../../setup/panel.md#4-bench-check).

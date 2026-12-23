@@ -3,7 +3,7 @@
 **Repository mode: initialized baseline for Kronos (accepted by the owner on 2026-11-11).**
 The product, architecture, decisions, and roadmap are populated. Proposals and
 open decisions are labeled. The Go backend in `backend/` is being rebuilt
-step by step; of the firmware only the logic exists, and nothing is deployed. The [roadmap](roadmap.md)
+step by step; the firmware has not run on a board yet, and nothing is deployed. The [roadmap](roadmap.md)
 owns delivery status.
 
 ## Required reading order
