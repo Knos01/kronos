@@ -70,9 +70,11 @@ monitor expect `mqtt_connected`; leave it with Ctrl+C.
 
 | You see | Likely reason |
 | --- | --- |
-| Nothing but blue LEDs, and no line | no Wi-Fi: name, password, or a 5 GHz network |
+| Only blue LEDs, and `wifi_restarted` every 30 seconds | no Wi-Fi: name, password, or a 5 GHz network |
 | `mqtt_connect_failed ... return_code=0` | the broker cannot be reached: address, Docker not running, or the firewall blocks port 1883 |
-| `mqtt_connect_failed` with another return code | wrong `panel` password |
+| `mqtt_connect_failed ... return_code=4` or `5` | wrong `panel` password |
+| `mqtt_connect_failed ... return_code=6` | the broker accepted the connection but did not answer: restart its container |
+| `event_not_confirmed` and blue LEDs | the broker did not confirm the press, which may still have arrived. Wait for the colours before you press again: a second undo can cancel an earlier completion too |
 | `mqtt_connected`, then the white LED stays on | the backend is not running, or the broker has not been restarted since the access list changed |
 
 ## 4. Bench check
@@ -84,9 +86,10 @@ the real database.
 | # | Do | Expect |
 | --- | --- | --- |
 | 1 | Start everything | each wired task's LED has a colour; the white LED is off |
-| 2 | Press a button briefly, 10 times over some minutes, on different tasks | green within a second each time; one `event_published ... /done` in the monitor |
-| 3 | Hold the same button for 2 seconds, within 10 minutes | the earlier colour comes back while you still hold it; `.../undo`, and no second `/done` on release |
+| 2 | Choose a yellow or red task, not completed in the last 10 minutes, and press its button briefly | green within a second; one `event_published ... /done` in the monitor |
+| 3 | Then hold the same button for 2 seconds | the earlier colour comes back while you still hold it; `.../undo`, and no second `/done` on release. Repeat 2 and 3 ten times |
 | 4 | Press reset on the board, 10 times | blue, then the same colours again without a press |
 | 5 | Stop the backend with Ctrl+C | the colours stay and the white LED comes on; starting it again turns it off |
 | 6 | Stop the broker: `docker compose stop mosquitto` in `infra/` | all blue; a press does nothing. After `docker compose start mosquitto` the colours come back |
-| 7 | Look at the panel from where you will use it | you can tell the two groups apart, and yellow from red |
+| 7 | Turn the Wi-Fi off **on the router** for two minutes, then on again, without touching the board. Check that this computer is connected again with the same address (step 2) | all blue, and `wifi_restarted` about every 30 seconds in the monitor; then the colours come back by themselves within about a minute |
+| 8 | Look at the panel from where you will use it | you can tell the two groups apart, and yellow from red |

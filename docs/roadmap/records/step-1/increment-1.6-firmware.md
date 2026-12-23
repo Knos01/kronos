@@ -127,3 +127,20 @@ button, LED, Wi-Fi or broker was involved.**
 Mutants: 16, and all fail the tests.
 
 **Not verified:** everything in the [bench check](../../../setup/panel.md#4-bench-check).
+
+## 2026-12-24: Wi-Fi recovery, Windows PC (owner's machine), run by the agent
+
+**Change verified:** the panel starts the Wi-Fi again after every 30 seconds
+without it, on branch `fix/step-1-panel-wifi-recovery`. The agent review of #33
+found that the ESP32 core gives up after some failures, by reading its source.
+
+**Environment and boundary:** as in the run above; `main.cpp` is only compiled.
+
+| Phase | Command (in `firmware/`) | Result |
+| --- | --- | --- |
+| RED | `pio test -e native -f test_wifi_watch` with a stub (commit "test: expect the panel to start the Wi-Fi again...") | the 3 new tests fail |
+| GREEN | `pio test -e native` | 30 of 30 pass |
+| Build | `pio run`, with a copy of `secrets.example.h` | success |
+
+**Not verified:** a real Wi-Fi loss, which is a line of the
+[bench check](../../../setup/panel.md#4-bench-check).
