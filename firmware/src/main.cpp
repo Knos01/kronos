@@ -73,7 +73,8 @@ void KeepConnected() {
   static panel::WifiWatch wifi_watch;
 
   // Without Wi-Fi the library would notice only after its keep-alive time.
-  const bool wifi = WiFi.status() == WL_CONNECTED;
+  // WiFi.status() can still say connected after some disconnections.
+  const bool wifi = WiFi.isConnected();
   if (wifi_watch.ShouldRestart(wifi, millis())) {
     Serial.println("wifi_restarted");
     WiFi.disconnect();

@@ -91,5 +91,5 @@ the real database.
 | 4 | Press reset on the board, 10 times | blue, then the same colours again without a press |
 | 5 | Stop the backend with Ctrl+C | the colours stay and the white LED comes on; starting it again turns it off |
 | 6 | Stop the broker: `docker compose stop mosquitto` in `infra/` | all blue; a press does nothing. After `docker compose start mosquitto` the colours come back |
-| 7 | Turn the Wi-Fi off for two minutes, then on again, without touching the board | all blue, then the colours come back by themselves within about a minute after the Wi-Fi is up |
+| 7 | Turn the Wi-Fi off **on the router** for two minutes, then on again, without touching the board. Check that this computer is connected again with the same address (step 2) | all blue, and `wifi_restarted` about every 30 seconds in the monitor; then the colours come back by themselves within about a minute |
 | 8 | Look at the panel from where you will use it | you can tell the two groups apart, and yellow from red |
