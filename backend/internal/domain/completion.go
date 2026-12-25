@@ -5,9 +5,12 @@ import (
 	"time"
 )
 
-// SourcePanel marks a completion that came from a panel button. Step 1 has
-// no other source and records no person; attribution comes with Step 6.
-const SourcePanel = "panel"
+// Where a completion came from. Step 1 records no person; attribution comes
+// with Step 6 (OD-009).
+const (
+	SourcePanel    = "panel"    // a panel button
+	SourceTelegram = "telegram" // a button under a Telegram message (FR-061)
+)
 
 // DefaultDuplicateWindow is the accepted window for duplicate done events
 // (task state and MQTT contract).

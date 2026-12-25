@@ -34,9 +34,16 @@ type Log interface {
 	SentRenewals(ctx context.Context, validUntil domain.Date) ([]domain.RenewalNotice, error)
 }
 
+// Message is one message to the household's chat: plain text, with buttons
+// under it.
+type Message struct {
+	Text    string
+	Buttons []Button
+}
+
 // Sender delivers one message to the household's chat.
 type Sender interface {
-	Send(ctx context.Context, text string) error
+	Send(ctx context.Context, message Message) error
 }
 
 // checkTimeout bounds the reads and records of one Tick, sendTimeout one
@@ -119,7 +126,7 @@ func (n *Notifier) Tick(ctx context.Context) {
 
 	sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
 	defer cancel()
-	if err := n.sender.Send(sendCtx, message(alerts, renewals, domain.DateAt(now, n.policy.Location))); err != nil {
+	if err := n.sender.Send(sendCtx, Message{Text: messageText(alerts, renewals, domain.DateAt(now, n.policy.Location))}); err != nil {
 		n.retryWait = min(max(2*n.retryWait, firstRetry), maxRetry)
 		n.retryAt = now.Add(n.retryWait)
 		n.logFailure(ctx, "notification_send_failed", "", err)

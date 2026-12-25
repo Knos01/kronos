@@ -75,7 +75,7 @@ func runBackend(stdout io.Writer) int {
 
 	settings, err := config.FromEnv(os.Getenv)
 	if err == nil {
-		err = run(ctx, logger, settings, services{now: time.Now, sender: newSender(settings)})
+		err = run(ctx, logger, settings, newServices(settings))
 	}
 	if err != nil {
 		logger.Error("backend_failed", "error", err)
@@ -87,16 +87,26 @@ func runBackend(stdout io.Writer) int {
 // services are what run takes from outside the process, so tests can replace
 // them.
 type services struct {
-	now    func() time.Time
-	sender notify.Sender // nil when Telegram is not configured
+	now func() time.Time
+	// Both are nil when Telegram is not configured.
+	sender  notify.Sender
+	buttons buttonSource
 }
 
-// newSender returns the Telegram bot, or nil when it is not configured.
-func newSender(settings config.Config) notify.Sender {
+// buttonSource reports the buttons pressed under the messages, until ctx is
+// cancelled. press returns the answer to show to who pressed.
+type buttonSource interface {
+	Listen(ctx context.Context, press func(ctx context.Context, data string) string, logger *slog.Logger)
+}
+
+// newServices returns the real clock and, when it is configured, the
+// Telegram bot.
+func newServices(settings config.Config) services {
 	if settings.TelegramToken == "" {
-		return nil
+		return services{now: time.Now}
 	}
-	return telegram.NewBot(settings.TelegramToken, settings.TelegramChatID)
+	bot := telegram.NewBot(settings.TelegramToken, settings.TelegramChatID)
+	return services{now: time.Now, sender: bot, buttons: bot}
 }
 
 // run holds the backend's lifetime: it returns when ctx is cancelled, or

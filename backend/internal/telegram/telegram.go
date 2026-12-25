@@ -11,6 +11,9 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
+
+	"github.com/Knos01/kronos/backend/internal/notify"
 )
 
 // apiURL is the public Bot API.
@@ -21,12 +24,14 @@ type Bot struct {
 	baseURL string
 	token   string // secret
 	chatID  string // private
+
+	firstRetry time.Duration // after a failed poll; shorter in tests
 }
 
 // NewBot returns a bot that writes to the chat chatID. It does not contact
 // Telegram.
 func NewBot(token, chatID string) *Bot {
-	return &Bot{baseURL: apiURL, token: token, chatID: chatID}
+	return &Bot{baseURL: apiURL, token: token, chatID: chatID, firstRetry: time.Second}
 }
 
 // maxAnswer bounds how much of an answer is read; a real one is far shorter.
@@ -34,8 +39,8 @@ const maxAnswer = 64 * 1024
 
 // Send delivers text to the chat, as plain text. ctx bounds the wait. Errors
 // never hold the token or the chat ID, because they are logged.
-func (b *Bot) Send(ctx context.Context, text string) error {
-	form := url.Values{"chat_id": {b.chatID}, "text": {text}}
+func (b *Bot) Send(ctx context.Context, message notify.Message) error {
+	form := url.Values{"chat_id": {b.chatID}, "text": {message.Text}}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost,
 		b.baseURL+"/bot"+b.token+"/sendMessage", strings.NewReader(form.Encode()))
 	if err != nil {

@@ -48,10 +48,10 @@ func (n *Notifier) groupOf(task domain.Task, due time.Time, notifications []doma
 	return stillOverdue
 }
 
-// message writes one text for everything owed: the alerts, grouped under
+// messageText writes one text for everything owed: the alerts, grouped under
 // headings, with the task names from the task file (FR-055), then the renewal
 // warnings.
-func message(alerts []alert, renewals []domain.RenewalNotice, today domain.Date) string {
+func messageText(alerts []alert, renewals []domain.RenewalNotice, today domain.Date) string {
 	var paragraphs []string
 	for _, group := range groupOrder {
 		var lines []string
