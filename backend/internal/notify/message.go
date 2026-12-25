@@ -12,6 +12,7 @@ import (
 // alert is one task in the message, with the log rows it delivers.
 type alert struct {
 	task          domain.Task
+	due           time.Time
 	notifications []domain.Notification
 	group         group
 }

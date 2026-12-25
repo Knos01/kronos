@@ -1,0 +1,31 @@
+# Increment 1.5: done buttons under the Telegram messages
+
+- Scope: [Step 1](../../step-1-mvp-trash-and-fountain.md), increment 1.5; FR-061 in the [product specification](../../../product/project-specification.md)
+- Decision: OD-036 in the [OD register](../../../open-decisions.md)
+
+## 2026-12-25: Windows PC (owner's machine), run by the agent
+
+**Change verified:** each task in a message has a button that marks it done,
+on branch `feat/step-1-telegram-done-buttons`.
+
+**Environment:** Windows 11, Go 1.27.5, Docker Desktop 29.9.3 with
+`postgres:17.12` and `eclipse-mosquitto:2.0.22`. **Boundary:** the button
+handler with a fake store; the bot against a local HTTP server that stands in
+for Telegram; the whole backend against the real database and broker, with a
+fake chat.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1` on `./internal/notify`, `./internal/telegram` and `./cmd/kronos` with stubs (commit "test: expect done buttons…") | `FAIL`: 14 of the 15 new tests; the one about a task with a very long ID passes, because there were no buttons at all |
+| GREEN | `go test -count=1` on all packages, in four groups at the same time | `ok` for all nine packages |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+Covered: one button per task, in the order of the text; a second press, an old
+message and a collection whose day has ended change nothing; malformed data and
+other chats are refused; a failed read or write asks to try again; polling goes
+on after failures and refused answers; a press in progress at shutdown is
+finished; no token or chat ID in the log. End to end: a press stores one
+completion with `source = telegram`, and the retained state turns green.
+
+**Not verified:** the buttons with the real bot (owner check,
+[Telegram setup](../../../setup/telegram.md), step 9).

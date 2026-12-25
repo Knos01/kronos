@@ -126,7 +126,8 @@ func (n *Notifier) Tick(ctx context.Context) {
 
 	sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
 	defer cancel()
-	if err := n.sender.Send(sendCtx, Message{Text: messageText(alerts, renewals, domain.DateAt(now, n.policy.Location))}); err != nil {
+	message := Message{Text: messageText(alerts, renewals, domain.DateAt(now, n.policy.Location)), Buttons: doneButtons(alerts)}
+	if err := n.sender.Send(sendCtx, message); err != nil {
 		n.retryWait = min(max(2*n.retryWait, firstRetry), maxRetry)
 		n.retryAt = now.Add(n.retryWait)
 		n.logFailure(ctx, "notification_send_failed", "", err)
@@ -169,7 +170,7 @@ func (n *Notifier) owed(ctx context.Context, now time.Time) ([]alert, error) {
 			continue
 		}
 		if len(notifications) > 0 {
-			alerts = append(alerts, alert{task: task, notifications: notifications, group: n.groupOf(task, due, notifications, now)})
+			alerts = append(alerts, alert{task: task, due: due, notifications: notifications, group: n.groupOf(task, due, notifications, now)})
 		}
 	}
 	return alerts, nil

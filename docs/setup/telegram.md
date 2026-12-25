@@ -19,7 +19,8 @@ a chat.
    add the bot by its username.
 3. **Send a first message.** In the group, write `/start@` followed by the
    bot's username. Bots do not see ordinary group messages, but they see
-   commands, and step 5 needs one. The bot does not answer: Kronos only sends.
+   commands, and step 5 needs one. The bot does not answer: Kronos sends messages
+   and reacts only to the buttons under them.
 4. **Load the token without showing it.** In PowerShell, run this, then paste
    the token (right-click if Ctrl+V does nothing) and press Enter. You see
    only asterisks:
@@ -33,11 +34,12 @@ a chat.
    from BotFather (usually about 46). If it prints 0 or 1, the paste did not
    work: run both lines again.
 
-5. **Find the group's ID:**
+5. **Find the group's ID.** Stop the backend first if it runs with this bot:
+   only one program at a time can ask Telegram for events.
 
    ```powershell
    $r = @()
-   $r = (Invoke-RestMethod "https://api.telegram.org/bot$env:KRONOS_TELEGRAM_TOKEN/getUpdates").result
+   $r = (Invoke-RestMethod "https://api.telegram.org/bot$env:KRONOS_TELEGRAM_TOKEN/getUpdates?allowed_updates=[]").result
    "Events: $(@($r).Count)"
    @($r.message.chat) + @($r.my_chat_member.chat) | Where-Object { $_ } | Select-Object id, title, type -Unique
    ```
@@ -70,11 +72,15 @@ a chat.
    Invoke-RestMethod "https://api.telegram.org/bot$env:KRONOS_TELEGRAM_TOKEN/sendMessage" -Method Post -Body @{ chat_id = $env:KRONOS_TELEGRAM_CHAT_ID; text = 'Kronos test' }
    ```
 
-   Expect `ok : True`, and the message on both phones.
+   Expect `ok : True`, and the message on both phones. This one has no buttons.
 8. **Run the backend** from the same window with its other settings
    ([backend commands](../development.md#backend-commands)). The log must not
    show `notifications_disabled`. When a task is red it shows
    `notification_sent`, or `notification_send_failed` with Telegram's reason.
+9. **Press a button.** Under the message, press "Fatto" for a task you really
+   did. Expect "Segnato come fatto" on the phone and `done_button_applied` in
+   the log. `telegram_poll_failed` with status 409 means that another program
+   listens for the same bot.
 
 The variables last until the window is closed. Keep the token in a password
 manager. If it leaks, send `/revoke` to BotFather and use the new one.

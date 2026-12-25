@@ -1,11 +1,10 @@
 // Package telegram sends messages to one Telegram chat through the Bot API
-// (FR-011).
+// (FR-011) and receives the buttons pressed under them (FR-061).
 package telegram
 
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -19,7 +18,7 @@ import (
 // apiURL is the public Bot API.
 const apiURL = "https://api.telegram.org"
 
-// Bot sends messages to one chat.
+// Bot writes to one chat and listens to its buttons.
 type Bot struct {
 	baseURL string
 	token   string // secret
@@ -35,17 +34,48 @@ func NewBot(token, chatID string) *Bot {
 }
 
 // maxAnswer bounds how much of an answer is read; a real one is far shorter.
-const maxAnswer = 64 * 1024
+const maxAnswer = 1024 * 1024
 
-// Send delivers text to the chat, as plain text. ctx bounds the wait. Errors
-// never hold the token or the chat ID, because they are logged.
+// Send delivers the message to the chat, as plain text, with each button on
+// its own row. ctx bounds the wait.
 func (b *Bot) Send(ctx context.Context, message notify.Message) error {
 	form := url.Values{"chat_id": {b.chatID}, "text": {message.Text}}
+	if len(message.Buttons) > 0 {
+		markup, err := keyboard(message.Buttons)
+		if err != nil {
+			return err
+		}
+		form.Set("reply_markup", markup)
+	}
+	return b.call(ctx, "sendMessage", form, nil)
+}
+
+// keyboard writes the buttons as the Bot API's inline keyboard.
+func keyboard(buttons []notify.Button) (string, error) {
+	type key struct {
+		Text string `json:"text"`
+		Data string `json:"callback_data"`
+	}
+	var rows [][]key
+	for _, button := range buttons {
+		rows = append(rows, []key{{Text: button.Label, Data: button.Data}})
+	}
+	markup, err := json.Marshal(map[string]any{"inline_keyboard": rows})
+	if err != nil {
+		return "", fmt.Errorf("write Telegram buttons: %w", err)
+	}
+	return string(markup), nil
+}
+
+// call runs one Bot API method and decodes its result into result, unless
+// that is nil. Errors never hold the token or the chat ID, because they are
+// logged.
+func (b *Bot) call(ctx context.Context, method string, form url.Values, result any) error {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		b.baseURL+"/bot"+b.token+"/sendMessage", strings.NewReader(form.Encode()))
+		b.baseURL+"/bot"+b.token+"/"+method, strings.NewReader(form.Encode()))
 	if err != nil {
 		// The parse error quotes the URL, and with it the token.
-		return errors.New("send Telegram message: the bot token is malformed")
+		return fmt.Errorf("Telegram %s: the bot token is malformed", method)
 	}
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
@@ -53,19 +83,26 @@ func (b *Bot) Send(ctx context.Context, message notify.Message) error {
 	// would pass the token on to another server, and its errors quote the URL.
 	response, err := http.DefaultTransport.RoundTrip(request)
 	if err != nil {
-		return fmt.Errorf("send Telegram message: %w", err)
+		return fmt.Errorf("Telegram %s: %w", method, err)
 	}
 	defer response.Body.Close()
 
 	var answer struct {
-		OK          bool   `json:"ok"`
-		Description string `json:"description"`
+		OK          bool            `json:"ok"`
+		Description string          `json:"description"`
+		Result      json.RawMessage `json:"result"`
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, maxAnswer)).Decode(&answer); err != nil {
-		return fmt.Errorf("send Telegram message: unreadable answer with status %d", response.StatusCode)
+		return fmt.Errorf("Telegram %s: unreadable answer with status %d", method, response.StatusCode)
 	}
 	if !answer.OK || response.StatusCode != http.StatusOK {
-		return fmt.Errorf("send Telegram message: status %d: %s", response.StatusCode, answer.Description)
+		return fmt.Errorf("Telegram %s: status %d: %s", method, response.StatusCode, answer.Description)
+	}
+	if result == nil {
+		return nil
+	}
+	if err := json.Unmarshal(answer.Result, result); err != nil {
+		return fmt.Errorf("Telegram %s: unexpected result: %w", method, err)
 	}
 	return nil
 }

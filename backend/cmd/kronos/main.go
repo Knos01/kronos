@@ -1,8 +1,8 @@
 // Command kronos is the Kronos backend. It reads its settings and task file,
 // brings the database schema up to date, stores or undoes the completions
 // that panels report over MQTT, keeps each task's retained state on the broker current,
-// and tells the household on Telegram about red tasks and a calendar that ends
-// soon (AD-017).
+// tells the household on Telegram about red tasks and a calendar that ends
+// soon, and stores the tasks marked done with the buttons there (AD-017).
 //
 // `kronos check` only checks the task file and the collection calendar, and
 // prints the next collections (OD-031).
@@ -146,6 +146,10 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config, servi
 	states := state.NewRefresher(db, db, calendar, services.now, logger)
 	done := mqtt.NewDoneHandler(db, services.now, logger, states.TaskChanged)
 	undo := mqtt.NewUndoHandler(db, services.now, logger, states.TaskChanged)
+	// One event at a time, whether it comes from the panel or from the chat:
+	// each one reads the latest completion and then writes.
+	var events sync.Mutex
+	handlePanel := mqtt.HandleEvents(done.Handle, undo.Handle)
 	// The subscriber gets a context that the shutdown signal does not cancel.
 	// On Ctrl+C or SIGTERM ctx is cancelled before Close at the end of run;
 	// an event handled in between would fail its database calls, yet Paho
@@ -158,11 +162,15 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config, servi
 		// The broker may have lost the retained states while the
 		// connection was down.
 		OnReconnect: states.Reconnected,
-	}, mqtt.HandleEvents(done.Handle, undo.Handle), logger)
+	}, func(ctx context.Context, topic string) {
+		events.Lock()
+		defer events.Unlock()
+		handlePanel(ctx, topic)
+	}, logger)
 	if err != nil {
 		return fmt.Errorf("start MQTT subscriber: %w", err)
 	}
-	// The state loop publishes through the subscriber's connection. Both loops
+	// The state loop publishes through the subscriber's connection. All loops
 	// stop with ctx, and run waits for them before closing what they use.
 	var loops sync.WaitGroup
 	loops.Go(func() { states.Run(ctx, subscriber, stateRefreshInterval) })
@@ -171,6 +179,16 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config, servi
 		loops.Go(func() { notifier.Run(ctx, notificationInterval) })
 	} else {
 		logger.Warn("notifications_disabled", "reason", "Telegram is not configured")
+	}
+
+	if services.buttons != nil {
+		buttons := notify.NewButtonHandler(db, calendar, services.now, logger, states.TaskChanged)
+		press := func(ctx context.Context, data string) string {
+			events.Lock()
+			defer events.Unlock()
+			return buttons.Press(ctx, data)
+		}
+		loops.Go(func() { services.buttons.Listen(ctx, press, logger) })
 	}
 
 	logger.Info("backend_ready", "tasks", len(tasks))

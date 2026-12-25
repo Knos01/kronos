@@ -543,16 +543,16 @@ tasks:
 	}()
 	waitFor(t, "the message", func() bool { return len(household.sent()) > 0 })
 	household.mu.Lock()
-	// Other tests share the database, so the message can list their tasks too.
-	index := slices.IndexFunc(household.buttons, func(b notify.Button) bool { return strings.Contains(b.Label, "Water the roses") })
-	if index < 0 {
-		t.Fatalf("buttons = %v, want one for the task", household.buttons)
-	}
-	data := household.buttons[index].Data
+	buttons := household.buttons
 	household.mu.Unlock()
+	// Other tests share the database, so the message can list their tasks too.
+	index := slices.IndexFunc(buttons, func(b notify.Button) bool { return strings.Contains(b.Label, "Water the roses") })
+	if index < 0 {
+		t.Fatalf("buttons = %v, want one for the task", buttons)
+	}
 
 	select {
-	case household.pressed <- data:
+	case household.pressed <- buttons[index].Data:
 	case <-time.After(10 * time.Second):
 		t.Fatal("nobody listens for presses")
 	}
