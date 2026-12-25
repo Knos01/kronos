@@ -1,18 +1,19 @@
 # Operations
 
-**No runtime exists.** There is no installed service, deployment, health
-endpoint, backup job, or rollback command to run.
+**No production deployment exists:** no health endpoint and no backup job.
+The whole stack can run on the owner's computer until then.
 
+- [Run Kronos on the owner's computer](local-stack.md)
 - [Runbook template](runbook-template.md)
 
 ## Planned operational concerns (Step 1)
 
 Each runbook is written from the owner's actual procedure once it has been
-performed. None exists yet.
+performed.
 
 | Planned runbook | Environment | Needed by | Related |
 | --- | --- | --- | --- |
-| Local stack start and stop (Compose: Mosquitto, PostgreSQL, backend) | Owner's Mac | Increment 1.2 | AD-010 |
+| [Local stack start and stop](local-stack.md) (Compose: Mosquitto, PostgreSQL, backend); written | Owner's Windows PC | Increment 1.2 | AD-012 |
 | Flash and configure the panel (mapping, Wi-Fi, broker credentials) | Panel | Increment 1.6 | AD-005, AD-006 |
 | Create the Telegram bot and configure chat IDs (owner-only, secrets outside Git) | Telegram | Increment 1.5 | OD-008 |
 | Provision the Oracle VM and deploy the stack | Oracle Always Free | Increment 1.7 | AD-010, EXP-002 |

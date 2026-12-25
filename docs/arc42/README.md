@@ -215,7 +215,8 @@ the log, and resumes its persistent MQTT session to receive queued `done` events
 
 ## 7. Deployment view
 
-**Current:** nothing is deployed. Only this repository exists.
+**Current:** nothing is deployed in production. The development stack below can
+also run the backend in a container ([runbook](../operations/local-stack.md)).
 
 **Target, development (Step 1, increments 1.2–1.6):**
 
@@ -240,7 +241,7 @@ Backups go off the device (OD-012).
 
 Secrets (Telegram token, chat IDs, MQTT passwords, Wi-Fi credentials) live in
 untracked environment or secret files on each node, never in Git. Backups:
-OD-012. No installer, deploy script, or runbook exists yet.
+OD-012. No installer, deploy script, or production runbook exists yet.
 
 ## 8. Cross-cutting concepts
 

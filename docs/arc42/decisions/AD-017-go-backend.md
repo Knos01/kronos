@@ -58,6 +58,11 @@ Conventions, chosen by the owner on 2026-12-18 from the agent's recommendations:
 | Time | `time.LoadLocation("Europe/Rome")` and an injected clock in the domain (AD-009) | The system time zone |
 | Container image | Added with the deploy increment (1.7), not before | Building an image from the skeleton |
 
+**Note, 2026-12-25 (owner direction):** the household uses the Telegram messages
+before the panel is ready, so the container image comes before increment 1.7
+([Step 1](../../roadmap/step-1-mvp-trash-and-fountain.md#deliverables)). The
+other choices in the table are unchanged.
+
 ## Consequences
 
 - The firmware stays Arduino C++ with PlatformIO (AD-006).

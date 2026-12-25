@@ -19,6 +19,9 @@
 infra/mosquitto/config/passwd
 infra/mosquitto/config/passwd.backup.*
 
+# The household's tasks and calendar, if kept in the default folder
+infra/config/
+
 # Private work and generated evidence
 runtime/
 worktrees/

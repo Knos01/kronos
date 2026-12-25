@@ -9,8 +9,8 @@ command and what you saw, without the token.
 
 You need Telegram on a phone or computer, and PowerShell on Windows. The bot token works
 like a password: whoever has it can write as the bot. It goes only into
-environment variables, never into a file in the repository, a pull request or
-a chat.
+environment variables or `infra\.env`, which Git ignores, never into another
+file in the repository, a pull request or a chat.
 
 1. **Create the bot.** In Telegram, open the chat with `@BotFather` (the one
    with the blue check mark), send `/newbot`, and choose a name and a username
@@ -71,10 +71,10 @@ a chat.
    ```
 
    Expect `ok : True`, and the message on both phones.
-8. **Run the backend** from the same window with its other settings
+8. **Run the backend** in a container ([runbook](../operations/local-stack.md)), or from the same window with its other settings
    ([backend commands](../development.md#backend-commands)). The log must not
    show `notifications_disabled`. When a task is red it shows
    `notification_sent`, or `notification_send_failed` with Telegram's reason.
 
-The variables last until the window is closed. Keep the token in a password
+The variables of this window last until it is closed. Keep the token in a password
 manager. If it leaks, send `/revoke` to BotFather and use the new one.
