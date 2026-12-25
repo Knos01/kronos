@@ -71,7 +71,7 @@ with an agent reviewer ([AD-018](../arc42/decisions/AD-018-agent-development-pro
 The Kotlin prototype of 1.2 (backend part), 1.3 and part of 1.4 is not in this
 repository; those items are rebuilt in Go in this order: skeleton with CI,
 domain rules, store with migrations, MQTT subscriber, collection rules and
-calendar. Then 1.5 continues. Container packaging waits for 1.7.
+calendar. Then 1.5 continues. Container packaging waits for 1.7 (changed on 2026-12-25, below).
 
 Increments follow the owner's checklist order. Each one is a small vertical
 slice, delivered as one or more cohesive pull requests under AD-018.
@@ -84,6 +84,13 @@ when the owner can test on the bench. The numbering and content of the
 increments do not change, only the order they are worked in. The domain code
 uses an injected clock (owner answer, 2026-11-24); since 2026-12-18 in Go
 (AD-017).
+
+**Order change, 2026-12-25 (owner direction):** the panel is not tested yet, so
+software work goes on without it, and until the panel is ready the household
+gets the Telegram messages for all nine tasks. The stack runs in containers on
+the owner's computer for that ([runbook](../operations/local-stack.md)). This
+brings the backend's container image forward from 1.7; the 1.7 deploy, its
+decisions (OD-012, OD-030) and the two weeks of 1.8 do not start with it.
 
 1. **1.1 Hardware:** the owner's order of 2026-11-11 received: ESP32-WROOM-32
    38-pin USB-C dev board ×1, ZHITING starter kit (breadboard, wires, buttons,

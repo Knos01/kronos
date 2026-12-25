@@ -326,3 +326,26 @@ with a fake chat.
 After the agent review: a test for a last valid day with one digit in the day
 and the month; it passed at once, and kills a mutant that survived before.
 `ok`, 146 top-level tests.
+
+## 2026-12-25: the whole stack in containers, Windows PC (owner's machine), run by the agent
+
+**Change verified:** the backend's container image and its Compose service, on
+branch `feat/step-1-backend-container`.
+
+**Environment:** Windows 11, Docker Desktop 29.9.3 with Compose 5.7.0.
+**Boundary:** a throwaway Compose project with real Mosquitto 2.0.22 (logins
+and access list on) and PostgreSQL 17.12, made-up passwords and tasks, and a
+made-up token sent to the real Telegram API.
+
+| Check | Result |
+| --- | --- |
+| `up -d` on empty volumes | `backend_ready`, one `state_published` per task, no `backend_failed` |
+| `run --rm --no-deps backend check` | the next collections, `OK: 2 tasks` |
+| A `done` published as `panel` | `done_event_received`; the panel user reads the states and `online` |
+| `restart` of all three containers | one `backend_failed` while the database started, then `backend_ready` |
+| An overdue task with the made-up token | `notification_send_failed` with Telegram's `401: Unauthorized`, so TLS works in the image |
+
+There is no failing test first: the change is configuration. CI builds the
+image and runs `check` in it.
+
+**Not verified:** the real settings, a restart of the computer, and macOS.

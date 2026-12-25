@@ -95,9 +95,10 @@ The local services in `infra/compose.yaml`:
 | --- | --- | --- | --- |
 | `mosquitto` | `eclipse-mosquitto:2.0.22` | the home network, port 1883 | MQTT broker for the panel and the backend. Login and topic permissions required. |
 | `postgres` | `postgres:17.12` | this machine only, port 5432 | Database for the backend |
+| `backend` | built from `backend/Dockerfile` | nobody: it opens no port | The backend itself, only with `--profile backend` ([runbook](operations/local-stack.md)) |
 
 Two files hold secrets and are never committed: `infra/.env` (database
-password) and `infra/mosquitto/config/passwd` (broker passwords).
+and broker passwords, Telegram token) and `infra/mosquitto/config/passwd` (broker passwords).
 
 ## Backend commands
 
@@ -110,6 +111,7 @@ that touches the backend.
 | --- | --- | --- |
 | Format check | `gofmt -l .` | No output |
 | Static checks | `go vet ./...` | No output |
+| Container image | `docker build -t kronos-backend .` | An image of about 10 MB (compressed) that holds only the binary and the TLS certificates; CI builds it and runs its `check` command |
 | Build | `go build ./...` | No output; writes `kronos` (`kronos.exe` on Windows) in `backend/`, ignored by git |
 | Tests | `go test ./...` | `ok` for each package with tests |
 | Run locally | `go run ./cmd/kronos` with the variables below | JSON lines `backend_started`, `mqtt_connected`, `backend_ready` (with the task count), and one `state_published` per task; Ctrl+C prints `backend_stopped`. A missing variable prints `backend_failed` naming it, and exit code 1 |
