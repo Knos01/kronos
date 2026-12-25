@@ -27,5 +27,14 @@ on after failures and refused answers; a press in progress at shutdown is
 finished; no token or chat ID in the log. End to end: a press stores one
 completion with `source = telegram`, and the retained state turns green.
 
+After the agent review: tests for the exact 64-byte limit, the growing wait
+after failed polls, and a second press left for the next start at shutdown.
+They passed at once, because the behaviour existed. CI runs all tests with the
+race detector.
+
+**Not covered by a test:** the lock that handles panel and chat events one at a
+time (removing it fails no test), and the reset of the wait after a successful
+poll.
+
 **Not verified:** the buttons with the real bot (owner check,
 [Telegram setup](../../../setup/telegram.md), step 9).

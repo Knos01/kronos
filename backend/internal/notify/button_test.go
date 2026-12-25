@@ -82,12 +82,15 @@ func TestAMessageHasAButtonForEachTaskInTheOrderOfTheText(t *testing.T) {
 // Telegram refuses the whole message if the data of one button is longer than
 // 64 bytes, and the message matters more than the button.
 func TestATaskWithAVeryLongIDGetsNoButton(t *testing.T) {
-	f := newFixture(t)
-	f.store.tasks = f.store.tasks[2:3]
-	f.store.tasks[0].ID = strings.Repeat("a", 60)
-	assertSent(t, f.tick("2027-01-05 15:00"), "Da fare:\n- Refill the fountain")
-	if len(f.sender.buttons) != 0 {
-		t.Errorf("buttons = %v, want none", f.sender.buttons)
+	// The rest of the data takes 16 bytes, so 48 is the longest ID that fits.
+	for length, want := range map[int]int{48: 1, 49: 0} {
+		f := newFixture(t)
+		f.store.tasks = f.store.tasks[2:3]
+		f.store.tasks[0].ID = strings.Repeat("a", length)
+		assertSent(t, f.tick("2027-01-05 15:00"), "Da fare:\n- Refill the fountain")
+		if len(f.sender.buttons) != want {
+			t.Errorf("%d buttons for an ID of %d bytes, want %d", len(f.sender.buttons), length, want)
+		}
 	}
 }
 

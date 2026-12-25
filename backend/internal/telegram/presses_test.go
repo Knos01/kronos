@@ -161,6 +161,26 @@ func TestListenTriesAgainAfterAFailure(t *testing.T) {
 	assertNoSecrets(t, fmt.Errorf("%s", logs))
 }
 
+// The waits after failures are 30, 60 and 120 ms. Only the lower bound is
+// checked, so a slow machine cannot fail the test.
+func TestListenWaitsLongerAfterEachFailure(t *testing.T) {
+	api := &pressAPI{failures: 3, updates: []string{pressUpdate(1, testChat, "late")}}
+	bot := startAPI(t, api.serve)
+	bot.firstRetry = 30 * time.Millisecond
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	start := time.Now()
+	var waited time.Duration
+	bot.Listen(ctx, func(context.Context, string) string {
+		waited = time.Since(start)
+		cancel()
+		return ""
+	}, slog.New(slog.DiscardHandler))
+	if waited < 210*time.Millisecond {
+		t.Errorf("the press came after %s, want at least 210ms", waited)
+	}
+}
+
 // A press that waited while the backend was down is too old for an answer.
 // It still counts, and the ones after it too.
 func TestListenGoesOnWhenAnAnswerIsRefused(t *testing.T) {
@@ -193,9 +213,10 @@ func TestListenGoesOnWhenAnAnswerIsRefused(t *testing.T) {
 	}
 }
 
-// A press in progress at shutdown is finished, not cut off.
+// A press in progress at shutdown is finished, not cut off. The next one is
+// left at Telegram for the next start.
 func TestListenLetsAPressFinishAtShutdown(t *testing.T) {
-	api := &pressAPI{updates: []string{pressUpdate(1, testChat, "one")}}
+	api := &pressAPI{updates: []string{pressUpdate(1, testChat, "one"), pressUpdate(2, testChat, "two")}}
 	bot := startAPI(t, api.serve)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

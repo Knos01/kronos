@@ -104,9 +104,9 @@ flowchart LR
 
 | Partner | Exchanged information | Data authority / trust |
 | --- | --- | --- |
-| Household members | Button presses; LED colours; Telegram messages | Trusted home users; no authentication on physical buttons |
+| Household members | Button presses on the panel and under Telegram messages; LED colours; Telegram messages | Trusted home users; no authentication on physical buttons; in Telegram, whoever is in the household's group |
 | Panel and sensor nodes | `done` events out, retained `state` in | Untrusted network clients; authenticate to the broker (AD-011) |
-| Telegram | Outbound notification messages | External service; bot token is a secret owned by the owner |
+| Telegram | Notification messages out; presses of their buttons in, over a connection the backend opens (FR-061) | External service; bot token is a secret owned by the owner |
 | Owner | Task records, calendar configuration, firmware mappings, credentials | Sole configuration authority |
 | Phone PWA (later) | State, history, completions over REST | Authentication and exposure: OD-016 |
 | Mac agent (Step 7) | Presence commands over MQTT | Runs on the owner's Mac; scope in OD-018 |
@@ -252,7 +252,8 @@ OD-012. No installer, deploy script, or runbook exists yet.
 - **Idempotency:** deduplicate `done` events, use a notification log with unique
   keys, and recompute state with no side effects.
 - **Identity and permissions:** per-device MQTT credentials with topic ACLs
-  (devices may publish only `done` and subscribe only `state`; AD-011). The
+  (devices may publish only `done` and subscribe only `state`; AD-011). Telegram presses count only from the
+  household's chat (FR-061). The
   owner is the only administrator. PWA authentication is OD-016.
 - **Configuration:** the task file is copied into the database at start-up.
   The collection calendar is a versioned YAML file read at start-up (OD-006,
