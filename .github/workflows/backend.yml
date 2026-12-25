@@ -47,3 +47,10 @@ jobs:
         run: go build ./...
       - name: Test
         run: go test -race -count=1 ./...
+      - name: Build the container image and run its check command
+        run: |
+          docker build -t kronos-backend .
+          docker run --rm -v "$PWD/config:/config:ro" \
+            -e KRONOS_TASKS_FILE=/config/tasks.example.yaml \
+            -e KRONOS_CALENDAR_FILE=/config/calendar.example.yaml \
+            kronos-backend check

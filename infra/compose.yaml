@@ -1,10 +1,13 @@
-# Local development services for Kronos: the MQTT broker and the database.
-# Setup and usage: docs/development.md, section "Local services".
+# Local services for Kronos: the MQTT broker, the database and, only with
+# "--profile backend", the backend itself.
+# Setup and usage: docs/development.md, section "Local services", and
+# docs/operations/local-stack.md for the backend.
 name: kronos
 
 services:
   mosquitto:
     image: eclipse-mosquitto:2.0.22
+    restart: unless-stopped
     ports:
       # Open on the home network, so the ESP32 panel can connect.
       - "1883:1883"
@@ -14,6 +17,7 @@ services:
 
   postgres:
     image: postgres:17.12
+    restart: unless-stopped
     ports:
       # This machine only: the database is never reachable from the network.
       - "127.0.0.1:5432:5432"
@@ -22,8 +26,49 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in infra/.env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infra/.env}
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: while a new database is being created, the server answers
+      # only on its local socket and is not ready yet.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      start_period: 30s
+      start_interval: 1s
+
+  backend:
+    # Started only on request, so a backend run from the source code does not
+    # meet a second one: both would send every message.
+    profiles: [backend]
+    build: ../backend
+    image: kronos-backend
+    # After the computer restarts, Docker does not wait for the database: the
+    # backend stops with an error and is started again until it answers.
+    restart: unless-stopped
+    depends_on:
+      mosquitto:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+    volumes:
+      # The household's tasks.yaml and calendar.yaml: private, never committed.
+      - ${KRONOS_CONFIG_DIR:-./config}:/config:ro
+    environment:
+      KRONOS_DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
+      KRONOS_MQTT_BROKER: tcp://mosquitto:1883
+      KRONOS_MQTT_USERNAME: backend
+      KRONOS_MQTT_PASSWORD: ${MQTT_BACKEND_PASSWORD:-}
+      KRONOS_TASKS_FILE: /config/tasks.yaml
+      KRONOS_CALENDAR_FILE: /config/calendar.yaml
+      KRONOS_TELEGRAM_TOKEN: ${KRONOS_TELEGRAM_TOKEN:-}
+      KRONOS_TELEGRAM_CHAT_ID: ${KRONOS_TELEGRAM_CHAT_ID:-}
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
 
 volumes:
   mosquitto-data:
-  postgres-data:
+  # Not "postgres-data": on some machines that volume holds the tables of the
+  # earlier prototype, and the migrations stop on them.
+  database:

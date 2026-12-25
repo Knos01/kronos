@@ -215,7 +215,8 @@ the log, and resumes its persistent MQTT session to receive queued `done` events
 
 ## 7. Deployment view
 
-**Current:** nothing is deployed. Only this repository exists.
+**Current:** nothing is deployed in production. The development stack below can
+also run the backend in a container ([runbook](../operations/local-stack.md)).
 
 **Target, development (Step 1, increments 1.2–1.6):**
 
