@@ -241,7 +241,7 @@ Backups go off the device (OD-012).
 
 Secrets (Telegram token, chat IDs, MQTT passwords, Wi-Fi credentials) live in
 untracked environment or secret files on each node, never in Git. Backups:
-OD-012. No installer, deploy script, or runbook exists yet.
+OD-012. No installer, deploy script, or production runbook exists yet.
 
 ## 8. Cross-cutting concepts
 
