@@ -78,6 +78,39 @@ services:
         max-size: 10m
         max-file: "3"
 
+  backup:
+    # A copy of the database every day, and the restore (OD-012).
+    profiles: [backend]
+    image: postgres:17.12 # the version of the database it reads
+    restart: unless-stopped
+    # Bash is process 1 and stops at once when asked.
+    entrypoint: ["bash", "/backup.sh"]
+    command: ["loop"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./backup/backup.sh:/backup.sh:ro
+      # Private: the household's history. Never committed.
+      - ${KRONOS_BACKUP_DIR:-./backups}:/backups
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB}
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    healthcheck:
+      # "unhealthy" when there is no backup of the last two days.
+      test: ["CMD", "bash", "/backup.sh", "health"]
+      interval: 5m
+      timeout: 10s
+      start_period: 60s
+      start_interval: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: 1m
+        max-file: "3"
+
 volumes:
   mosquitto-data:
   # Not "postgres-data": on some machines that volume holds the tables of the

@@ -240,8 +240,9 @@ Backups go off the device (OD-012).
 | AWS, EU region (AD-015) | S3 bucket for encrypted backups; Bedrock agent and guardrail (FR-056, later); budget alarm | No Kronos service runs there. Managed with Terraform. |
 
 Secrets (Telegram token, chat IDs, MQTT passwords, Wi-Fi credentials) live in
-untracked environment or secret files on each node, never in Git. Backups:
-OD-012. No installer, deploy script, or production runbook exists yet.
+untracked environment or secret files on each node, never in Git. Backups
+(OD-012): the local stack copies its database every day into a folder of the
+owner; no off-device copy is built yet. No installer, deploy script, or production runbook exists yet.
 
 ## 8. Cross-cutting concepts
 

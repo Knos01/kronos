@@ -32,7 +32,7 @@ in_backup() {
 status() { if "$@" >/dev/null 2>&1; then echo 0; else echo 1; fi; }
 sql() { docker exec "$name-db" psql -U kronos -d kronos -Atqc "$1"; }
 files() { in_backup -c 'cd /backups && ls -A | wc -l'; }
-newest() { in_backup -c 'cd /backups && ls | sort | tail -n 1'; }
+newest() { in_backup -c 'cd /backups && ls | grep ^kronos- | sort | tail -n 1'; }
 
 docker network create "$name" >/dev/null
 docker volume create "$name" >/dev/null
@@ -67,6 +67,13 @@ expect "restore removes tables made after the backup" "" "$(sql "SELECT to_regcl
 in_backup -c 'head -c 200 "/backups/$1" > /backups/kronos-2000-01-01T000000Z.dump' _ "$good" || true
 expect "restore refuses a damaged file" 1 "$(status in_backup /backup.sh restore kronos-2000-01-01T000000Z.dump)"
 expect "a damaged file changes nothing" "1,2" "$(sql "SELECT string_agg(id::text, ',' ORDER BY id) FROM completion")"
+# A sound file whose last statement fails: its GRANT names a role that is gone.
+sql "CREATE ROLE reader; GRANT SELECT ON completion TO reader"
+sleep 1 # backups are named by the second
+in_backup /backup.sh now >/dev/null || true
+sql "DROP OWNED BY reader; DROP ROLE reader; DELETE FROM completion WHERE id = 1"
+expect "a restore that stops halfway fails" 1 "$(status in_backup /backup.sh restore "$(newest)")"
+expect "a restore that stops halfway changes nothing" "2" "$(sql "SELECT string_agg(id::text, ',' ORDER BY id) FROM completion")"
 expect "restore refuses a missing file" 1 "$(status in_backup /backup.sh restore no-such.dump)"
 
 # Only the newest 14 stay, and foreign files are never touched.
