@@ -54,10 +54,11 @@ started the stack; the owner entered the bot token, which the agent did not see.
 | An anonymous client on the broker | refused |
 | A backup asked by hand | `backup_done`, in a folder on another disk |
 | A message for a red task | `notification_sent` |
-| A press on "Fatto" | `done_button_applied`, one completion stored, state `up_to_date` |
+| A press on "Fatto" in the group, not by the agent; the log does not say by whom | `done_button_applied`, one completion stored, state `up_to_date` |
 | A second press | `done_button_ignored`, reason `outdated`; still one completion |
 
-**Not verified:** that the message reached both phones; a daily reminder; a
+**Not verified:** that the message reached both phones; that "Segnato come
+fatto" appeared after the press; a daily reminder; a
 restart of the computer; a restore of real data; the printed collection days
 against the municipal calendar (owner). This is not the 1.7 deploy, and
 the two weeks of 1.8 do not start with it.

@@ -4,8 +4,9 @@ Owner steps to let Kronos write to the household's Telegram group (FR-011,
 OD-008). Agents never create the bot or handle its token.
 
 **Status:** run once by the owner on 2026-12-22, on Windows; step 8 ran with
-throwaway services and a test task. Step 9 was done on 2026-12-26 with the
-[local stack](../operations/local-stack.md). If a step shows something else, note the
+throwaway services and a test task. The press of step 9 worked in the log on
+2026-12-26 with the [local stack](../operations/local-stack.md); what the phone
+showed was not recorded. If a step shows something else, note the
 command and what you saw, without the token.
 
 You need Telegram on a phone or computer, and PowerShell on Windows. The bot token works
