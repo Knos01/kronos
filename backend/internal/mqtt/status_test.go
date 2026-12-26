@@ -89,9 +89,15 @@ func TestStatusIsOfflineWhenTheConnectionBreaksAndOnlineAfterTheReconnect(t *tes
 	}
 	defer subscriber.Close()
 	expectStatus(t, panel, "online")
+	if !subscriber.Connected() {
+		t.Error("Connected = false with an open connection")
+	}
 
 	link.cut()
 	expectStatus(t, panel, "offline")
+	if subscriber.Connected() {
+		t.Error("Connected = true after the connection broke")
+	}
 	expectRetainedStatus(t, "offline")
 
 	link.restore()

@@ -89,8 +89,9 @@ uses an injected clock (owner answer, 2026-11-24); since 2026-12-18 in Go
 software work goes on without it, and until the panel is ready the household
 gets the Telegram messages for all nine tasks. The stack runs in containers on
 the owner's computer for that ([runbook](../operations/local-stack.md)). This
-brings the backend's container image forward from 1.7; the 1.7 deploy, its
-decisions (OD-012, OD-030) and the two weeks of 1.8 do not start with it.
+brings the backend's container image forward from 1.7, and since 2026-12-26 the
+health check (OD-030); the 1.7 deploy and the two weeks of 1.8 do not start
+with it.
 
 1. **1.1 Hardware:** the owner's order of 2026-11-11 received: ESP32-WROOM-32
    38-pin USB-C dev board ×1, ZHITING starter kit (breadboard, wires, buttons,
@@ -180,6 +181,8 @@ Records so far (no exit criterion assessed yet):
   with the owner's check with the real bot.
 - [Increment 1.5 done buttons](records/step-1/increment-1.5-done-buttons.md):
   the "Fatto" buttons under the Telegram messages (2026-12-25).
+- [Increment 1.7 health check](records/step-1/increment-1.7-health-check.md):
+  the container health check, on the local stack only.
 - [Increment 1.6 firmware](records/step-1/increment-1.6-firmware.md): the
   backend part of the undo and the backend status (2026-12-22), and the
   panel's firmware (2026-12-23), which has not run on a board yet.

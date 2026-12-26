@@ -6,7 +6,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log/slog"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -301,11 +304,193 @@ func TestRunFailsFastOnAnInvalidTasksFile(t *testing.T) {
 }
 
 func TestAnUnknownArgumentPrintsTheUsage(t *testing.T) {
-	for _, arguments := range [][]string{{"chek"}, {"check", "now"}} {
+	for _, arguments := range [][]string{{"chek"}, {"check", "now"}, {"healthcheck", "now"}} {
 		var stdout, stderr bytes.Buffer
-		if code := execute(arguments, &stdout, &stderr); code != 2 || !strings.Contains(stderr.String(), "usage: kronos [check]") {
+		if code := execute(arguments, &stdout, &stderr); code != 2 || !strings.Contains(stderr.String(), "usage: kronos [check | healthcheck]") {
 			t.Errorf("execute(%q) = %d with %q, want 2 and the usage", arguments, code, stderr.String())
 		}
+	}
+}
+
+// freeAddress returns a local address that nothing uses.
+func freeAddress(t *testing.T) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("find a free port: %v", err)
+	}
+	defer listener.Close()
+	return listener.Addr().String()
+}
+
+// relay forwards TCP connections to a real service, until it is cut.
+type relay struct {
+	address, target string
+
+	mu          sync.Mutex
+	listener    net.Listener
+	connections []net.Conn
+}
+
+// newRelay returns a relay to target, a host and port.
+func newRelay(t *testing.T, target string) *relay {
+	t.Helper()
+	r := &relay{address: freeAddress(t), target: target}
+	r.restore(t)
+	t.Cleanup(r.cut)
+	return r
+}
+
+func (r *relay) restore(t *testing.T) {
+	t.Helper()
+	listener, err := net.Listen("tcp", r.address)
+	if err != nil {
+		t.Fatalf("open the relay: %v", err)
+	}
+	r.mu.Lock()
+	r.listener = listener
+	r.mu.Unlock()
+	go func() {
+		for {
+			from, err := listener.Accept()
+			if err != nil {
+				return // cut
+			}
+			to, err := net.Dial("tcp", r.target)
+			if err != nil {
+				from.Close()
+				continue
+			}
+			r.mu.Lock()
+			r.connections = append(r.connections, from, to)
+			r.mu.Unlock()
+			go func() { _, _ = io.Copy(to, from); to.Close() }()
+			go func() { _, _ = io.Copy(from, to); from.Close() }()
+		}
+	}()
+}
+
+// cut closes every connection and refuses new ones, like a stopped service.
+func (r *relay) cut() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.listener.Close()
+	for _, connection := range r.connections {
+		connection.Close()
+	}
+	r.connections = nil
+}
+
+// OD-030: the health check of a running backend fails while its database or
+// its broker is gone, names it, and passes again when it is back.
+func TestHealthcheckNamesALostDatabaseOrBroker(t *testing.T) {
+	databaseURL, err := url.Parse(testDatabaseURL)
+	if err != nil {
+		t.Fatalf("database address: %v", err)
+	}
+	database := newRelay(t, databaseURL.Host)
+	databaseURL.Host = database.address
+	broker := newRelay(t, strings.TrimPrefix(testBrokerURL, "tcp://"))
+
+	address := freeAddress(t)
+	t.Setenv("KRONOS_HEALTH_ADDRESS", address)
+	healthcheck := func() (int, string) {
+		var stdout, stderr bytes.Buffer
+		return execute([]string{"healthcheck"}, &stdout, &stderr), stderr.String()
+	}
+	healthy := func() bool { code, _ := healthcheck(); return code == 0 }
+
+	settings := config.Config{
+		DatabaseURL:   databaseURL.String(),
+		MQTTBroker:    "tcp://" + broker.address,
+		HealthAddress: address,
+		TasksFile: writeTasksFile(t, `
+tasks:
+  - id: fountain
+    name: Refill the fountain
+    schedule: interval
+    interval: 72h
+    yellow_threshold: 12h
+`),
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stopped := make(chan error, 1)
+	go func() {
+		stopped <- run(ctx, slog.New(slog.NewJSONHandler(io.Discard, nil)), settings, services{now: time.Now})
+	}()
+	waitFor(t, "a healthy backend", healthy)
+
+	for _, lost := range []struct {
+		name  string
+		relay *relay
+	}{{"database", database}, {"broker", broker}} {
+		lost.relay.cut()
+		waitFor(t, "failed: "+lost.name, func() bool {
+			code, message := healthcheck()
+			return code == 1 && strings.HasSuffix(message, "failed: "+lost.name+"\n")
+		})
+		lost.relay.restore(t)
+		waitFor(t, "a healthy backend after the "+lost.name+" came back", healthy)
+	}
+
+	cancel()
+	if err := <-stopped; err != nil {
+		t.Errorf("run = %v, want nil", err)
+	}
+}
+
+// OD-030: `kronos healthcheck` succeeds only while the backend runs.
+func TestHealthcheckFollowsTheRunningBackend(t *testing.T) {
+	address := freeAddress(t)
+	t.Setenv("KRONOS_HEALTH_ADDRESS", address)
+	healthcheck := func() (int, string) {
+		var stdout, stderr bytes.Buffer
+		return execute([]string{"healthcheck"}, &stdout, &stderr), stderr.String()
+	}
+	if code, _ := healthcheck(); code != 1 {
+		t.Errorf("healthcheck without a backend = %d, want 1", code)
+	}
+
+	logs := &logRecorder{}
+	settings := config.Config{
+		DatabaseURL:   testDatabaseURL,
+		MQTTBroker:    testBrokerURL,
+		HealthAddress: address,
+		TasksFile: writeTasksFile(t, `
+tasks:
+  - id: fountain
+    name: Refill the fountain
+    schedule: interval
+    interval: 72h
+    yellow_threshold: 12h
+`),
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stopped := make(chan error, 1)
+	go func() {
+		stopped <- run(ctx, slog.New(slog.NewJSONHandler(logs, nil)), settings, services{now: time.Now})
+	}()
+	waitFor(t, "backend_ready", func() bool { return slices.Contains(logs.events(t), "backend_ready") })
+	if code, message := healthcheck(); code != 0 {
+		t.Errorf("healthcheck of a running backend = %d %q, want 0", code, message)
+	}
+
+	cancel()
+	if err := <-stopped; err != nil {
+		t.Errorf("run = %v, want nil", err)
+	}
+	if code, _ := healthcheck(); code != 1 {
+		t.Errorf("healthcheck after the stop = %d, want 1", code)
+	}
+}
+
+func TestHealthcheckNeedsTheAddress(t *testing.T) {
+	t.Setenv("KRONOS_HEALTH_ADDRESS", "")
+	var stdout, stderr bytes.Buffer
+	if code := execute([]string{"healthcheck"}, &stdout, &stderr); code != 1 || !strings.Contains(stderr.String(), "KRONOS_HEALTH_ADDRESS") {
+		t.Errorf("healthcheck = %d %q, want 1 and the name of the variable", code, stderr.String())
 	}
 }
 

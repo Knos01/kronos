@@ -1,6 +1,6 @@
 # Operations
 
-**No production deployment exists:** no health endpoint and no backup job.
+**No production deployment exists**, and there is no backup job.
 The whole stack can run on the owner's computer until then.
 
 - [Run Kronos on the owner's computer](local-stack.md)

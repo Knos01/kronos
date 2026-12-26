@@ -68,6 +68,14 @@ func (s *Store) Close() {
 	s.pool.Close()
 }
 
+// Ping checks that the database answers.
+func (s *Store) Ping(ctx context.Context) error {
+	if err := s.pool.Ping(ctx); err != nil {
+		return fmt.Errorf("reach database: %w", err)
+	}
+	return nil
+}
+
 // LatestCompletion returns the most recent effective completion of the task,
 // in UTC, or nil if there is none. Undone completions do not count (FR-021).
 func (s *Store) LatestCompletion(ctx context.Context, taskID string) (*domain.Completion, error) {

@@ -24,6 +24,8 @@ type Config struct {
 	// backend without notifications, such as one on a development machine.
 	TelegramToken  string // KRONOS_TELEGRAM_TOKEN, optional, secret
 	TelegramChatID string // KRONOS_TELEGRAM_CHAT_ID, optional, private
+	// HealthAddress is where GET /healthz answers; nowhere when empty.
+	HealthAddress string // KRONOS_HEALTH_ADDRESS, optional, for example 127.0.0.1:8081
 }
 
 // FromEnv reads the settings with getenv, normally os.Getenv. It reports
@@ -40,6 +42,8 @@ func FromEnv(getenv func(string) string) (Config, error) {
 
 		TelegramToken:  getenv("KRONOS_TELEGRAM_TOKEN"),
 		TelegramChatID: getenv("KRONOS_TELEGRAM_CHAT_ID"),
+
+		HealthAddress: getenv("KRONOS_HEALTH_ADDRESS"),
 	}
 	required := []struct{ name, value string }{
 		{"KRONOS_DATABASE_URL", config.DatabaseURL},

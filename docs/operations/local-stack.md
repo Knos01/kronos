@@ -3,8 +3,8 @@
 The broker, the database and the backend in Docker Compose on one always-on
 computer, so the household gets the Telegram messages before the panel and the
 home server exist (owner direction, 2026-12-25). This is not the production
-deploy of increment 1.7: there is no backup (OD-012) and no health check
-(OD-030), and messages wait while the computer is off or asleep.
+deploy of increment 1.7: there is no backup (OD-012), and messages wait while
+the computer is off or asleep.
 
 **Status:** verified by the agent on 2026-12-25 on Windows, in a throwaway
 project with made-up passwords and tasks and a made-up Telegram token
@@ -65,6 +65,7 @@ outside the quiet hours.
 
 | Purpose | Command, from `infra` |
 | --- | --- |
+| See whether it works | `docker compose --profile backend ps`: the backend must be `healthy` |
 | See what happened | `docker compose logs --tail 50 backend` |
 | Apply a changed task file or calendar | the check of step 3, then `docker compose restart backend` |
 | Apply a changed `.env` | `docker compose --profile backend up -d` |
@@ -80,6 +81,12 @@ send every message.
 - **`backend_failed` in the log:** the line says why. The backend starts again
   by itself; a few such lines right after the computer restarts are normal,
   while the database is still starting.
+- **`unhealthy` in the list of containers:** run
+  `docker compose exec backend /kronos healthcheck`; it names what does not
+  answer, `database` or `broker`. Start it with
+  `docker compose --profile backend up -d`; the backend reconnects by itself.
+  Docker only shows this state, a minute or two after the fault, and restarts nothing. It says nothing about
+  Telegram: look for `notification_send_failed` in the log.
 - **`password authentication failed`:** the database keeps the password of its
   first start. Put that password back in `.env`.
 - **`not Authorized` from the broker:** `MQTT_BACKEND_PASSWORD` in `.env` is not

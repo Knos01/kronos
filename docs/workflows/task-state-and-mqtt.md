@@ -101,7 +101,7 @@ time rules are in [AD-009](../arc42/decisions/AD-009-derived-state-and-time.md).
   to no task. Presses still count: the broker queues them. Without a broker
   connection the panel shows only the disconnected pattern of OD-010.
   `online` says that the backend runs and has subscribed, not that its
-  database answers (OD-030) or that the access list lets the events through:
+  database answers (the health check of OD-030 does) or that the access list lets the events through:
   Mosquitto accepts a forbidden subscription without an error.
   Known limit: Mosquitto saves retained messages to disk, but not last wills.
   If the broker and the backend lose power together, the broker comes back with
