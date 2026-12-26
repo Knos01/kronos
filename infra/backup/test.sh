@@ -35,7 +35,7 @@ files() { in_backup -c 'cd /backups && ls -A | wc -l'; }
 newest() { in_backup -c 'cd /backups && ls | grep ^kronos-[0-9] | sort | tail -n 1'; }
 
 # The database and the backup service: a new version must be tested here too.
-expect "compose.yaml uses the tested version for both services" 2 "$(grep -cFw "image: $image" "$here/../compose.yaml")"
+expect "compose.yaml uses the tested version for both services" 2 "$(grep -cE "image: ${image//./\\.}( |\$)" "$here/../compose.yaml")"
 
 docker network create "$name" >/dev/null
 docker volume create "$name" >/dev/null
