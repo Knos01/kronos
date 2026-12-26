@@ -210,7 +210,7 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config, servi
 	}
 
 	if services.buttons != nil {
-		buttons := notify.NewButtonHandler(db, calendar, services.now, logger, states.TaskChanged)
+		buttons := notify.NewButtonHandler(db, calendar, services.now, household, logger, states.TaskChanged)
 		press := func(ctx context.Context, data string) string {
 			events.Lock()
 			defer events.Unlock()

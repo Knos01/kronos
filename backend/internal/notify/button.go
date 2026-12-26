@@ -76,14 +76,16 @@ type ButtonHandler struct {
 	completions Completions
 	calendar    domain.Calendar
 	now         func() time.Time
+	household   *time.Location
 	logger      *slog.Logger
 	onStored    func(taskID string)
 }
 
-// NewButtonHandler returns a handler. onStored is called after each stored
+// NewButtonHandler returns a handler. The answers show times in household, the
+// household's time zone. onStored is called after each stored
 // completion, so the task's state can be republished; it must not block.
-func NewButtonHandler(completions Completions, calendar domain.Calendar, now func() time.Time, logger *slog.Logger, onStored func(taskID string)) *ButtonHandler {
-	return &ButtonHandler{completions: completions, calendar: calendar, now: now, logger: logger, onStored: onStored}
+func NewButtonHandler(completions Completions, calendar domain.Calendar, now func() time.Time, household *time.Location, logger *slog.Logger, onStored func(taskID string)) *ButtonHandler {
+	return &ButtonHandler{completions: completions, calendar: calendar, now: now, household: household, logger: logger, onStored: onStored}
 }
 
 // Press handles one press and returns the answer to show. Only the first
