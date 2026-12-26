@@ -14,7 +14,7 @@ Telegram and no panel.
 
 | Phase | Command (in `backend/`) | Result |
 | --- | --- | --- |
-| RED | `go test` on the five touched packages, with stubs (commit "test: expect a health check of the running backend") | all 11 new or changed tests fail |
+| RED | `go test` on the five touched packages, with stubs (commit "test: expect a health check of the running backend") | all 12 new or changed tests fail |
 | GREEN | `go test -count=1` on all ten packages, in four parallel groups | `ok` for all ten |
 | Format and vet | `gofmt -l .`, `go vet ./...` | no output |
 
@@ -28,5 +28,11 @@ tasks, no published ports, and a check every 2 seconds instead of 30:
 | Start PostgreSQL | `healthy` | not run by hand |
 | Stop Mosquitto | `unhealthy`, no restart | `failed: broker`, exit code 1 |
 | Start Mosquitto | `healthy` | not run by hand |
+
+After the agent review: a test of the whole backend loses the database and then
+the broker through TCP relays, because without it a check wired to always pass
+stayed green. It passed at once; each of those two mutants fails it. The
+reviewer also paused Mosquitto instead of stopping it: the command failed only
+after about 50 seconds, because nothing closes the connection.
 
 **Not verified:** the stack with the real settings; the 30-second interval.

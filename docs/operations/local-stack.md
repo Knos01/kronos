@@ -85,7 +85,7 @@ send every message.
   `docker compose exec backend /kronos healthcheck`; it names what does not
   answer, `database` or `broker`. Start it with
   `docker compose --profile backend up -d`; the backend reconnects by itself.
-  Docker only shows this state, it restarts nothing. It says nothing about
+  Docker only shows this state, a minute or two after the fault, and restarts nothing. It says nothing about
   Telegram: look for `notification_send_failed` in the log.
 - **`password authentication failed`:** the database keeps the password of its
   first start. Put that password back in `.env`.
