@@ -128,15 +128,16 @@ func (f *fakeStore) SentRenewals(ctx context.Context, validUntil domain.Date) ([
 type fakeSender struct {
 	attempts int
 	sent     []string
+	buttons  []Button // of the latest message
 	fail     error
 	onSend   func()
 	// unrecorded is set when a message is sent with nothing waiting in the log.
 	unrecorded bool
 }
 
-type senderFunc func(ctx context.Context, text string) error
+type senderFunc func(ctx context.Context, message Message) error
 
-func (s senderFunc) Send(ctx context.Context, text string) error { return s(ctx, text) }
+func (s senderFunc) Send(ctx context.Context, message Message) error { return s(ctx, message) }
 
 type fixture struct {
 	t        *testing.T
@@ -191,7 +192,7 @@ func newFixture(t *testing.T) *fixture {
 
 // restart builds a new notifier over the same log, like a backend restart.
 func (f *fixture) restart(calendar domain.Calendar) {
-	send := senderFunc(func(_ context.Context, text string) error {
+	send := senderFunc(func(_ context.Context, message Message) error {
 		f.sender.attempts++
 		if waiting, _ := f.store.Undelivered(context.Background()); len(waiting) == 0 {
 			f.sender.unrecorded = true
@@ -199,7 +200,8 @@ func (f *fixture) restart(calendar domain.Calendar) {
 		if f.sender.fail != nil {
 			return f.sender.fail
 		}
-		f.sender.sent = append(f.sender.sent, text)
+		f.sender.sent = append(f.sender.sent, message.Text)
+		f.sender.buttons = message.Buttons
 		if f.sender.onSend != nil {
 			f.sender.onSend()
 		}
@@ -404,7 +406,7 @@ func TestTickKeepsEarlierUnmarkedMessages(t *testing.T) {
 func TestTickBoundsTheSendAndTheReads(t *testing.T) {
 	f := newFixture(t)
 	f.now = at(t, "2027-01-05 15:00")
-	f.notifier.sender = senderFunc(func(ctx context.Context, _ string) error {
+	f.notifier.sender = senderFunc(func(ctx context.Context, _ Message) error {
 		if _, ok := ctx.Deadline(); !ok {
 			t.Error("Send has no deadline")
 		}
@@ -425,7 +427,7 @@ func TestRunTicksAtOnceThenAtEveryIntervalUntilCancelled(t *testing.T) {
 		f.now = f.now.Add(time.Hour) // past every retry wait
 		return f.now
 	}
-	f.notifier.sender = senderFunc(func(context.Context, string) error {
+	f.notifier.sender = senderFunc(func(context.Context, Message) error {
 		select {
 		case attempts <- struct{}{}:
 		default:

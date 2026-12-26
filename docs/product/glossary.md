@@ -18,7 +18,7 @@ Code identifiers are suggestions until the owner approves them in a code review.
 | Due time | The instant at which a task becomes overdue. For collection tasks, 19:00 the evening before the collection day (OD-005). | FR-004, FR-009 |
 | Yellow threshold | The duration before the due time at which a task becomes due soon. | FR-001, FR-004 |
 | Task state | Exactly one of: **up to date** (green), **due soon** (yellow), **overdue** (red). Derived, never stored as truth (proposal AD-009). | FR-003 |
-| Completion | A record that a task was done: task ID, when, who, and source. Created only from a valid `done` event. | FR-005, FR-006 |
+| Completion | A record that a task was done: task ID, when, who, and source. Created only from a valid `done` event or a press of a "Fatto" button in Telegram. | FR-005, FR-006, FR-061 |
 | Effective completion | A completion that resets the task's timer, as opposed to a duplicate within the deduplication window. | FR-014 |
 | Completer ("who") | The person or device credited with a completion. Identification method is OD-009. | FR-006 |
 | Source | Whether a task is completed by a `button` or a `sensor`. | FR-001, FR-019 |

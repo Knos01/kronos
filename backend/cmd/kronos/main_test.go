@@ -19,6 +19,7 @@ import (
 
 	"github.com/Knos01/kronos/backend/internal/config"
 	"github.com/Knos01/kronos/backend/internal/domain"
+	"github.com/Knos01/kronos/backend/internal/notify"
 	"github.com/Knos01/kronos/backend/internal/store"
 	"github.com/Knos01/kronos/backend/internal/telegram"
 	paho "github.com/eclipse/paho.mqtt.golang"
@@ -312,13 +313,28 @@ func TestAnUnknownArgumentPrintsTheUsage(t *testing.T) {
 type chat struct {
 	mu       sync.Mutex
 	messages []string
+	buttons  []notify.Button // of the latest message
+	pressed  chan string     // data of the buttons pressed; nil if none ever is
+	answers  chan string
 }
 
-func (c *chat) Send(_ context.Context, text string) error {
+func (c *chat) Send(_ context.Context, message notify.Message) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.messages = append(c.messages, text)
+	c.messages = append(c.messages, message.Text)
+	c.buttons = message.Buttons
 	return nil
+}
+
+func (c *chat) Listen(ctx context.Context, press func(ctx context.Context, data string) string, _ *slog.Logger) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case data := <-c.pressed:
+			c.answers <- press(ctx, data)
+		}
+	}
 }
 
 func (c *chat) sent() []string {
@@ -379,15 +395,16 @@ tasks:
 	}
 }
 
-// Without a token the sender is nil itself, not a nil bot inside an
-// interface, which run would take for a configured one.
-func TestNewSenderIsNilWithoutTelegramSettings(t *testing.T) {
-	if sender := newSender(config.Config{}); sender != nil {
-		t.Errorf("newSender without settings = %v, want nil", sender)
+// Without a token the sender and the buttons are nil themselves, not a nil bot
+// inside an interface, which run would take for a configured one.
+func TestNewServicesHasNoBotWithoutTelegramSettings(t *testing.T) {
+	if services := newServices(config.Config{}); services.sender != nil || services.buttons != nil {
+		t.Errorf("newServices without settings = %+v, want no sender and no buttons", services)
 	}
 	want := telegram.NewBot("123456:test-token", "-1")
-	if got := newSender(config.Config{TelegramToken: "123456:test-token", TelegramChatID: "-1"}); !reflect.DeepEqual(got, want) {
-		t.Error("newSender with settings is not the bot with that token and chat")
+	got := newServices(config.Config{TelegramToken: "123456:test-token", TelegramChatID: "-1"})
+	if !reflect.DeepEqual(got.sender, want) || !reflect.DeepEqual(got.buttons, want) {
+		t.Error("newServices with settings does not use the bot with that token and chat")
 	}
 }
 
@@ -397,7 +414,7 @@ type slowSender struct {
 	finished atomic.Bool
 }
 
-func (s *slowSender) Send(ctx context.Context, _ string) error {
+func (s *slowSender) Send(ctx context.Context, _ notify.Message) error {
 	close(s.started)
 	<-ctx.Done()
 	time.Sleep(300 * time.Millisecond)
@@ -487,6 +504,66 @@ tasks:
 	publishEvent(t, "undo-test", "undo")
 	waitFor(t, "the undo", logged("undo_event_applied"))
 	waitFor(t, "the red state", func() bool { return retainedState(t, "undo-test") == "overdue" })
+	cancel()
+	if err := <-stopped; err != nil {
+		t.Errorf("run: %v", err)
+	}
+}
+
+// FR-061: without a panel, the button under the message marks the task done.
+func TestBackendStoresADonePressedInTheChat(t *testing.T) {
+	start := time.Date(2023, time.January, 20, 11, 0, 0, 0, time.UTC)
+	tasks := []domain.Task{{ID: "button-test", Name: "Water the roses", Schedule: domain.ScheduleInterval, Interval: 24 * time.Hour, YellowThreshold: time.Hour}}
+	if err := store.Migrate(context.Background(), testDatabaseURL); err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.Open(context.Background(), testDatabaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := db.SyncTasks(context.Background(), tasks, start.Add(-48*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	settings := config.Config{DatabaseURL: testDatabaseURL, MQTTBroker: testBrokerURL, TasksFile: writeTasksFile(t, `
+tasks:
+  - id: button-test
+    name: Water the roses
+    schedule: interval
+    interval: 24h
+    yellow_threshold: 1h
+`)}
+	household := &chat{pressed: make(chan string), answers: make(chan string, 1)}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stopped := make(chan error, 1)
+	go func() {
+		stopped <- run(ctx, slog.New(slog.NewJSONHandler(&logRecorder{}, nil)), settings,
+			services{now: func() time.Time { return start }, sender: household, buttons: household})
+	}()
+	waitFor(t, "the message", func() bool { return len(household.sent()) > 0 })
+	household.mu.Lock()
+	buttons := household.buttons
+	household.mu.Unlock()
+	// Other tests share the database, so the message can list their tasks too.
+	index := slices.IndexFunc(buttons, func(b notify.Button) bool { return strings.Contains(b.Label, "Water the roses") })
+	if index < 0 {
+		t.Fatalf("buttons = %v, want one for the task", buttons)
+	}
+
+	select {
+	case household.pressed <- buttons[index].Data:
+	case <-time.After(10 * time.Second):
+		t.Fatal("nobody listens for presses")
+	}
+	if answer := <-household.answers; answer != "Segnato come fatto: Water the roses" {
+		t.Errorf("answer = %q", answer)
+	}
+	latest, err := db.LatestCompletion(context.Background(), "button-test")
+	if err != nil || latest == nil || latest.Source != domain.SourceTelegram || !latest.CompletedAt.Equal(start) {
+		t.Errorf("completion = %+v, %v, want one from telegram at %s", latest, err, start)
+	}
+	waitFor(t, "the green state", func() bool { return retainedState(t, "button-test") == "up_to_date" })
 	cancel()
 	if err := <-stopped; err != nil {
 		t.Errorf("run: %v", err)

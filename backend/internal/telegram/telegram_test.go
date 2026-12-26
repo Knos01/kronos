@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Knos01/kronos/backend/internal/notify"
 )
 
 // Made-up values: the real ones are secrets of the owner.
@@ -42,7 +44,7 @@ func TestSendPostsTheTextToTheChat(t *testing.T) {
 		io.WriteString(w, `{"ok":true,"result":{}}`)
 	})
 	const message = "Raccolta di domani:\n- Paper & cardboard"
-	if err := bot.Send(context.Background(), message); err != nil {
+	if err := bot.Send(context.Background(), notify.Message{Text: message}); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
 	if method != "POST" || path != "/bot"+testToken+"/sendMessage" || chat != testChat || text != message {
@@ -67,7 +69,7 @@ func TestSendReportsWhatTelegramRefused(t *testing.T) {
 				w.WriteHeader(tt.status)
 				io.WriteString(w, tt.body)
 			})
-			err := bot.Send(context.Background(), "hello")
+			err := bot.Send(context.Background(), notify.Message{Text: "hello"})
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("Send = %v, want an error with %q", err, tt.want)
 			}
@@ -81,7 +83,7 @@ func TestSendKeepsTheTokenOutOfNetworkErrors(t *testing.T) {
 	t.Run("nothing listens", func(t *testing.T) {
 		bot := NewBot(testToken, testChat)
 		bot.baseURL = "http://127.0.0.1:1"
-		err := bot.Send(context.Background(), "hello")
+		err := bot.Send(context.Background(), notify.Message{Text: "hello"})
 		if err == nil {
 			t.Fatal("Send without a server succeeded")
 		}
@@ -100,7 +102,7 @@ func TestSendKeepsTheTokenOutOfNetworkErrors(t *testing.T) {
 		defer close(release)
 		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 		defer cancel()
-		err := bot.Send(ctx, "hello")
+		err := bot.Send(ctx, notify.Message{Text: "hello"})
 		if !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatalf("Send = %v, want the expired time limit", err)
 		}
@@ -108,7 +110,7 @@ func TestSendKeepsTheTokenOutOfNetworkErrors(t *testing.T) {
 	})
 	t.Run("a malformed token", func(t *testing.T) {
 		bot := NewBot("test-token\n", testChat)
-		err := bot.Send(context.Background(), "hello")
+		err := bot.Send(context.Background(), notify.Message{Text: "hello"})
 		if err == nil {
 			t.Fatal("Send with a malformed token succeeded")
 		}
@@ -141,7 +143,7 @@ func TestSendNeverFollowsARedirect(t *testing.T) {
 				w.WriteHeader(tt.status)
 				io.WriteString(w, `{"ok":true}`)
 			})
-			err := bot.Send(context.Background(), "hello")
+			err := bot.Send(context.Background(), notify.Message{Text: "hello"})
 			if err == nil {
 				t.Fatal("Send counted a redirect as a delivery")
 			}
