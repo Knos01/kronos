@@ -58,10 +58,11 @@ func doneButtons(alerts []alert) []Button {
 
 // The answers to a press, shown to who pressed (OD-035: in Italian).
 const (
-	answerDone     = "Segnato come fatto: %s"
-	answerOutdated = "Niente da segnare: questo messaggio non è più attuale."
-	answerUnknown  = "Pulsante non riconosciuto."
-	answerFailed   = "Non riuscito, riprova tra poco."
+	answerDone        = "Segnato come fatto: %s"
+	answerAlreadyDone = "Già segnato come fatto il %s: %s"
+	answerOutdated    = "Niente da segnare: questo messaggio non è più attuale."
+	answerUnknown     = "Pulsante non riconosciuto."
+	answerFailed      = "Non riuscito, riprova tra poco."
 )
 
 // Completions is what the button handler needs from the store.
@@ -112,6 +113,13 @@ func (h *ButtonHandler) Press(ctx context.Context, data string) string {
 	now := h.now()
 	current, ok := domain.DueTime(task, h.calendar, latest, now)
 	if !ok || current.Unix() != due {
+		// A message is sent only once its task is due, so a completion since
+		// then means that the task was done, not that the press failed.
+		if latest != nil && latest.CompletedAt.Unix() >= due {
+			h.logger.Info("done_button_ignored", "task_id", taskID, "reason", "already_done")
+			when := latest.CompletedAt.In(h.household).Format("02/01 alle 15:04")
+			return fmt.Sprintf(answerAlreadyDone, when, task.Name)
+		}
 		h.logger.Info("done_button_ignored", "task_id", taskID, "reason", "outdated")
 		return answerOutdated
 	}

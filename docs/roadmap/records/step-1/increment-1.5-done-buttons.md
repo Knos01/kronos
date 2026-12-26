@@ -62,3 +62,25 @@ fatto" appeared after the press; a daily reminder; a
 restart of the computer; a restore of real data; the printed collection days
 against the municipal calendar (owner). This is not the 1.7 deploy, and
 the two weeks of 1.8 do not start with it.
+
+Later the same day the agent compared the printed collection days with the
+calendar that the owner had supplied: they agree.
+
+## 2026-12-26: the answer to a second press
+
+The owner reported that after a press the phone said the message was old: the
+answer to the second press hid that the first one had worked. Now a second
+press says "Già segnato come fatto il {day} alle {time}". "Non è più attuale"
+stays for a collection whose day ended without a completion.
+
+**Change verified:** `backend/internal/notify`, on branch
+`fix/step-1-already-done-answer`, on Windows with Docker Desktop. **Boundary:**
+the button handler with a fake store.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 ./internal/notify` (commit "test: expect a second press to say when the task was done") | 3 tests fail: 2 for the missing answer, 1 for a mistake in the test itself, corrected |
+| GREEN | `go test -count=1` on all ten packages, in parallel groups | `ok` for all ten |
+
+A mutant that calls every earlier completion "already done" fails the test of
+the missed collection. **Not verified:** the new answer on a phone.

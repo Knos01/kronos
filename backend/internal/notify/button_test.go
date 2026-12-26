@@ -143,7 +143,7 @@ func TestTheButtonOfAReminderAlsoWorks(t *testing.T) {
 // A press the day after must not count for the next collection.
 func TestAButtonOfACollectionEndsWithItsDay(t *testing.T) {
 	f := newPressFixture(t)
-	f.notifier.calendar["collect-paper"] = withSecondCollection(t, f.notifier.calendar["collect-paper"])
+	f.notifier.calendar["collect-paper"] = withCollection(t, f.notifier.calendar["collect-paper"], "2027-01-14")
 	f.tick("2027-01-06 19:00")
 	data := f.button("Paper")
 	f.press("2027-01-08 00:00", data, nothingToMark)
@@ -165,18 +165,20 @@ func TestAPressAfterThePanelSaysWhenTheTaskWasDone(t *testing.T) {
 // A completion from before the red period says nothing about this message.
 func TestAMissedCollectionIsNotCalledDone(t *testing.T) {
 	f := newPressFixture(t)
+	f.notifier.calendar["collect-paper"] = withCollection(t, f.notifier.calendar["collect-paper"], "2026-12-31")
 	f.store.latest["collect-paper"] = &domain.Completion{TaskID: "collect-paper", CompletedAt: at(t, "2026-12-30 20:00"), Source: domain.SourcePanel}
 	f.tick("2027-01-06 19:00")
 	f.press("2027-01-08 09:00", f.button("Paper"), nothingToMark)
 }
 
-func withSecondCollection(t *testing.T, schedule domain.CollectionSchedule) domain.CollectionSchedule {
+func withCollection(t *testing.T, schedule domain.CollectionSchedule, day string) domain.CollectionSchedule {
 	t.Helper()
-	next, err := domain.ParseDate("2027-01-14")
+	added, err := domain.ParseDate(day)
 	if err != nil {
 		t.Fatal(err)
 	}
-	schedule.Days = append(slices.Clone(schedule.Days), next)
+	schedule.Days = append(slices.Clone(schedule.Days), added)
+	slices.SortFunc(schedule.Days, func(a, b domain.Date) int { return strings.Compare(a.String(), b.String()) })
 	return schedule
 }
 
