@@ -41,7 +41,7 @@ func newPressFixture(t *testing.T) *pressFixture {
 	f := &pressFixture{fixture: newFixture(t)}
 	f.saves = &buttonStore{fakeStore: f.store}
 	f.handler = NewButtonHandler(f.saves, f.notifier.calendar, func() time.Time { return f.now },
-		slog.New(slog.NewJSONHandler(f.logs, nil)), func(taskID string) { f.changed = append(f.changed, taskID) })
+		rome(t), slog.New(slog.NewJSONHandler(f.logs, nil)), func(taskID string) { f.changed = append(f.changed, taskID) })
 	return f
 }
 
@@ -110,15 +110,20 @@ func TestAPressMarksTheTaskDone(t *testing.T) {
 	}
 }
 
-// Both household members press, or Telegram delivers a press twice.
+// Both household members press, or Telegram delivers a press twice. The answer
+// says that the first press worked, and when.
 func TestASecondPressChangesNothing(t *testing.T) {
 	f := newPressFixture(t)
 	f.tick("2027-01-05 15:00")
 	data := f.button("Refill the fountain")
 	f.press("2027-01-05 18:30", data, "Segnato come fatto: Refill the fountain")
-	f.press("2027-01-05 18:35", data, nothingToMark)
+	const alreadyDone = "Già segnato come fatto il 05/01 alle 18:30: Refill the fountain"
+	f.press("2027-01-05 18:35", data, alreadyDone)
+	if !strings.Contains(f.logs.String(), `"task_id":"fountain","reason":"already_done"`) {
+		t.Errorf("logs = %s", f.logs)
+	}
 	// Also when the task is red again: that has its own message.
-	f.press("2027-01-06 18:31", data, nothingToMark)
+	f.press("2027-01-06 18:31", data, alreadyDone)
 	if got := f.store.latest["fountain"].CompletedAt; !got.Equal(at(t, "2027-01-05 18:30")) {
 		t.Errorf("completed at %s, want the first press", got)
 	}
@@ -141,7 +146,7 @@ func TestTheButtonOfAReminderAlsoWorks(t *testing.T) {
 // A press the day after must not count for the next collection.
 func TestAButtonOfACollectionEndsWithItsDay(t *testing.T) {
 	f := newPressFixture(t)
-	f.notifier.calendar["collect-paper"] = withSecondCollection(t, f.notifier.calendar["collect-paper"])
+	f.notifier.calendar["collect-paper"] = withCollection(t, f.notifier.calendar["collect-paper"], "2027-01-14")
 	f.tick("2027-01-06 19:00")
 	data := f.button("Paper")
 	f.press("2027-01-08 00:00", data, nothingToMark)
@@ -151,13 +156,41 @@ func TestAButtonOfACollectionEndsWithItsDay(t *testing.T) {
 	f.press("2027-01-07 23:59", data, "Segnato come fatto: Paper")
 }
 
-func withSecondCollection(t *testing.T, schedule domain.CollectionSchedule) domain.CollectionSchedule {
+// The completion may come from the panel, and the store returns times in UTC.
+func TestAPressAfterThePanelSaysWhenTheTaskWasDone(t *testing.T) {
+	f := newPressFixture(t)
+	f.tick("2027-01-06 19:00")
+	data := f.button("Paper")
+	f.store.latest["collect-paper"] = &domain.Completion{TaskID: "collect-paper", CompletedAt: at(t, "2027-01-07 00:30").UTC(), Source: domain.SourcePanel}
+	f.press("2027-01-07 08:00", data, "Già segnato come fatto il 07/01 alle 00:30: Paper")
+}
+
+// Red starts at the due time itself, so a completion then counts.
+func TestACompletionAtTheDueTimeIsAlreadyDone(t *testing.T) {
+	f := newPressFixture(t)
+	f.tick("2027-01-05 15:00")
+	data := f.button("Refill the fountain")
+	f.press("2027-01-05 15:00", data, "Segnato come fatto: Refill the fountain")
+	f.press("2027-01-05 15:01", data, "Già segnato come fatto il 05/01 alle 15:00: Refill the fountain")
+}
+
+// A completion from before the red period says nothing about this message.
+func TestAMissedCollectionIsNotCalledDone(t *testing.T) {
+	f := newPressFixture(t)
+	f.notifier.calendar["collect-paper"] = withCollection(t, f.notifier.calendar["collect-paper"], "2026-12-31")
+	f.store.latest["collect-paper"] = &domain.Completion{TaskID: "collect-paper", CompletedAt: at(t, "2026-12-30 20:00"), Source: domain.SourcePanel}
+	f.tick("2027-01-06 19:00")
+	f.press("2027-01-08 09:00", f.button("Paper"), nothingToMark)
+}
+
+func withCollection(t *testing.T, schedule domain.CollectionSchedule, day string) domain.CollectionSchedule {
 	t.Helper()
-	next, err := domain.ParseDate("2027-01-14")
+	added, err := domain.ParseDate(day)
 	if err != nil {
 		t.Fatal(err)
 	}
-	schedule.Days = append(slices.Clone(schedule.Days), next)
+	schedule.Days = append(slices.Clone(schedule.Days), added)
+	slices.SortFunc(schedule.Days, func(a, b domain.Date) int { return strings.Compare(a.String(), b.String()) })
 	return schedule
 }
 

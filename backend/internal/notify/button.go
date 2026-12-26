@@ -58,10 +58,11 @@ func doneButtons(alerts []alert) []Button {
 
 // The answers to a press, shown to who pressed (OD-035: in Italian).
 const (
-	answerDone     = "Segnato come fatto: %s"
-	answerOutdated = "Niente da segnare: questo messaggio non è più attuale."
-	answerUnknown  = "Pulsante non riconosciuto."
-	answerFailed   = "Non riuscito, riprova tra poco."
+	answerDone        = "Segnato come fatto: %s"
+	answerAlreadyDone = "Già segnato come fatto il %s: %s"
+	answerOutdated    = "Niente da segnare: questo messaggio non è più attuale."
+	answerUnknown     = "Pulsante non riconosciuto."
+	answerFailed      = "Non riuscito, riprova tra poco."
 )
 
 // Completions is what the button handler needs from the store.
@@ -76,14 +77,16 @@ type ButtonHandler struct {
 	completions Completions
 	calendar    domain.Calendar
 	now         func() time.Time
+	household   *time.Location
 	logger      *slog.Logger
 	onStored    func(taskID string)
 }
 
-// NewButtonHandler returns a handler. onStored is called after each stored
-// completion, so the task's state can be republished; it must not block.
-func NewButtonHandler(completions Completions, calendar domain.Calendar, now func() time.Time, logger *slog.Logger, onStored func(taskID string)) *ButtonHandler {
-	return &ButtonHandler{completions: completions, calendar: calendar, now: now, logger: logger, onStored: onStored}
+// NewButtonHandler returns a handler. The answers show times in household, the
+// household's time zone. onStored is called after each stored completion, so
+// the task's state can be republished; it must not block.
+func NewButtonHandler(completions Completions, calendar domain.Calendar, now func() time.Time, household *time.Location, logger *slog.Logger, onStored func(taskID string)) *ButtonHandler {
+	return &ButtonHandler{completions: completions, calendar: calendar, now: now, household: household, logger: logger, onStored: onStored}
 }
 
 // Press handles one press and returns the answer to show. Only the first
@@ -110,6 +113,14 @@ func (h *ButtonHandler) Press(ctx context.Context, data string) string {
 	now := h.now()
 	current, ok := domain.DueTime(task, h.calendar, latest, now)
 	if !ok || current.Unix() != due {
+		// A message is sent only once its task is due, so a completion since
+		// then means that the task was done, not that the press failed. For a
+		// missed collection it can be a later one: the day shown tells which.
+		if latest != nil && latest.CompletedAt.Unix() >= due {
+			h.logger.Info("done_button_ignored", "task_id", taskID, "reason", "already_done")
+			when := latest.CompletedAt.In(h.household).Format("02/01 alle 15:04")
+			return fmt.Sprintf(answerAlreadyDone, when, task.Name)
+		}
 		h.logger.Info("done_button_ignored", "task_id", taskID, "reason", "outdated")
 		return answerOutdated
 	}
