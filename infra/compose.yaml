@@ -61,6 +61,17 @@ services:
       KRONOS_CALENDAR_FILE: /config/calendar.yaml
       KRONOS_TELEGRAM_TOKEN: ${KRONOS_TELEGRAM_TOKEN:-}
       KRONOS_TELEGRAM_CHAT_ID: ${KRONOS_TELEGRAM_CHAT_ID:-}
+      # Reachable only from inside this container.
+      KRONOS_HEALTH_ADDRESS: 127.0.0.1:8081
+    healthcheck:
+      # "unhealthy" in "docker compose ps" when the database or the broker does
+      # not answer. Docker only shows it; it does not restart the container.
+      test: ["CMD", "/kronos", "healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
     logging:
       driver: json-file
       options:

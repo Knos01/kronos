@@ -116,6 +116,7 @@ that touches the backend.
 | Tests | `go test ./...` | `ok` for each package with tests |
 | Run locally | `go run ./cmd/kronos` with the variables below | JSON lines `backend_started`, `mqtt_connected`, `backend_ready` (with the task count), and one `state_published` per task; Ctrl+C prints `backend_stopped`. A missing variable prints `backend_failed` naming it, and exit code 1 |
 | Check the task file and calendar | `go run ./cmd/kronos check` with `KRONOS_TASKS_FILE` and `KRONOS_CALENDAR_FILE` set | For each collection task, the next 5 collections with the times it turns yellow and red, and the calendar's last valid day; then `OK: N tasks`. Mistakes are listed all at once, with exit code 1; moves are checked last, and the output says when they were not. Needs no database or broker (OD-031) |
+| Ask a running backend whether it works | `go run ./cmd/kronos healthcheck` with the same `KRONOS_HEALTH_ADDRESS` as that backend | No output and exit code 0; otherwise what fails, `database` or `broker`, and exit code 1 (OD-030) |
 
 `go test ./...` includes integration tests against real PostgreSQL
 (`internal/store`, testcontainers-go, OD-013). They need Docker running; without
@@ -138,6 +139,7 @@ The backend reads its settings from environment variables (AD-017):
 | `KRONOS_CALENDAR_FILE` | only with calendar tasks | `config/calendar.example.yaml` | The collection calendar; [`backend/config/calendar.example.yaml`](../backend/config/calendar.example.yaml) documents its format. The real one is private configuration, updated every year. |
 | `KRONOS_TELEGRAM_TOKEN` | no | the token from BotFather | The Telegram bot; secret. Without both Telegram variables the backend runs, sends nothing and logs `notifications_disabled`; with only one it does not start. [Setup](setup/telegram.md) |
 | `KRONOS_TELEGRAM_CHAT_ID` | no | `-1000000000001` | The household's group chat; private |
+| `KRONOS_HEALTH_ADDRESS` | no | `127.0.0.1:8081` | Where `GET /healthz` answers (OD-030); no endpoint when empty. Use a loopback address: the endpoint has no login |
 
 At start-up the backend checks the task file and the calendar, applies the migrations, copies
 the tasks into the database (new tasks are added and changed ones updated;

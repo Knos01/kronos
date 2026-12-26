@@ -42,6 +42,8 @@ func FromEnv(getenv func(string) string) (Config, error) {
 
 		TelegramToken:  getenv("KRONOS_TELEGRAM_TOKEN"),
 		TelegramChatID: getenv("KRONOS_TELEGRAM_CHAT_ID"),
+
+		HealthAddress: getenv("KRONOS_HEALTH_ADDRESS"),
 	}
 	required := []struct{ name, value string }{
 		{"KRONOS_DATABASE_URL", config.DatabaseURL},

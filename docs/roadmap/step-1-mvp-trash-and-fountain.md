@@ -180,6 +180,8 @@ Records so far (no exit criterion assessed yet):
   with the owner's check with the real bot.
 - [Increment 1.5 done buttons](records/step-1/increment-1.5-done-buttons.md):
   the "Fatto" buttons under the Telegram messages (2026-12-25).
+- [Increment 1.7 health check](records/step-1/increment-1.7-health-check.md):
+  the container health check, on the local stack only.
 - [Increment 1.6 firmware](records/step-1/increment-1.6-firmware.md): the
   backend part of the undo and the backend status (2026-12-22), and the
   panel's firmware (2026-12-23), which has not run on a board yet.

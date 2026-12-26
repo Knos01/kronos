@@ -5,14 +5,17 @@
 // soon, and stores the tasks marked done with the buttons there (AD-017).
 //
 // `kronos check` only checks the task file and the collection calendar, and
-// prints the next collections (OD-031).
+// prints the next collections (OD-031). `kronos healthcheck` asks the backend
+// that runs in the same container whether it works (OD-030).
 package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"os"
 	"os/signal"
 	"sync"
@@ -25,6 +28,7 @@ import (
 	"github.com/Knos01/kronos/backend/internal/check"
 	"github.com/Knos01/kronos/backend/internal/config"
 	"github.com/Knos01/kronos/backend/internal/domain"
+	"github.com/Knos01/kronos/backend/internal/health"
 	"github.com/Knos01/kronos/backend/internal/mqtt"
 	"github.com/Knos01/kronos/backend/internal/notify"
 	"github.com/Knos01/kronos/backend/internal/state"
@@ -58,10 +62,23 @@ func execute(arguments []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 		return 0
+	case len(arguments) == 1 && arguments[0] == "healthcheck":
+		if err := askHealth(os.Getenv("KRONOS_HEALTH_ADDRESS")); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		return 0
 	default:
-		fmt.Fprintln(stderr, "usage: kronos [check]")
+		fmt.Fprintln(stderr, "usage: kronos [check | healthcheck]")
 		return 2
 	}
+}
+
+func askHealth(address string) error {
+	if address == "" {
+		return errors.New("KRONOS_HEALTH_ADDRESS is not set")
+	}
+	return health.Ask(context.Background(), address)
 }
 
 // runBackend runs the backend until it is told to stop, and returns the exit
@@ -131,6 +148,17 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config, servi
 		return fmt.Errorf("load the household's time zone: %w", err)
 	}
 
+	// Also before the database, so an address in use stops the start. Until
+	// everything runs, nothing answers and the backend counts as unhealthy.
+	var healthListener net.Listener
+	if settings.HealthAddress != "" {
+		healthListener, err = net.Listen("tcp", settings.HealthAddress)
+		if err != nil {
+			return fmt.Errorf("open KRONOS_HEALTH_ADDRESS: %w", err)
+		}
+		defer healthListener.Close()
+	}
+
 	if err := store.Migrate(ctx, settings.DatabaseURL); err != nil {
 		return err
 	}
@@ -191,6 +219,18 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config, servi
 		loops.Go(func() { services.buttons.Listen(ctx, press, logger) })
 	}
 
+	if healthListener != nil {
+		handler := health.NewHandler(
+			health.Check{Name: "database", Probe: db.Ping},
+			health.Check{Name: "broker", Probe: brokerProbe(subscriber)},
+		)
+		loops.Go(func() {
+			if err := health.Serve(ctx, healthListener, handler); err != nil {
+				logger.Error("health_check_stopped", "error", err)
+			}
+		})
+	}
+
 	logger.Info("backend_ready", "tasks", len(tasks))
 	<-ctx.Done()
 	loops.Wait()
@@ -199,4 +239,14 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config, servi
 	subscriber.Close()
 	logger.Info("backend_stopped")
 	return nil
+}
+
+// brokerProbe fails while the connection to the broker is down.
+func brokerProbe(subscriber *mqtt.Subscriber) func(context.Context) error {
+	return func(context.Context) error {
+		if !subscriber.Connected() {
+			return errors.New("not connected to the MQTT broker")
+		}
+		return nil
+	}
 }

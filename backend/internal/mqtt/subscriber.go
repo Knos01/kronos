@@ -233,4 +233,4 @@ func waitForPublish(token paho.Token, topic string, timeout time.Duration) error
 }
 
 // Connected reports whether the connection to the broker is open now.
-func (s *Subscriber) Connected() bool { return false }
+func (s *Subscriber) Connected() bool { return s.client.IsConnectionOpen() }
