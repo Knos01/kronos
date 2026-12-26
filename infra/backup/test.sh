@@ -10,7 +10,7 @@ name="kronos-backup-test-$$"
 failures=0
 
 cleanup() {
-  docker rm -f "$name-loop" "$name-db" >/dev/null 2>&1 || true
+  docker rm -fv "$name-loop" "$name-db" >/dev/null 2>&1 || true
   docker volume rm "$name" >/dev/null 2>&1 || true
   docker network rm "$name" >/dev/null 2>&1 || true
 }
@@ -32,7 +32,7 @@ in_backup() {
 status() { if "$@" >/dev/null 2>&1; then echo 0; else echo 1; fi; }
 sql() { docker exec "$name-db" psql -U kronos -d kronos -Atqc "$1"; }
 files() { in_backup -c 'cd /backups && ls -A | wc -l'; }
-newest() { in_backup -c 'cd /backups && ls | grep ^kronos- | sort | tail -n 1'; }
+newest() { in_backup -c 'cd /backups && ls | grep ^kronos-[0-9] | sort | tail -n 1'; }
 
 docker network create "$name" >/dev/null
 docker volume create "$name" >/dev/null
@@ -78,33 +78,37 @@ expect "restore refuses a missing file" 1 "$(status in_backup /backup.sh restore
 
 # Only the newest 14 stay, and foreign files are never touched.
 in_backup -c 'cd /backups && for d in $(seq -w 1 20); do touch kronos-2001-01-${d}T000000Z.dump; done; touch notes.txt'
+in_backup -c 'touch /backups/kronos-before-upgrade.dump /backups/.kronos-old.dump.partial && touch -d "2 hours ago" /backups/.kronos-old.dump.partial'
 expect "a backup among many succeeds" 0 "$(status in_backup /backup.sh now)"
-expect "14 backups and the foreign file stay" 15 "$(files)"
+expect "14 backups and the two foreign files stay, the old partial file goes" 16 "$(files)"
 expect "the first good backup is still there" 0 "$(status in_backup -c "test -s /backups/$good")"
 
 # A failed dump leaves the earlier backups alone and no partial file.
 expect "a backup without a database fails" 1 "$(host=no-such-host status in_backup /backup.sh now)"
-expect "a failed backup changes no file" 15 "$(files)"
+expect "a failed backup changes no file" 16 "$(files)"
 
 in_backup -c 'touch -d "3 days ago" /backups/*'
 expect "health fails when the newest backup is old" 1 "$(status in_backup /backup.sh health)"
 
 # The loop makes a backup at once when the newest one is over a day old.
 before="$(newest)"
-start_loop() {
+start_loop() { # database host
   docker run -d --name "$name-loop" --network "$name" -v "$name:/backups" -v "$here/backup.sh:/backup.sh:ro" \
-    -e PGHOST="$name-db" -e PGDATABASE=kronos -e PGUSER=kronos -e PGPASSWORD=test-only \
+    -e PGHOST="$1" -e PGDATABASE=kronos -e PGUSER=kronos -e PGPASSWORD=test-only \
     --entrypoint bash "$image" /backup.sh loop >/dev/null
   sleep 4
 }
-start_loop
+start_loop no-such-host
+expect "the loop goes on after a failed backup" "true" "$(docker inspect -f '{{.State.Running}}' "$name-loop")"
+docker rm -fv "$name-loop" >/dev/null
+start_loop "$name-db"
 after="$(newest)"
 expect "the loop makes the backup that is due" "yes" "$([ "$before" != "$after" ] && echo yes || echo no)"
 start=$SECONDS
 docker stop -t 10 "$name-loop" >/dev/null
 expect "the loop stops at once when asked" "yes" "$([ $((SECONDS - start)) -lt 5 ] && echo yes || echo no)"
-docker rm "$name-loop" >/dev/null
-start_loop
+docker rm -v "$name-loop" >/dev/null
+start_loop "$name-db"
 expect "the loop makes no second backup on the same day" "$after" "$(newest)"
 
 if [ "$failures" -gt 0 ]; then echo "$failures failed"; exit 1; fi

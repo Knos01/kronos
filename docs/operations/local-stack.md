@@ -91,20 +91,23 @@ send every message.
 The `backup` service copies the whole database into `KRONOS_BACKUP_DIR` once a
 day and keeps the last 14 copies (OD-012). It catches up after the computer was
 off. A folder on the same disk protects from a mistake, not from a broken disk:
-choose another disk, or a folder that is copied elsewhere. The files are **not
+choose another disk, or a folder that is copied elsewhere. A drive that is
+missing at the start stops the whole start, messages included, so do not use
+one that is often unplugged. The files are **not
 encrypted** and hold the household's history, so keep the folder private.
 
 | Purpose | Command, from `infra` |
 | --- | --- |
 | See whether backups work | `docker compose --profile backend ps`: `backup` must be `healthy`, which means a copy of the last two days |
 | Make one now | `docker compose exec backup bash /backup.sh now` |
-| List them, oldest first | `docker compose exec backup bash /backup.sh list` |
+| List them with their size, oldest first; a copy of an empty database is under 2 kB | `docker compose exec backup bash /backup.sh list` |
 
 **Restore.** This replaces everything in the database: what was done after that
 backup is lost.
 
 1. Stop the backend, the only one that writes: `docker compose stop backend`.
-2. Choose a file from the list, and restore it:
+2. Make a backup of the present state, in case you choose the wrong file.
+3. Choose a file from the list, and restore it:
 
    ```powershell
    docker compose exec backup bash /backup.sh restore FILE
@@ -112,7 +115,7 @@ backup is lost.
 
    Expect `restore_done`. After `restore_failed` the database is as it was; the
    lines above it say why.
-3. Start the backend: `docker compose --profile backend up -d`. Expect
+4. Start the backend: `docker compose --profile backend up -d`. Expect
    `backend_ready` in its log.
 
 On a new computer, do the [first start](#first-start) with the old folder as

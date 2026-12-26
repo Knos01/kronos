@@ -30,5 +30,11 @@ it was stopped; the backend then started and was healthy.
 The backup of the very first start was empty, because the backend had not
 created the tables yet. The runbook has a step for it.
 
+After the agent review (approved, no blocking finding): only names given by the
+script count and are deleted, `list` shows sizes, a restore that cannot connect
+says so, and the tests leave no volumes. Three checks changed or were added:
+24 of 24 pass. Reading each copy back is still not covered by a test: it would
+need a disk that damages the file.
+
 **Not verified:** a backup of real data; a full disk; another computer; any
 off-site copy.

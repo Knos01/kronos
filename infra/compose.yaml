@@ -93,6 +93,8 @@ services:
       - ./backup/backup.sh:/backup.sh:ro
       # Private: the household's history. Never committed.
       - ${KRONOS_BACKUP_DIR:-./backups}:/backups
+    # The image asks for a volume here, which this service does not use.
+    tmpfs: /var/lib/postgresql/data
     environment:
       PGHOST: postgres
       PGDATABASE: ${POSTGRES_DB}

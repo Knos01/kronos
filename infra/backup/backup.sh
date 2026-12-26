@@ -10,15 +10,20 @@ readonly keep=14                 # daily copies, so about two weeks
 readonly due_after_minutes=1440  # one day
 readonly late_after_minutes=2880 # two days: something is wrong
 readonly look_every_seconds=600
+# Only names that this script gives, so a copy named by hand is never deleted.
+readonly names='kronos-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z.dump'
 
 log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
 
 # backups lists the finished backups, oldest first: the names sort by time.
-backups() { find "$folder" -maxdepth 1 -name 'kronos-*.dump' -printf '%f\n' | sort; }
+backups() { find "$folder" -maxdepth 1 -name "$names" -printf '%f\n' | sort; }
+
+# list shows the size too: a copy of an empty database is under 2 kB.
+list() { backups | while read -r name; do echo "$name $(stat -c %s "$folder/$name") bytes"; done; }
 
 # has_backup_newer_than says whether a backup was made in the last minutes.
 has_backup_newer_than() {
-  [ -n "$(find "$folder" -maxdepth 1 -name 'kronos-*.dump' -mmin "-$1" -print -quit)" ]
+  [ -n "$(find "$folder" -maxdepth 1 -name "$names" -mmin "-$1" -print -quit)" ]
 }
 
 # back_up writes under another name first, so a backup that stops halfway is
@@ -49,12 +54,16 @@ restore() {
     return 1
   fi
   # A running backend would write in between.
-  users="$(psql -Atqc "SELECT count(*) FROM pg_stat_activity
-    WHERE datname = current_database() AND backend_type = 'client backend' AND pid <> pg_backend_pid()")"
+  if ! users="$(psql -Atqc "SELECT count(*) FROM pg_stat_activity
+    WHERE datname = current_database() AND backend_type = 'client backend' AND pid <> pg_backend_pid()")"; then
+    log "restore_failed the database does not answer"
+    return 1
+  fi
   if [ "$users" != 0 ]; then
     log "restore_failed the database is in use: stop the backend first"
     return 1
   fi
+  trap 'rm -f /tmp/restore.sql' EXIT # plain household data
   # The schema is emptied first: tables of a newer version would otherwise stay
   # and stop its migrations later.
   if pg_restore --no-owner --file="$script" "$file" &&
@@ -84,7 +93,7 @@ loop() {
 case "${1:-} $#" in
 "loop 1") loop ;;
 "now 1") back_up ;;
-"list 1") backups ;;
+"list 1") list ;;
 "health 1") has_backup_newer_than "$late_after_minutes" ;;
 "restore 2") restore "$2" ;;
 *)
