@@ -1,6 +1,6 @@
 # Operations
 
-**No production deployment exists**, and there is no backup job.
+**No production deployment exists.**
 The whole stack can run on the owner's computer until then.
 
 - [Run Kronos on the owner's computer](local-stack.md)
@@ -18,7 +18,7 @@ performed.
 | Create the Telegram bot and configure chat IDs (owner-only, secrets outside Git) | Telegram | Increment 1.5 | OD-008 |
 | Provision the Oracle VM and deploy the stack | Oracle Always Free | Increment 1.7 | AD-010, EXP-002 |
 | Broker TLS certificates, user and ACL management | Oracle VM | Increment 1.7 | AD-011 |
-| Backup and restore of PostgreSQL | Oracle VM | Increment 1.7 | OD-012 |
+| [Backup and restore of PostgreSQL](local-stack.md#backups); written for the local stack, the off-site copy is not | Owner's Windows PC; then the home server | Increment 1.7 | OD-012, AD-015 |
 | Add or change a task, and edit the collection calendar (yearly) | Production | Step 1 calendar; Step 2 tasks | OD-006, OD-014 |
 | Upgrade and rollback of the backend | Oracle VM | Increment 1.7 | — |
 

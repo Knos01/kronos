@@ -95,6 +95,7 @@ The local services in `infra/compose.yaml`:
 | --- | --- | --- | --- |
 | `mosquitto` | `eclipse-mosquitto:2.0.22` | the home network, port 1883 | MQTT broker for the panel and the backend. Login and topic permissions required. |
 | `postgres` | `postgres:17.12` | this machine only, port 5432 | Database for the backend |
+| `backup` | `postgres:17.12` | nobody | Daily copies of the database, only with `--profile backend` ([runbook](operations/local-stack.md#backups)). Its tests need Docker and take about a minute: `bash infra/backup/test.sh`, last line `all passed`; not in CI |
 | `backend` | built from `backend/Dockerfile` | nobody: it opens no port | The backend itself, only with `--profile backend` ([runbook](operations/local-stack.md)) |
 
 Two files hold secrets and are never committed: `infra/.env` (database
