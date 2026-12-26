@@ -106,7 +106,9 @@ encrypted** and hold the household's history, so keep the folder private.
 backup is lost.
 
 1. Stop the backend, the only one that writes: `docker compose stop backend`.
-2. Make a backup of the present state, in case you choose the wrong file.
+2. Make a backup of the present state, in case you choose the wrong file. It
+   can delete the oldest copy: to restore that one, first copy it in the folder
+   under a name such as `kronos-keep.dump`, which is never deleted.
 3. Choose a file from the list, and restore it:
 
    ```powershell
