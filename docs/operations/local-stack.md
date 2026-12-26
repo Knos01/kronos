@@ -127,7 +127,7 @@ On a new computer, do the [first start](#first-start) with the old folder as
   `docker compose exec backend /kronos healthcheck`; it names what does not
   answer, `database` or `broker`. Start it with
   `docker compose --profile backend up -d`; the backend reconnects by itself.
-  Docker only shows this state, it restarts nothing. It says nothing about
+  Docker only shows this state, a minute or two after the fault, and restarts nothing. It says nothing about
   Telegram: look for `notification_send_failed` in the log.
 - **`backup_failed` in `docker compose logs backup`:** the lines above it say
   why, for example a full disk. It is tried again every 10 minutes.
