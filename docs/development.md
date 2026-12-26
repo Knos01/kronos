@@ -153,7 +153,13 @@ The panel is written in Arduino C++ with PlatformIO
 holds the logic that needs no hardware: buttons, colours and when to restart
 the Wi-Fi. Its tests run on the computer. `firmware/src/main.cpp` connects it to
 the board, Wi-Fi and MQTT, and `firmware/include/config.h` maps buttons and LEDs
-to tasks (AD-005). There is no CI for the firmware yet.
+to tasks (AD-005).
+
+The CI workflow `.github/workflows/firmware.yml` runs on every pull request that
+touches the firmware, in two parallel jobs: `firmware-test` runs the tests below, and
+`firmware-build` compiles the whole program for the ESP32 with the example
+credentials. Nothing in CI runs on a board; that stays the owner's
+[bench check](setup/panel.md#4-bench-check).
 
 Run the tests from `firmware/`, one of the two ways. They cover the logic and
 the mapping, not `main.cpp`:

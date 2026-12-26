@@ -7,7 +7,7 @@ contain session acceptance.
 
 | Workstream / branch | Current handoff | Canonical scope / step link |
 | --- | --- | --- |
-| Backend rebuild in Go / `main`; the next work gets a new branch | [2026-12-25-go-rebuild-16](2026-12-25-go-rebuild-16.md) | [Step 1](../roadmap/step-1-mvp-trash-and-fountain.md) |
+| Backend rebuild in Go / `main`; the next work gets a new branch | [2026-12-26-go-rebuild-17](2026-12-26-go-rebuild-17.md) | [Step 1](../roadmap/step-1-mvp-trash-and-fountain.md) |
 
 Keep one current pointer per authorized workstream. Multiple rows do not
 authorize parallel writers or additional active steps. Use the
@@ -39,6 +39,7 @@ and stay in the owner's archive: they reference its history and branches.
 - [2026-12-22-go-rebuild-13](2026-12-22-go-rebuild-13.md): the backend status; superseded by 2026-12-23-go-rebuild-14.
 - [2026-12-23-go-rebuild-14](2026-12-23-go-rebuild-14.md): the ESP32 program; superseded by 2026-12-24-go-rebuild-15.
 - [2026-12-24-go-rebuild-15](2026-12-24-go-rebuild-15.md): the panel's Wi-Fi recovery; superseded by 2026-12-25-go-rebuild-16.
+- [2026-12-25-go-rebuild-16](2026-12-25-go-rebuild-16.md): Telegram messages before the panel; superseded by 2026-12-26-go-rebuild-17.
 
 When continuation ends, move its pointer here with the relevant completion,
 acceptance or stopping record. Keep the record paths stable. Do not rewrite an

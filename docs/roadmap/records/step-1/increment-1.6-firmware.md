@@ -144,3 +144,19 @@ found that the ESP32 core gives up after some failures, by reading its source.
 
 **Not verified:** a real Wi-Fi loss, which is a line of the
 [bench check](../../../setup/panel.md#4-bench-check).
+
+## 2026-12-26: firmware checks in CI, run by the agent
+
+**Change verified:** `.github/workflows/firmware.yml`, on branch
+`feat/step-1-firmware-ci`. No firmware code changed.
+
+**Environment and boundary:** the test command in a `python:3.12-bookworm`
+container with PlatformIO 6.2.0, on the owner's Windows PC. The two jobs
+themselves run on GitHub; their result is on the pull request.
+
+| Phase | Command (in `firmware/`) | Result |
+| --- | --- | --- |
+| RED | `pio test -e native` with `WifiWatch` changed to never restart the Wi-Fi | exit code 1, so the job fails |
+| GREEN | `pio test -e native` | exit code 0, 30 of 30 pass |
+
+**Not verified:** anything on the real panel.
