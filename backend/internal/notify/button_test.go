@@ -119,6 +119,9 @@ func TestASecondPressChangesNothing(t *testing.T) {
 	f.press("2027-01-05 18:30", data, "Segnato come fatto: Refill the fountain")
 	const alreadyDone = "Già segnato come fatto il 05/01 alle 18:30: Refill the fountain"
 	f.press("2027-01-05 18:35", data, alreadyDone)
+	if !strings.Contains(f.logs.String(), `"task_id":"fountain","reason":"already_done"`) {
+		t.Errorf("logs = %s", f.logs)
+	}
 	// Also when the task is red again: that has its own message.
 	f.press("2027-01-06 18:31", data, alreadyDone)
 	if got := f.store.latest["fountain"].CompletedAt; !got.Equal(at(t, "2027-01-05 18:30")) {
@@ -160,6 +163,15 @@ func TestAPressAfterThePanelSaysWhenTheTaskWasDone(t *testing.T) {
 	data := f.button("Paper")
 	f.store.latest["collect-paper"] = &domain.Completion{TaskID: "collect-paper", CompletedAt: at(t, "2027-01-07 00:30").UTC(), Source: domain.SourcePanel}
 	f.press("2027-01-07 08:00", data, "Già segnato come fatto il 07/01 alle 00:30: Paper")
+}
+
+// Red starts at the due time itself, so a completion then counts.
+func TestACompletionAtTheDueTimeIsAlreadyDone(t *testing.T) {
+	f := newPressFixture(t)
+	f.tick("2027-01-05 15:00")
+	data := f.button("Refill the fountain")
+	f.press("2027-01-05 15:00", data, "Segnato come fatto: Refill the fountain")
+	f.press("2027-01-05 15:01", data, "Già segnato come fatto il 05/01 alle 15:00: Refill the fountain")
 }
 
 // A completion from before the red period says nothing about this message.

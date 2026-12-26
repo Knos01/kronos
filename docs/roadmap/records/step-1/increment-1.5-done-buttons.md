@@ -71,7 +71,8 @@ calendar that the owner had supplied: they agree.
 The owner reported that after a press the phone said the message was old: the
 answer to the second press hid that the first one had worked. Now a second
 press says "Già segnato come fatto il {day} alle {time}". "Non è più attuale"
-stays for a collection whose day ended without a completion.
+stays for a collection whose day ended, until a later one is done; then the
+answer shows the day of that later completion.
 
 **Change verified:** `backend/internal/notify`, on branch
 `fix/step-1-already-done-answer`, on Windows with Docker Desktop. **Boundary:**
@@ -83,4 +84,5 @@ the button handler with a fake store.
 | GREEN | `go test -count=1` on all ten packages, in parallel groups | `ok` for all ten |
 
 A mutant that calls every earlier completion "already done" fails the test of
-the missed collection. **Not verified:** the new answer on a phone.
+the missed collection. After the agent review: tests for the log reason and for
+a completion exactly at the due time. **Not verified:** the new answer on a phone.

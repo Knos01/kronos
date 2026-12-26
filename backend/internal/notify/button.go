@@ -83,8 +83,8 @@ type ButtonHandler struct {
 }
 
 // NewButtonHandler returns a handler. The answers show times in household, the
-// household's time zone. onStored is called after each stored
-// completion, so the task's state can be republished; it must not block.
+// household's time zone. onStored is called after each stored completion, so
+// the task's state can be republished; it must not block.
 func NewButtonHandler(completions Completions, calendar domain.Calendar, now func() time.Time, household *time.Location, logger *slog.Logger, onStored func(taskID string)) *ButtonHandler {
 	return &ButtonHandler{completions: completions, calendar: calendar, now: now, household: household, logger: logger, onStored: onStored}
 }
@@ -114,7 +114,8 @@ func (h *ButtonHandler) Press(ctx context.Context, data string) string {
 	current, ok := domain.DueTime(task, h.calendar, latest, now)
 	if !ok || current.Unix() != due {
 		// A message is sent only once its task is due, so a completion since
-		// then means that the task was done, not that the press failed.
+		// then means that the task was done, not that the press failed. For a
+		// missed collection it can be a later one: the day shown tells which.
 		if latest != nil && latest.CompletedAt.Unix() >= due {
 			h.logger.Info("done_button_ignored", "task_id", taskID, "reason", "already_done")
 			when := latest.CompletedAt.In(h.household).Format("02/01 alle 15:04")

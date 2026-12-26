@@ -82,8 +82,8 @@ file in the repository, a pull request or a chat.
 9. **Press a button.** Under the message, press "Fatto" for a task you really
    did. Expect "Segnato come fatto" on the phone and `done_button_applied` in
    the log. Telegram shows that answer only for a moment; a second press says
-   "Già segnato come fatto" with the day and time. `telegram_poll_failed` with status 409 means that another program
-   listens for the same bot.
+   "Già segnato come fatto" with the day and time. `telegram_poll_failed` with
+   status 409 means that another program listens for the same bot.
 
 The variables of this window last until it is closed. Keep the token in a password
 manager. If it leaks, send `/revoke` to BotFather and use the new one.
