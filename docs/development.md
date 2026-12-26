@@ -146,8 +146,9 @@ At start-up the backend checks the task file and the calendar, applies the migra
 the tasks into the database (new tasks are added and changed ones updated;
 none is deleted), and connects to the broker. **Verified 2026-12-20** on
 Windows against throwaway PostgreSQL and Mosquitto containers without broker
-logins; against the `infra/compose.yaml` services it needs the owner's
-`infra/.env` and broker passwords (setup step 4.2), not run yet.
+logins. **Verified 2026-12-26** in a container against the `infra/compose.yaml`
+services, with broker logins and the real settings
+([record](roadmap/records/step-1/increment-1.5-done-buttons.md)).
 
 ## Firmware commands
 

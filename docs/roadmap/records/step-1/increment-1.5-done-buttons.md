@@ -38,3 +38,26 @@ poll.
 
 **Not verified:** the buttons with the real bot (owner check,
 [Telegram setup](../../../setup/telegram.md), step 9).
+
+## 2026-12-26: the local stack with the real settings
+
+**Checked:** the [first start](../../../operations/local-stack.md#first-start)
+on `main` at `32efb64`, on the owner's Windows PC with Docker Desktop 29.9.3.
+**Boundary:** everything real: tasks, calendar, database, broker, bot and group.
+On the owner's request the agent created the settings with random passwords and
+started the stack; the owner entered the bot token, which the agent did not see.
+
+| Check | Result |
+| --- | --- |
+| `check` on the real tasks and calendar | `OK: 9 tasks` |
+| Start | backend, database and backup `healthy`; `backend_ready` with 9 tasks |
+| An anonymous client on the broker | refused |
+| A backup asked by hand | `backup_done`, in a folder on another disk |
+| A message for a red task | `notification_sent` |
+| A press on "Fatto" | `done_button_applied`, one completion stored, state `up_to_date` |
+| A second press | `done_button_ignored`, reason `outdated`; still one completion |
+
+**Not verified:** that the message reached both phones; a daily reminder; a
+restart of the computer; a restore of real data; the printed collection days
+against the municipal calendar (owner). This is not the 1.7 deploy, and
+the two weeks of 1.8 do not start with it.
