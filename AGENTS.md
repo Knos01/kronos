@@ -3,9 +3,11 @@
 These instructions apply throughout this repository. This repository holds
 Kronos, a home chores dashboard (ESP32 panel, MQTT, Go backend), built on
 the FounDaTionZy documentation foundation. It contains the documentation, a
-Python documentation checker, and the Go backend in `backend/`, which is being
-rebuilt step by step (AD-017). The baseline was accepted on 2026-11-11; the
-roadmap index shows the active step. No firmware or deployment exists yet.
+Python documentation checker, the Go backend in `backend/`, which is being
+rebuilt step by step (AD-017), the panel firmware in `firmware/`, not yet tried
+on a board, and a local container stack in `infra/`. The baseline was accepted
+on 2026-11-11; the roadmap index shows the active step. No production
+deployment exists yet.
 
 ## Read before acting
 
