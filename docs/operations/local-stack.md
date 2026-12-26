@@ -8,8 +8,9 @@ the [backups](#backups) are as safe as the folder that holds them.
 
 **Status:** verified by the agent on 2026-12-25 on Windows, in a throwaway
 project with made-up passwords and tasks and a made-up Telegram token
-([record](../roadmap/records/step-1/increment-1.5-notifications.md)). Not yet
-run with the real settings.
+([record](../roadmap/records/step-1/increment-1.5-notifications.md)). First start
+with the real settings on 2026-12-26, on the owner's Windows PC
+([record](../roadmap/records/step-1/increment-1.5-done-buttons.md)).
 
 You need Docker Desktop, the Telegram bot and group ([Telegram setup](../setup/telegram.md)),
 and a private folder outside this repository with `tasks.yaml` and
