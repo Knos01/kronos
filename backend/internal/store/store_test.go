@@ -340,3 +340,17 @@ func TestCancelCompletionLeavesOtherTasksAlone(t *testing.T) {
 		t.Errorf("LatestCompletion of the other task = %v, %v; want its completion", latest, err)
 	}
 }
+
+func TestPingTellsWhetherTheDatabaseAnswers(t *testing.T) {
+	store, err := Open(context.Background(), testDatabaseURL)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	if err := store.Ping(context.Background()); err != nil {
+		t.Errorf("Ping = %v, want nil", err)
+	}
+	store.Close()
+	if err := store.Ping(context.Background()); err == nil {
+		t.Error("Ping without a connection = nil, want an error")
+	}
+}

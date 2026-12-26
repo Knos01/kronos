@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -301,11 +302,77 @@ func TestRunFailsFastOnAnInvalidTasksFile(t *testing.T) {
 }
 
 func TestAnUnknownArgumentPrintsTheUsage(t *testing.T) {
-	for _, arguments := range [][]string{{"chek"}, {"check", "now"}} {
+	for _, arguments := range [][]string{{"chek"}, {"check", "now"}, {"healthcheck", "now"}} {
 		var stdout, stderr bytes.Buffer
-		if code := execute(arguments, &stdout, &stderr); code != 2 || !strings.Contains(stderr.String(), "usage: kronos [check]") {
+		if code := execute(arguments, &stdout, &stderr); code != 2 || !strings.Contains(stderr.String(), "usage: kronos [check | healthcheck]") {
 			t.Errorf("execute(%q) = %d with %q, want 2 and the usage", arguments, code, stderr.String())
 		}
+	}
+}
+
+// freeAddress returns a local address that nothing uses.
+func freeAddress(t *testing.T) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("find a free port: %v", err)
+	}
+	defer listener.Close()
+	return listener.Addr().String()
+}
+
+// OD-030: `kronos healthcheck` succeeds only while the backend runs with its
+// database and broker.
+func TestHealthcheckFollowsTheRunningBackend(t *testing.T) {
+	address := freeAddress(t)
+	t.Setenv("KRONOS_HEALTH_ADDRESS", address)
+	healthcheck := func() (int, string) {
+		var stdout, stderr bytes.Buffer
+		return execute([]string{"healthcheck"}, &stdout, &stderr), stderr.String()
+	}
+	if code, _ := healthcheck(); code != 1 {
+		t.Errorf("healthcheck without a backend = %d, want 1", code)
+	}
+
+	logs := &logRecorder{}
+	settings := config.Config{
+		DatabaseURL:   testDatabaseURL,
+		MQTTBroker:    testBrokerURL,
+		HealthAddress: address,
+		TasksFile: writeTasksFile(t, `
+tasks:
+  - id: fountain
+    name: Refill the fountain
+    schedule: interval
+    interval: 72h
+    yellow_threshold: 12h
+`),
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stopped := make(chan error, 1)
+	go func() {
+		stopped <- run(ctx, slog.New(slog.NewJSONHandler(logs, nil)), settings, services{now: time.Now})
+	}()
+	waitFor(t, "backend_ready", func() bool { return slices.Contains(logs.events(t), "backend_ready") })
+	if code, message := healthcheck(); code != 0 {
+		t.Errorf("healthcheck of a running backend = %d %q, want 0", code, message)
+	}
+
+	cancel()
+	if err := <-stopped; err != nil {
+		t.Errorf("run = %v, want nil", err)
+	}
+	if code, _ := healthcheck(); code != 1 {
+		t.Errorf("healthcheck after the stop = %d, want 1", code)
+	}
+}
+
+func TestHealthcheckNeedsTheAddress(t *testing.T) {
+	t.Setenv("KRONOS_HEALTH_ADDRESS", "")
+	var stdout, stderr bytes.Buffer
+	if code := execute([]string{"healthcheck"}, &stdout, &stderr); code != 1 || !strings.Contains(stderr.String(), "KRONOS_HEALTH_ADDRESS") {
+		t.Errorf("healthcheck = %d %q, want 1 and the name of the variable", code, stderr.String())
 	}
 }
 

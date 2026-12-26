@@ -18,12 +18,13 @@ func environment(values map[string]string) func(string) string {
 
 func completeEnvironment() map[string]string {
 	return map[string]string{
-		"KRONOS_DATABASE_URL":  "postgres://kronos:secret@localhost:5432/kronos",
-		"KRONOS_MQTT_BROKER":   "tcp://localhost:1883",
-		"KRONOS_MQTT_USERNAME": "backend",
-		"KRONOS_MQTT_PASSWORD": "secret",
-		"KRONOS_TASKS_FILE":    "/etc/kronos/tasks.yaml",
-		"KRONOS_CALENDAR_FILE": "/etc/kronos/calendar.yaml",
+		"KRONOS_DATABASE_URL":   "postgres://kronos:secret@localhost:5432/kronos",
+		"KRONOS_MQTT_BROKER":    "tcp://localhost:1883",
+		"KRONOS_MQTT_USERNAME":  "backend",
+		"KRONOS_MQTT_PASSWORD":  "secret",
+		"KRONOS_TASKS_FILE":     "/etc/kronos/tasks.yaml",
+		"KRONOS_CALENDAR_FILE":  "/etc/kronos/calendar.yaml",
+		"KRONOS_HEALTH_ADDRESS": "127.0.0.1:8081",
 	}
 }
 
@@ -33,12 +34,13 @@ func TestFromEnvReadsEverySetting(t *testing.T) {
 		t.Fatalf("FromEnv: %v", err)
 	}
 	want := Config{
-		DatabaseURL:  "postgres://kronos:secret@localhost:5432/kronos",
-		MQTTBroker:   "tcp://localhost:1883",
-		MQTTUsername: "backend",
-		MQTTPassword: "secret",
-		TasksFile:    "/etc/kronos/tasks.yaml",
-		CalendarFile: "/etc/kronos/calendar.yaml",
+		DatabaseURL:   "postgres://kronos:secret@localhost:5432/kronos",
+		MQTTBroker:    "tcp://localhost:1883",
+		MQTTUsername:  "backend",
+		MQTTPassword:  "secret",
+		TasksFile:     "/etc/kronos/tasks.yaml",
+		CalendarFile:  "/etc/kronos/calendar.yaml",
+		HealthAddress: "127.0.0.1:8081",
 	}
 	if got != want {
 		t.Errorf("FromEnv = %+v, want %+v", got, want)
