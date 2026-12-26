@@ -38,3 +38,18 @@ need a disk that damages the file.
 
 **Not verified:** a backup of real data; a full disk; another computer; any
 off-site copy.
+
+## 2026-12-26: the tests in CI, run by the agent
+
+**Change verified:** `.github/workflows/backup.yml` and one more check in
+`infra/backup/test.sh`, on branch `feat/step-1-backup-ci`: the database and the
+backup service in `infra/compose.yaml` must use the PostgreSQL version that the
+tests use. Same environment and boundary as above.
+
+| Phase | `bash infra/backup/test.sh` with | Result |
+| --- | --- | --- |
+| RED | another PostgreSQL version in `compose.yaml` | exit code 1, only the new check fails |
+| RED | a restore without a transaction | exit code 1, one check fails |
+| GREEN | the real files | exit code 0, 25 of 25 pass |
+
+The runs in CI are on the pull request.
