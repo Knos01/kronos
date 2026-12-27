@@ -99,11 +99,12 @@ agent only opened Docker Desktop and read logs and row counts.
 | After opening Docker Desktop | all four containers started without a command; backend, database and backup `healthy` within about a minute |
 | Backend log | 7 `backend_failed` while the database was starting, then `backend_ready` with 9 tasks |
 | Stored data | the completion and the notification stored before the shutdown are still there |
-| Failed messages | no `notification_send_failed` |
+| Database | Windows was shut down normally, but the containers were cut off: PostgreSQL logged `database system was not properly shut down` and recovered by itself |
+| Messages | none was due after the restart, so none was tried |
 
 **Not verified:** a start without anyone opening Docker Desktop (owner: step 5
 of the [first start](../../../operations/local-stack.md#first-start)); a
-message that became due while the computer was off; the first daily backup made
+message sent after the restart; a message that became due while the computer was off; the first daily backup made
 by the schedule, not yet due at the time of the check.
 
 The running image was built before #42, so the new answer to a second press is
