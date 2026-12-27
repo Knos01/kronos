@@ -25,7 +25,7 @@ Code identifiers are suggestions until the owner approves them in a code review.
 | Done event | An MQTT message on `home/task/{id}/done` meaning "this task was just done". | FR-015 |
 | State message | A retained MQTT message on `home/task/{id}/state`, published by the backend. | FR-016 |
 | Retained message | An MQTT message the broker keeps and sends immediately to each new subscriber of that topic. | FR-016 |
-| Notification | A Telegram message to the household members, sent when a task turns overdue (and for escalations per OD-008). | FR-011, FR-012 |
+| Notification | A Telegram message to the household's group, sent when a task turns overdue (and for escalations per OD-008). | FR-011, FR-012 |
 | Escalation | A repeated or stronger notification for a task that stays overdue, bounded to avoid a flood. | FR-012, OD-008 |
 | Household member | A person of the household who does chores. Whoever is in the Telegram group also receives the notifications. | Specification, users |
 | Panel | The ESP32 device (an ESP32-WROOM-32 dev board in Step 1) with buttons and WS2812B LEDs. It is a breadboard in Step 1 and an enclosure from Step 3. | FR-017, FR-018 |

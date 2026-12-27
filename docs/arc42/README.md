@@ -83,7 +83,7 @@ decisions (C-003, C-004).
 
 ```mermaid
 flowchart LR
-  HM["Household members (2)"] -- press --> PANEL["Panel (ESP32)"]
+  HM["Household members"] -- press --> PANEL["Panel (ESP32)"]
   PANEL -- "LED colours" --> HM
   SENS["Sensor nodes (Steps 4, 5, 7, 8)"]
   subgraph Kronos["Kronos system boundary"]
