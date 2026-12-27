@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strconv"
 	"time"
+
+	"github.com/Knos01/kronos/backend/internal/notify"
 )
 
 const (
@@ -44,7 +46,7 @@ type update struct {
 // Telegram keeps the presses made while nobody listens for up to a day. One
 // can arrive twice if the backend stops right after it, so press must accept
 // a repetition. Only one program at a time can listen for a bot.
-func (b *Bot) Listen(ctx context.Context, press func(ctx context.Context, data string) string, logger *slog.Logger) {
+func (b *Bot) Listen(ctx context.Context, press func(ctx context.Context, data string) string, status func(ctx context.Context) notify.Message, logger *slog.Logger) {
 	var next int64 // the first update not handled yet; it confirms the earlier ones
 	retry := b.firstRetry
 	for ctx.Err() == nil {

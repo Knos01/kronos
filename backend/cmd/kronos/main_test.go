@@ -501,6 +501,8 @@ type chat struct {
 	buttons  []notify.Button // of the latest message
 	pressed  chan string     // data of the buttons pressed; nil if none ever is
 	answers  chan string
+	asked    chan struct{} // somebody asks for the state of the tasks
+	statuses chan notify.Message
 }
 
 func (c *chat) Send(_ context.Context, message notify.Message) error {
@@ -511,13 +513,15 @@ func (c *chat) Send(_ context.Context, message notify.Message) error {
 	return nil
 }
 
-func (c *chat) Listen(ctx context.Context, press func(ctx context.Context, data string) string, _ *slog.Logger) {
+func (c *chat) Listen(ctx context.Context, press func(ctx context.Context, data string) string, status func(ctx context.Context) notify.Message, _ *slog.Logger) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case data := <-c.pressed:
 			c.answers <- press(ctx, data)
+		case <-c.asked:
+			c.statuses <- status(ctx)
 		}
 	}
 }
@@ -583,12 +587,12 @@ tasks:
 // Without a token the sender and the buttons are nil themselves, not a nil bot
 // inside an interface, which run would take for a configured one.
 func TestNewServicesHasNoBotWithoutTelegramSettings(t *testing.T) {
-	if services := newServices(config.Config{}); services.sender != nil || services.buttons != nil {
+	if services := newServices(config.Config{}); services.sender != nil || services.listener != nil {
 		t.Errorf("newServices without settings = %+v, want no sender and no buttons", services)
 	}
 	want := telegram.NewBot("123456:test-token", "-1")
 	got := newServices(config.Config{TelegramToken: "123456:test-token", TelegramChatID: "-1"})
-	if !reflect.DeepEqual(got.sender, want) || !reflect.DeepEqual(got.buttons, want) {
+	if !reflect.DeepEqual(got.sender, want) || !reflect.DeepEqual(got.listener, want) {
 		t.Error("newServices with settings does not use the bot with that token and chat")
 	}
 }
@@ -718,13 +722,14 @@ tasks:
     interval: 24h
     yellow_threshold: 1h
 `)}
-	household := &chat{pressed: make(chan string), answers: make(chan string, 1)}
+	household := &chat{pressed: make(chan string), answers: make(chan string, 1),
+		asked: make(chan struct{}), statuses: make(chan notify.Message, 1)}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	stopped := make(chan error, 1)
 	go func() {
 		stopped <- run(ctx, slog.New(slog.NewJSONHandler(&logRecorder{}, nil)), settings,
-			services{now: func() time.Time { return start }, sender: household, buttons: household})
+			services{now: func() time.Time { return start }, sender: household, listener: household})
 	}()
 	waitFor(t, "the message", func() bool { return len(household.sent()) > 0 })
 	household.mu.Lock()
@@ -749,6 +754,17 @@ tasks:
 		t.Errorf("completion = %+v, %v, want one from telegram at %s", latest, err, start)
 	}
 	waitFor(t, "the green state", func() bool { return retainedState(t, "button-test") == "up_to_date" })
+
+	// FR-062: the state of the tasks on request.
+	select {
+	case household.asked <- struct{}{}:
+	case <-time.After(10 * time.Second):
+		t.Fatal("nobody listens for the command")
+	}
+	const line = "- Water the roses: scadenza 21/01 alle 12:00, ultima volta 20/01 alle 12:00"
+	if status := <-household.statuses; !strings.Contains(status.Text, line) {
+		t.Errorf("status = %q, want the line %q", status.Text, line)
+	}
 	cancel()
 	if err := <-stopped; err != nil {
 		t.Errorf("run: %v", err)

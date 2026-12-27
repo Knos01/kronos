@@ -25,6 +25,8 @@ type pressAPI struct {
 	failures int      // how many getUpdates calls fail first
 	polls    []string // offset, timeout and allowed_updates of each getUpdates
 	answers  []string // callback ID and text of each answer
+	sent     []string // text of each message sent
+	failSend bool
 }
 
 func (a *pressAPI) serve(w http.ResponseWriter, r *http.Request) {
@@ -48,9 +50,22 @@ func (a *pressAPI) serve(w http.ResponseWriter, r *http.Request) {
 	case "/answerCallbackQuery":
 		a.answers = append(a.answers, r.FormValue("callback_query_id")+" "+r.FormValue("text"))
 		io.WriteString(w, `{"ok":true,"result":true}`)
+	case "/sendMessage":
+		if a.failSend {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		a.sent = append(a.sent, r.FormValue("chat_id")+" "+r.FormValue("text"))
+		io.WriteString(w, `{"ok":true,"result":{}}`)
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}
+}
+
+func noStatus(context.Context) notify.Message { return notify.Message{} }
+
+func textUpdate(id int, chat, text string) string {
+	return fmt.Sprintf(`{"update_id":%d,"message":{"message_id":8,"from":{"id":1,"first_name":"Somebody"},"chat":{"id":%s},"text":%q}}`, id, chat, text)
 }
 
 func pressUpdate(id int, chat, data string) string {
@@ -73,7 +88,7 @@ func listen(t *testing.T, api *pressAPI, want int) ([]string, string) {
 		bot.Listen(ctx, func(_ context.Context, data string) string {
 			pressed = append(pressed, data)
 			return "answer to " + data
-		}, slog.New(slog.NewJSONHandler(&logs, nil)))
+		}, func(context.Context) notify.Message { return notify.Message{Text: "the status"} }, slog.New(slog.NewJSONHandler(&logs, nil)))
 	}()
 	last := fmt.Sprint(len(api.updates) + 1)
 	deadline := time.Now().Add(5 * time.Second)
@@ -126,8 +141,8 @@ func TestListenPassesPressesOnAndAnswersThem(t *testing.T) {
 	if want := []string{"q1 answer to one", "q2 answer to two"}; !slices.Equal(api.answers, want) {
 		t.Errorf("answers = %q, want %q", api.answers, want)
 	}
-	// It asks only for presses, and waits on the server, not in a busy loop.
-	if want := `0 50 ["callback_query"]`; api.polls[0] != want {
+	// It asks only for what it handles, and waits on the server, not in a busy loop.
+	if want := `0 50 ["callback_query","message"]`; api.polls[0] != want {
 		t.Errorf("first poll = %q, want %q", api.polls[0], want)
 	}
 }
@@ -175,7 +190,7 @@ func TestListenWaitsLongerAfterEachFailure(t *testing.T) {
 		waited = time.Since(start)
 		cancel()
 		return ""
-	}, slog.New(slog.DiscardHandler))
+	}, noStatus, slog.New(slog.DiscardHandler))
 	if waited < 210*time.Millisecond {
 		t.Errorf("the press came after %s, want at least 210ms", waited)
 	}
@@ -204,7 +219,7 @@ func TestListenGoesOnWhenAnAnswerIsRefused(t *testing.T) {
 			cancel()
 		}
 		return ""
-	}, slog.New(slog.NewJSONHandler(&logs, nil)))
+	}, noStatus, slog.New(slog.NewJSONHandler(&logs, nil)))
 	if !slices.Equal(pressed, []string{"old", "new"}) {
 		t.Errorf("pressed = %q, want both", pressed)
 	}
@@ -229,11 +244,42 @@ func TestListenLetsAPressFinishAtShutdown(t *testing.T) {
 		_, bounded = pressCtx.Deadline()
 		handled, pressErr = true, pressCtx.Err()
 		return "done"
-	}, slog.New(slog.DiscardHandler))
+	}, noStatus, slog.New(slog.DiscardHandler))
 	if !handled || pressErr != nil || !bounded {
 		t.Errorf("handled = %v, context error = %v, bounded = %v", handled, pressErr, bounded)
 	}
 	if !slices.Equal(api.answers, []string{"q1 done"}) {
 		t.Errorf("answers = %q, want the press answered", api.answers)
 	}
+}
+
+func TestListenAnswersTheStatusCommand(t *testing.T) {
+	api := &pressAPI{updates: []string{
+		textUpdate(1, testChat, "/stato"),
+		textUpdate(2, testChat, "/Stato@kronos_test_bot please"),
+		textUpdate(3, testChat, "/start"),
+		textUpdate(4, testChat, "what about /stato"),
+		textUpdate(5, testChat, ""),
+		textUpdate(6, "42", "/stato"),
+		textUpdate(7, "42", "private words"),
+	}}
+	pressed, logs := listen(t, api, 0)
+	if want := []string{testChat + " the status", testChat + " the status"}; !slices.Equal(api.sent, want) {
+		t.Errorf("sent = %q, want %q", api.sent, want)
+	}
+	if len(pressed) != 0 || len(api.answers) != 0 {
+		t.Errorf("pressed = %q, answers = %q, want none", pressed, api.answers)
+	}
+	if strings.Count(logs, `"msg":"telegram_command_rejected"`) != 1 || strings.Contains(logs, "private words") {
+		t.Errorf("logs = %s, want one telegram_command_rejected and no message text", logs)
+	}
+}
+
+func TestListenGoesOnWhenTheStatusIsNotSent(t *testing.T) {
+	api := &pressAPI{failSend: true, updates: []string{textUpdate(1, testChat, "/stato"), pressUpdate(2, testChat, "next")}}
+	pressed, logs := listen(t, api, 1)
+	if !slices.Equal(pressed, []string{"next"}) || !strings.Contains(logs, `"msg":"telegram_status_failed"`) {
+		t.Errorf("pressed = %q, logs = %s", pressed, logs)
+	}
+	assertNoSecrets(t, fmt.Errorf("%s", logs))
 }
