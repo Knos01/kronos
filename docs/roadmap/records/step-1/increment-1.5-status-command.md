@@ -1,6 +1,6 @@
-# Increment 1.5: the state of the tasks on request
+# Increment 1.5: commands in the Telegram group
 
-- Scope: [Step 1](../../step-1-mvp-trash-and-fountain.md), increment 1.5; FR-062 in the [product specification](../../../product/project-specification.md)
+- Scope: [Step 1](../../step-1-mvp-trash-and-fountain.md), increment 1.5; FR-062 and FR-063 in the [product specification](../../../product/project-specification.md)
 
 ## 2026-12-27: Windows PC (owner's machine), run by the agent
 
@@ -32,3 +32,20 @@ existed. GREEN: `ok` for all ten packages.
 
 **Not verified:** the command with the real bot (owner check,
 [Telegram setup](../../../setup/telegram.md), step 10).
+
+## 2026-12-27: the next collections
+
+**Change verified:** the `/raccolta` command lists the collections of the next 7
+days, on branch `feat/step-1-collections-command`. **Environment and
+boundary:** as above.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1` on `./internal/notify` and `./cmd/kronos` with a stub (commit "test: expect the collections of the next days…") | `FAIL`: the 5 new tests and the changed end-to-end test |
+| GREEN | `go test -count=1` on all ten packages, in three groups at the same time | `ok` for all ten, after correcting one new test that expected the calendar warning one day too early |
+
+Covered: the first and last minute of the 7 days; several days in order; a
+calendar that ends within them, has ended, or is missing; a failed read. The bot
+now answers a list of commands instead of one; its earlier tests still pass.
+
+**Not verified:** the command with the real bot (owner check).

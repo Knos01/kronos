@@ -46,8 +46,8 @@ func TestCollectionsListsTheDaysInOrder(t *testing.T) {
 // Otherwise a week cut short by the end of the calendar looks like a quiet one.
 func TestCollectionsSaysThatTheCalendarEnds(t *testing.T) {
 	for when, want := range map[string]string{
-		"2027-12-24 09:00": "",
-		"2027-12-25 09:00": "Il calendario della raccolta finisce tra 6 giorni (ultimo giorno valido: 31/12/2027). Carica quello nuovo.",
+		"2027-12-25 09:00": "", // the seventh day is the last valid one
+		"2027-12-26 09:00": "Il calendario della raccolta finisce tra 5 giorni (ultimo giorno valido: 31/12/2027). Carica quello nuovo.",
 		"2028-01-01 09:00": "Il calendario della raccolta è scaduto (ultimo giorno valido: 31/12/2027). Carica quello nuovo.",
 	} {
 		got := newPressFixture(t).collections(when).Text

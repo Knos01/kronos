@@ -2,13 +2,19 @@ package notify
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/Knos01/kronos/backend/internal/domain"
 )
 
-// CollectionReport writes the answer to the /raccolta command (FR-063).
+// collectionDays is how many days the report covers, today included.
+const collectionDays = 7
+
+// CollectionReport writes the answer to the /raccolta command (FR-063): what
+// is collected on each of the next days.
 type CollectionReport struct {
 	tasks     Tasks
 	calendar  domain.Calendar
@@ -23,5 +29,47 @@ func NewCollectionReport(tasks Tasks, calendar domain.Calendar, now func() time.
 	return &CollectionReport{tasks: tasks, calendar: calendar, now: now, household: household, logger: logger}
 }
 
-// Message lists the collections of the next days.
-func (r *CollectionReport) Message(ctx context.Context) Message { return Message{} }
+// Message lists the collections of the next days, today included, and says so
+// when the calendar does not cover all of them.
+func (r *CollectionReport) Message(ctx context.Context) Message {
+	tasks, err := r.tasks.Tasks(ctx)
+	if err != nil {
+		r.logger.Error("collection_report_failed", "error", err)
+		return Message{Text: answerFailed}
+	}
+	now := r.now()
+	today := domain.DateAt(now, r.household)
+
+	namesByDay := map[int][]string{} // by days from today
+	dateByDay := map[int]domain.Date{}
+	for _, task := range tasks {
+		// At most one collection a day, so this many cover the period.
+		for _, date := range r.calendar[task.ID].Upcoming(now, collectionDays) {
+			day := today.DaysUntil(date)
+			namesByDay[day] = append(namesByDay[day], "- "+task.Name)
+			dateByDay[day] = date
+		}
+	}
+
+	paragraphs := []string{fmt.Sprintf("Raccolta nei prossimi %d giorni", collectionDays)}
+	for day := range collectionDays {
+		if names := namesByDay[day]; len(names) > 0 {
+			paragraphs = append(paragraphs, dayHeading(dateByDay[day])+":\n"+strings.Join(names, "\n"))
+		}
+	}
+	if len(paragraphs) == 1 {
+		paragraphs[0] = fmt.Sprintf("Nessuna raccolta nei prossimi %d giorni.", collectionDays)
+	}
+	if validUntil, ok := r.calendar.ValidUntil(); ok && today.DaysUntil(validUntil) < collectionDays-1 {
+		paragraphs = append(paragraphs, renewalWarning(validUntil, today))
+	}
+	return Message{Text: strings.Join(paragraphs, "\n\n")}
+}
+
+// weekdayNames are indexed by time.Weekday. Go writes them only in English.
+var weekdayNames = [...]string{"Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"}
+
+// dayHeading writes a day as the household reads it, such as "Giovedì 07/01".
+func dayHeading(date domain.Date) string {
+	return fmt.Sprintf("%s %02d/%02d", weekdayNames[date.Weekday()], date.Day, date.Month)
+}
