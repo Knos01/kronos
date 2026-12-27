@@ -21,10 +21,11 @@ const (
 	pollLimit = 10
 	// maxPollRetry bounds the wait after failed polls, which doubles each time.
 	maxPollRetry = time.Minute
-	// pressTimeout bounds the handling of one press or command, and then its
-	// answer.
-	pressTimeout = 10 * time.Second
 )
+
+// pressTimeout bounds the handling of one press or command, and then its
+// answer. It is a variable only so a test can shorten it.
+var pressTimeout = 10 * time.Second
 
 // statusCommand asks for the state of the tasks. In a group Telegram can add
 // the bot's name to it, as in /stato@name.

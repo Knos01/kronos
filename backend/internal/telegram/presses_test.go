@@ -25,7 +25,7 @@ type pressAPI struct {
 	failures int      // how many getUpdates calls fail first
 	polls    []string // offset, timeout and allowed_updates of each getUpdates
 	answers  []string // callback ID and text of each answer
-	sent     []string // text of each message sent
+	sent     []string // chat, text and buttons of each message sent
 	failSend bool
 }
 
@@ -55,12 +55,14 @@ func (a *pressAPI) serve(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusBadGateway)
 			return
 		}
-		a.sent = append(a.sent, r.FormValue("chat_id")+" "+r.FormValue("text"))
+		a.sent = append(a.sent, r.FormValue("chat_id")+" "+r.FormValue("text")+" "+r.FormValue("reply_markup"))
 		io.WriteString(w, `{"ok":true,"result":{}}`)
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}
 }
+
+var statusAnswer = notify.Message{Text: "the status", Buttons: []notify.Button{{Label: "Done", Data: "done:a:1"}}}
 
 func noStatus(context.Context) notify.Message { return notify.Message{} }
 
@@ -88,7 +90,7 @@ func listen(t *testing.T, api *pressAPI, want int) ([]string, string) {
 		bot.Listen(ctx, func(_ context.Context, data string) string {
 			pressed = append(pressed, data)
 			return "answer to " + data
-		}, func(context.Context) notify.Message { return notify.Message{Text: "the status"} }, slog.New(slog.NewJSONHandler(&logs, nil)))
+		}, func(context.Context) notify.Message { return statusAnswer }, slog.New(slog.NewJSONHandler(&logs, nil)))
 	}()
 	last := fmt.Sprint(len(api.updates) + 1)
 	deadline := time.Now().Add(5 * time.Second)
@@ -264,7 +266,8 @@ func TestListenAnswersTheStatusCommand(t *testing.T) {
 		textUpdate(7, "42", "private words"),
 	}}
 	pressed, logs := listen(t, api, 0)
-	if want := []string{testChat + " the status", testChat + " the status"}; !slices.Equal(api.sent, want) {
+	answer := testChat + ` the status {"inline_keyboard":[[{"text":"Done","callback_data":"done:a:1"}]]}`
+	if want := []string{answer, answer}; !slices.Equal(api.sent, want) {
 		t.Errorf("sent = %q, want %q", api.sent, want)
 	}
 	if len(pressed) != 0 || len(api.answers) != 0 {
@@ -272,6 +275,32 @@ func TestListenAnswersTheStatusCommand(t *testing.T) {
 	}
 	if strings.Count(logs, `"msg":"telegram_command_rejected"`) != 1 || strings.Contains(logs, "private words") {
 		t.Errorf("logs = %s, want one telegram_command_rejected and no message text", logs)
+	}
+}
+
+// A database or a Telegram that hangs must not stop the listener for good.
+func TestTheStatusCommandHasATimeLimit(t *testing.T) {
+	previous := pressTimeout
+	pressTimeout = 20 * time.Millisecond
+	t.Cleanup(func() { pressTimeout = previous })
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	bot := startAPI(t, func(_ http.ResponseWriter, r *http.Request) {
+		r.ParseForm() // the server notices a closed connection only after the body
+		<-r.Context().Done()
+	})
+	bounded := false
+	var command update
+	if err := json.Unmarshal([]byte(textUpdate(1, testChat, "/stato")), &command); err != nil {
+		t.Fatal(err)
+	}
+	bot.handle(ctx, command, nil, func(readCtx context.Context) notify.Message {
+		<-readCtx.Done()
+		bounded = ctx.Err() == nil
+		return statusAnswer
+	}, slog.New(slog.DiscardHandler))
+	if !bounded || ctx.Err() != nil {
+		t.Errorf("read bounded = %v, send bounded = %v", bounded, ctx.Err() == nil)
 	}
 }
 

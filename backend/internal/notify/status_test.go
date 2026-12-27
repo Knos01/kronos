@@ -71,12 +71,37 @@ func TestStatusOfACollectionTaskWithoutADueTime(t *testing.T) {
 	f.complete("collect-paper", "2027-01-06 20:00")
 	for when, want := range map[string]string{
 		"2027-01-08 09:00": "A posto:\n- Paper: nessun'altra raccolta in calendario, ultima volta 06/01 alle 20:00",
-		"2028-01-01 09:00": "Calendario della raccolta scaduto:\n- Paper: ultima volta 06/01 alle 20:00",
+		"2028-01-01 09:00": "Senza un calendario valido:\n- Paper: ultima volta 06/01 alle 20:00",
 	} {
 		if got := f.status(when); got.Text != want || len(got.Buttons) != 0 {
 			t.Errorf("at %s = %+v, want %q and no button", when, got, want)
 		}
 	}
+}
+
+func TestStatusPutsATaskWithoutADueTimeLast(t *testing.T) {
+	f := newPressFixture(t)
+	f.complete("collect-paper", "2027-01-06 20:00")
+	f.complete("fountain", "2027-01-08 08:00")
+	f.store.tasks = []domain.Task{f.store.tasks[0], f.store.tasks[2]}
+	got := f.status("2027-01-08 09:00").Text
+	if fountain, paper := strings.Index(got, "Refill"), strings.Index(got, "Paper"); fountain < 0 || paper < fountain {
+		t.Errorf("text = %q, want the task with a due time first", got)
+	}
+}
+
+// Somebody presses the panel, and then the button in the chat for the same
+// work: the second one is a duplicate, as it is between two panel presses.
+func TestAPressRightAfterThePanelIsADuplicate(t *testing.T) {
+	f := newPressFixture(t)
+	f.complete("fountain", "2027-01-06 10:00")
+	f.status("2027-01-06 10:00")
+	data := f.button("Refill the fountain")
+	f.press("2027-01-06 10:00", data, "Già segnato come fatto il 06/01 alle 10:00: Refill the fountain")
+	if got := f.store.latest["fountain"].Source; got != domain.SourcePanel || len(f.changed) != 0 {
+		t.Errorf("source = %s, changed = %v, want only the panel's completion", got, f.changed)
+	}
+	f.press("2027-01-06 10:01", data, "Segnato come fatto: Refill the fountain")
 }
 
 func TestStatusSaysWhenItCannotRead(t *testing.T) {
