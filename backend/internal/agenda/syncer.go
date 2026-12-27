@@ -10,9 +10,6 @@ import (
 	"github.com/Knos01/kronos/backend/internal/domain"
 )
 
-// ErrLogin means that the calendar service refused the account or password.
-var ErrLogin = errors.New("the calendar service refused the login")
-
 // ErrRefused means that the service refused one request, such as an event that
 // it does not accept, and that others can still succeed.
 var ErrRefused = errors.New("the calendar service refused the request")
@@ -31,7 +28,7 @@ type Tasks interface {
 
 // Calendar is the shared calendar.
 type Calendar interface {
-	// Names returns the names of all events, also those of the household.
+	// Names returns the names of the events that Kronos wrote.
 	Names(ctx context.Context) ([]string, error)
 	Put(ctx context.Context, event Event) error
 	// Delete succeeds if the event is already gone.
@@ -58,19 +55,15 @@ func NewSyncer(tasks Tasks, shared Calendar, calendar domain.Calendar, policy do
 
 // Run syncs at once and then at every interval, until ctx is cancelled.
 //
-// After a failure it waits longer each time. It stops for good when the login
-// is refused, because repeated attempts can lock the account.
+// After a failure it waits longer each time.
 func (s *Syncer) Run(ctx context.Context, every time.Duration) {
 	wait := every
 	for {
 		err := s.Sync(ctx)
-		switch {
-		case ctx.Err() != nil:
+		if ctx.Err() != nil {
 			return
-		case errors.Is(err, ErrLogin):
-			s.logger.Error("shared_calendar_stopped", "error", err)
-			return
-		case err != nil:
+		}
+		if err != nil {
 			s.logger.Warn("shared_calendar_failed", "error", err)
 		}
 		wait = nextWait(wait, every, err)

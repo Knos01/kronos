@@ -24,10 +24,9 @@ type Config struct {
 	// backend without notifications, such as one on a development machine.
 	TelegramToken  string // KRONOS_TELEGRAM_TOKEN, optional, secret
 	TelegramChatID string // KRONOS_TELEGRAM_CHAT_ID, optional, private
-	// The shared iCloud calendar: all three, or none for a backend without it.
-	ICloudUsername string // KRONOS_ICLOUD_USERNAME, optional, private
-	ICloudPassword string // KRONOS_ICLOUD_PASSWORD, optional, secret, app-specific
-	ICloudCalendar string // KRONOS_ICLOUD_CALENDAR, optional, the calendar's name
+	// The shared Google calendar: both, or neither for a backend without it.
+	GoogleCalendarID string // KRONOS_GOOGLE_CALENDAR_ID, optional, private
+	GoogleKeyFile    string // KRONOS_GOOGLE_KEY_FILE, optional; the file is secret
 	// HealthAddress is where GET /healthz answers; nowhere when empty.
 	HealthAddress string // KRONOS_HEALTH_ADDRESS, optional, for example 127.0.0.1:8081
 }
@@ -47,9 +46,7 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		TelegramToken:  getenv("KRONOS_TELEGRAM_TOKEN"),
 		TelegramChatID: getenv("KRONOS_TELEGRAM_CHAT_ID"),
 
-		ICloudUsername: getenv("KRONOS_ICLOUD_USERNAME"),
-		ICloudPassword: getenv("KRONOS_ICLOUD_PASSWORD"),
-		ICloudCalendar: getenv("KRONOS_ICLOUD_CALENDAR"),
+		// Stubbed until the client exists.
 
 		HealthAddress: getenv("KRONOS_HEALTH_ADDRESS"),
 	}
@@ -64,11 +61,10 @@ func FromEnv(getenv func(string) string) (Config, error) {
 			struct{ name, value string }{"KRONOS_TELEGRAM_TOKEN", config.TelegramToken},
 			struct{ name, value string }{"KRONOS_TELEGRAM_CHAT_ID", config.TelegramChatID})
 	}
-	if config.ICloudUsername != "" || config.ICloudPassword != "" || config.ICloudCalendar != "" {
+	if config.GoogleCalendarID != "" || config.GoogleKeyFile != "" {
 		required = append(required,
-			struct{ name, value string }{"KRONOS_ICLOUD_USERNAME", config.ICloudUsername},
-			struct{ name, value string }{"KRONOS_ICLOUD_PASSWORD", config.ICloudPassword},
-			struct{ name, value string }{"KRONOS_ICLOUD_CALENDAR", config.ICloudCalendar})
+			struct{ name, value string }{"KRONOS_GOOGLE_CALENDAR_ID", config.GoogleCalendarID},
+			struct{ name, value string }{"KRONOS_GOOGLE_KEY_FILE", config.GoogleKeyFile})
 	}
 	var missing []string
 	for _, variable := range required {

@@ -32,7 +32,6 @@ import (
 	"github.com/Knos01/kronos/backend/internal/config"
 	"github.com/Knos01/kronos/backend/internal/domain"
 	"github.com/Knos01/kronos/backend/internal/health"
-	"github.com/Knos01/kronos/backend/internal/icloud"
 	"github.com/Knos01/kronos/backend/internal/mqtt"
 	"github.com/Knos01/kronos/backend/internal/notify"
 	"github.com/Knos01/kronos/backend/internal/state"
@@ -99,8 +98,12 @@ func runBackend(stdout io.Writer) int {
 	defer stop()
 
 	settings, err := config.FromEnv(os.Getenv)
+	var outside services
 	if err == nil {
-		err = run(ctx, logger, settings, newServices(settings))
+		outside, err = newServices(settings)
+	}
+	if err == nil {
+		err = run(ctx, logger, settings, outside)
 	}
 	if err != nil {
 		logger.Error("backend_failed", "error", err)
@@ -129,16 +132,13 @@ type chatListener interface {
 
 // newServices returns the real clock and, when they are configured, the
 // Telegram bot and the shared calendar.
-func newServices(settings config.Config) services {
+func newServices(settings config.Config) (services, error) {
 	configured := services{now: time.Now}
 	if settings.TelegramToken != "" {
 		bot := telegram.NewBot(settings.TelegramToken, settings.TelegramChatID)
 		configured.sender, configured.listener = bot, bot
 	}
-	if settings.ICloudUsername != "" {
-		configured.shared = icloud.NewClient(settings.ICloudUsername, settings.ICloudPassword, settings.ICloudCalendar, time.Now)
-	}
-	return configured
+	return configured, nil
 }
 
 // run holds the backend's lifetime: it returns when ctx is cancelled, or

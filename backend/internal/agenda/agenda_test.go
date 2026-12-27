@@ -102,7 +102,7 @@ func TestAnIntervalTaskHasOneEvent(t *testing.T) {
 	}
 }
 
-// shared is a calendar in memory that already holds an event of the household.
+// shared is a calendar in memory that also holds a name Kronos did not write.
 type shared struct {
 	names  []string
 	titles map[string]string
@@ -326,20 +326,10 @@ func TestTheWaitDoublesUpToAnHourAndThenStartsAgain(t *testing.T) {
 	}
 }
 
-func (f *fixture) run(t *testing.T, limit time.Duration) (stoppedAlone bool) {
+func (f *fixture) run(limit time.Duration) {
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	f.syncer.Run(ctx, 5*time.Millisecond)
-	return ctx.Err() == nil
-}
-
-// Repeated logins with a wrong password can lock the account.
-func TestRunStopsWhenTheLoginIsRefused(t *testing.T) {
-	f := newFixture(t, newShared())
-	f.shared.fail = ErrLogin
-	if !f.run(t, 5*time.Second) || f.shared.reads != 1 || !strings.Contains(f.logs.String(), `"msg":"shared_calendar_stopped"`) {
-		t.Errorf("reads = %d, logs = %s, want one attempt and a stop", f.shared.reads, f.logs.String())
-	}
 }
 
 // The waits are 10, 20, 40 and 80 ms after the first failure, so 100 ms hold
@@ -347,7 +337,8 @@ func TestRunStopsWhenTheLoginIsRefused(t *testing.T) {
 func TestRunWaitsLongerAfterEachFailure(t *testing.T) {
 	f := newFixture(t, newShared())
 	f.shared.fail = errors.New("unreachable")
-	if f.run(t, 100*time.Millisecond) || f.shared.reads < 2 || f.shared.reads > 4 || !strings.Contains(f.logs.String(), `"msg":"shared_calendar_failed"`) {
+	f.run(100 * time.Millisecond)
+	if f.shared.reads < 2 || f.shared.reads > 4 || !strings.Contains(f.logs.String(), `"msg":"shared_calendar_failed"`) {
 		t.Errorf("reads = %d, logs = %s", f.shared.reads, f.logs.String())
 	}
 }

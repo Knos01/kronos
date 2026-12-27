@@ -4,7 +4,11 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
 	"io"
 	"log/slog"
@@ -592,11 +596,11 @@ tasks:
 // Without a token the sender and the buttons are nil themselves, not a nil bot
 // inside an interface, which run would take for a configured one.
 func TestNewServicesHasNoBotWithoutTelegramSettings(t *testing.T) {
-	if services := newServices(config.Config{}); services.sender != nil || services.listener != nil {
+	if services, err := newServices(config.Config{}); err != nil || services.sender != nil || services.listener != nil {
 		t.Errorf("newServices without settings = %+v, want no sender and no buttons", services)
 	}
 	want := telegram.NewBot("123456:test-token", "-1")
-	got := newServices(config.Config{TelegramToken: "123456:test-token", TelegramChatID: "-1"})
+	got, _ := newServices(config.Config{TelegramToken: "123456:test-token", TelegramChatID: "-1"})
 	if !reflect.DeepEqual(got.sender, want) || !reflect.DeepEqual(got.listener, want) {
 		t.Error("newServices with settings does not use the bot with that token and chat")
 	}
@@ -616,7 +620,7 @@ func (s *slowSender) Send(ctx context.Context, _ notify.Message) error {
 	return ctx.Err()
 }
 
-// sharedCalendar records the events that would go to iCloud.
+// sharedCalendar records the events that would go to Google.
 type sharedCalendar struct {
 	mu     sync.Mutex
 	titles []string
@@ -661,11 +665,32 @@ tasks:
 }
 
 func TestNewServicesHasASharedCalendarOnlyWithItsSettings(t *testing.T) {
-	if services := newServices(config.Config{}); services.shared != nil {
-		t.Error("a shared calendar without settings")
+	if services, err := newServices(config.Config{}); services.shared != nil || err != nil {
+		t.Errorf("without settings: %+v, %v", services, err)
 	}
-	if services := newServices(config.Config{ICloudUsername: "me", ICloudPassword: "secret", ICloudCalendar: "Casa"}); services.shared == nil || services.sender != nil {
-		t.Errorf("services = %+v, want only the shared calendar", services)
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := json.Marshal(map[string]string{"client_email": "a@example.com",
+		"private_key": string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "google-calendar.key")
+	settings := config.Config{GoogleCalendarID: "private-id", GoogleKeyFile: path}
+	if _, err := newServices(settings); err == nil || !strings.Contains(err.Error(), "KRONOS_GOOGLE_KEY_FILE") {
+		t.Errorf("without the file: %v, want an error that names the variable", err)
+	}
+	if err := os.WriteFile(path, file, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if services, err := newServices(settings); err != nil || services.shared == nil || services.sender != nil {
+		t.Errorf("services = %+v, %v, want only the shared calendar", services, err)
 	}
 }
 
