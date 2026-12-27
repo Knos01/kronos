@@ -27,7 +27,7 @@ receives Telegram notifications when a task turns red. Requirements are in the
 [specification](../product/project-specification.md).
 
 **Stakeholders:** the project owner (builder, operator, decision authority) and
-the two household members (users and notification recipients). AI agents write
+the household members (users and notification recipients). AI agents write
 the code and documentation; a reviewer agent reviews each pull request, and the
 owner decides one-way doors and anything the agents are unsure about (C-003,
 changed 2026-12-18, AD-018).

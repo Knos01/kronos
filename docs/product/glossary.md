@@ -27,7 +27,7 @@ Code identifiers are suggestions until the owner approves them in a code review.
 | Retained message | An MQTT message the broker keeps and sends immediately to each new subscriber of that topic. | FR-016 |
 | Notification | A Telegram message to the household members, sent when a task turns overdue (and for escalations per OD-008). | FR-011, FR-012 |
 | Escalation | A repeated or stronger notification for a task that stays overdue, bounded to avoid a flood. | FR-012, OD-008 |
-| Household member | One of the two people ("both of us") who do chores and receive notifications. | Specification, users |
+| Household member | A person of the household who does chores. Whoever is in the Telegram group also receives the notifications. | Specification, users |
 | Panel | The ESP32 device (an ESP32-WROOM-32 dev board in Step 1) with buttons and WS2812B LEDs. It is a breadboard in Step 1 and an enclosure from Step 3. | FR-017, FR-018 |
 | Mapping | Firmware configuration that binds a button input and an LED index to a task ID. | FR-018 |
 | Sensor node | An ESP32 with a sensor that publishes done events or other measurements (Steps 4, 5, 7, 8). | FR-019 |

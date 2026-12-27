@@ -110,7 +110,7 @@ func TestAPressMarksTheTaskDone(t *testing.T) {
 	}
 }
 
-// Both household members press, or Telegram delivers a press twice. The answer
+// Two people press, or Telegram delivers a press twice. The answer
 // says that the first press worked, and when.
 func TestASecondPressChangesNothing(t *testing.T) {
 	f := newPressFixture(t)

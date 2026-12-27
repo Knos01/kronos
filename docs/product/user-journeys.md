@@ -37,13 +37,13 @@ The state and message rules are in the
    12:00 the day before the next umido collection.
 - **Outcome:** no notification, because the task never turned red.
 
-## J-003: A task turns red and both household members are notified (Step 1)
+## J-003: A task turns red and the household is notified (Step 1)
 
 - Requirements: FR-004, FR-011.
 1. Nobody completes the fountain before its due time. At the due time the
    backend publishes "overdue", and the LED turns red.
-2. On this transition the backend sends one Telegram notification to both
-   household members (recipients and chat setup: [OD-008](../open-decisions.md)).
+2. On this transition the backend sends one Telegram notification to the
+   household's group (recipients and chat setup: [OD-008](../open-decisions.md)).
 3. Someone refills the fountain and presses the button. The state returns to up
    to date and the LED turns green. Whether a "resolved" message is sent is
    [OD-008](../open-decisions.md) (proposal: no).

@@ -27,7 +27,7 @@ water fountain.
 | Actor | Role | Authority |
 | --- | --- | --- |
 | Project owner | Builds, operates, and develops the system. | Decides scope, purchases, accounts, deployments, one-way-door changes, and anything the agents are unsure about. Reads the agents' summaries and merges one-way-door pull requests (C-003, AD-018). |
-| Household members ("both of us") | Two people who do the chores, press panel buttons, and receive Telegram notifications. The owner is one of them. | Mark tasks done. They have no configuration authority unless the owner grants it (**proposal**). |
+| Household members | The people who do the chores and press panel buttons. Whoever is in the Telegram group also receives the notifications. The owner is one of them. | Mark tasks done. They have no configuration authority unless the owner grants it (**proposal**). |
 | Cats | Beneficiaries only. | None. |
 | AI agents | Write the application code, tests, configuration, and documentation in cohesive pull requests; a reviewer agent reviews each one; they merge two-way-door changes and ask the owner about one-way doors and doubts; explain every setup step (C-003, changed 2026-12-18). | Only the authority described in [AGENTS.md](../../AGENTS.md#kronos-project-constraints); see C-003 and [OD-004](../open-decisions.md). |
 
@@ -56,7 +56,7 @@ The first release is roadmap **Step 1: MVP, trash and fountain**:
 - It runs on the owner's Mac during development. Production runs on a home server
   (a donated old laptop), or on the Oracle Cloud free tier as a stopgap if the
   laptop is not available at deploy time ([AD-012](../arc42/decisions/AD-012-home-server-production.md)).
-- Telegram notifications go to both household members.
+- Telegram notifications go to the household's group.
 
 Not in the first release: the PWA and its REST API, more tasks, sensors, the
 enclosure, and any display. See [non-goals](#non-goals-and-deferred-work).
@@ -83,7 +83,7 @@ point to the [roadmap](../roadmap.md).
 | FR-008 | Calendar schedule: each collection task follows the municipal waste collection calendar for the household's collection zone, entered manually as a versioned YAML configuration file, one task per waste type. | Confirmed, OB step 1 and block 4; format and per-type tasks decided in [OD-006](../open-decisions.md) on 2026-11-15. Data: the owner's private configuration. | The calendar file loads without code changes. The next collection day computed for each type matches the reference table. |
 | FR-009 | Each collection task's reminder arrives the evening before its collection day: due soon from 12:00 the day before, overdue (red, with the Telegram reminder) at 19:00 the day before. A completion counts for the next upcoming collection; after the collection day the task rolls to the next one. A completion from before the calendar's first valid day (FR-060) counts for none of its collections, except on the day before a collection on that first day. | Confirmed, OB step 1; times decided in [OD-005](../open-decisions.md) on 2026-11-15. | Fixed-clock tests: yellow at 12:00 and red at 19:00 on the evening before a configured date, the roll to the next collection, and a completion from before the calendar. |
 | FR-010 | A collection moved because of a public holiday is honored. | Confirmed edge case, OB tests. Representation: [OD-006](../open-decisions.md). | A configured moved date replaces the regular date. The reminder follows the moved date (test). |
-| FR-011 | Telegram notifications go to both household members in one group chat with the bot, and only when a task turns red. | Confirmed, OB step 1; chat setup decided in [OD-008](../open-decisions.md) on 2026-11-15. | A transition to overdue produces a notification. Transitions to green or yellow produce none (test with a fake Telegram port, then a real-bot check). |
+| FR-011 | Telegram notifications go to one group chat with the bot, for the household members who are in it, and only when a task turns red. | Confirmed, OB step 1; chat setup decided in [OD-008](../open-decisions.md) on 2026-11-15; made independent of the number of members by the owner on 2026-12-27. | A transition to overdue produces a notification. Transitions to green or yellow produce none (test with a fake Telegram port, then a real-bot check). |
 | FR-012 | Notifications escalate when a task keeps being ignored, without a flood: one message on the transition to red, then one reminder per red task per day at 19:00, from the day after the first message, nothing between 22:00 and 08:00, no resolved message. Collection tasks get the first message only, no reminders. Bound: 1 + 1 per day per task. | Confirmed, OB block 3 and edge cases; policy decided in [OD-008](../open-decisions.md) on 2026-11-15, reminder details in [OD-034](../open-decisions.md) on 2026-12-22. | A test of a task left overdue for several cycles shows at most 1 + 1 per day notifications, none in quiet hours, no reminder on the day of the first message, and none for a collection task. |
 | FR-013 | All calendar and interval calculations use the Europe/Rome time zone and stay correct across daylight saving changes. | Confirmed, OB edge cases. | Tests across the spring-forward and fall-back transitions with an injected clock (AD-009). |
 | FR-014 | Completion is idempotent. A double button press or a duplicate MQTT message does not create a second effective completion. | Confirmed, OB edge cases. The deduplication rule is a **proposal**: [workflow contract](../workflows/task-state-and-mqtt.md#failure-and-concurrency-semantics). | Two `done` events for the same task within the deduplication window give one effective completion and at most one state change (test). |
@@ -127,7 +127,7 @@ and are blocked on [OD-021](../open-decisions.md)–[OD-025](../open-decisions.m
 
 Already covered by existing IDs (the brief reconfirms them): at-a-glance
 states (FR-003), one physical action (FR-005), collection calendar (FR-008),
-notifications to both phones (FR-011), who and when (FR-006, open in OD-009),
+notifications to the household (FR-011), who and when (FR-006, open in OD-009),
 new chores without changes (FR-002), fountain level (FR-032), kibble (FR-037),
 washer and dryer (FR-033), office lights and monitors (FR-036).
 
