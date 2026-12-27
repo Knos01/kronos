@@ -109,3 +109,8 @@ by the schedule, not yet due at the time of the check.
 
 The running image was built before #42, so the new answer to a second press is
 not active there until the owner runs the update command of the runbook.
+
+Later the same day the agent ran it on the owner's request, after a backup: the
+backend is `healthy` with the same history. The owner pressed a button again and
+read "Già segnato come fatto" on the phone; the log says `already_done`, and no
+second completion was stored.

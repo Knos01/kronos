@@ -65,6 +65,14 @@ using a donated old laptop; Oracle as a stopgap if the laptop is not available
 at increment 1.7; Telegram passing notifications through its cloud is
 acceptable.
 
+**Interim choice, 2026-12-27 (owner, in the agent conversation):** there is no
+home server yet. For now the stack stays on the owner's Windows PC
+([runbook](../../operations/local-stack.md)), for two weeks of real use, and the
+Oracle stopgap is not started: it needs an account and more security work, and
+would keep the household's history in the cloud. Accepted limit: messages wait
+while the PC is off, so C-010 is not met. The home server stays the target.
+
 ## Implementation and evidence
 
-None. No laptop is available yet, and nothing is deployed.
+No home server is available yet, and nothing is deployed to production. The
+local stack runs on the owner's PC since 2026-12-26.

@@ -58,6 +58,8 @@ the [OD register](../open-decisions.md) and the [ADR index](../arc42/decisions/R
 Still due at **increment 1.7 start** (an explicit gate inside this step):
 whether the home server exists (AD-012). If not: AD-011, the AD-010 details,
 and the EXP-002 outcome for the Oracle stopgap. OD-012 was resolved on 2026-12-26.
+On 2026-12-27 the owner said that there is no home server and kept the stack on
+their PC for now, without Oracle (AD-012); 1.7 has not started.
 
 **Step start authorization:** on 2026-11-15 the owner said "let's start" and
 answered every start decision. Scope changed at start: nine tasks instead of
@@ -92,6 +94,12 @@ the owner's computer for that ([runbook](../operations/local-stack.md)). This
 brings the backend's container image forward from 1.7, and since 2026-12-26 the
 health check (OD-030) and a daily backup (OD-012); the 1.7 deploy and the two
 weeks of 1.8 do not start with it.
+
+**Order change, 2026-12-27 (owner direction):** still without the panel, two
+additions come before the two weeks of C-002: the `/stato` command (FR-062) and
+the Telegram part of the three cat tasks of [Step 2](step-2-more-cat-tasks.md),
+which are data only. The household uses the stack on the owner's PC for two
+weeks. Whether that counts for exit criterion 7 is decided with OD-015.
 
 1. **1.1 Hardware:** the owner's order of 2026-11-11 received: ESP32-WROOM-32
    38-pin USB-C dev board ×1, ZHITING starter kit (breadboard, wires, buttons,

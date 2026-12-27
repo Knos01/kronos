@@ -23,9 +23,13 @@ Apply [the reading protocol](../README.md#required-reading-order) as well.
 
 Step 1 complete and accepted, including two weeks of real use (C-002, OD-015).
 
+**Exception, 2026-12-27 (owner direction):** the three tasks already run in
+Telegram, before Step 1 is complete ([record](records/step-2/cat-tasks-in-telegram.md)).
+The step itself has not started: the buttons, the LEDs and the exit criteria wait.
+
 ## Start decisions
 
-OD-014 (procedure, plus intervals and thresholds for the three tasks). Any OD
+OD-014 (procedure and thresholds; the intervals were given on 2026-12-27, FR-030). Any OD
 or ADR deferred to Step 2.
 
 ## Deliverables
@@ -50,7 +54,9 @@ None identified yet.
 
 ## Validation and evidence
 
-None recorded. Required: the diff showing data and configuration only, bench
+- [Cat tasks in Telegram](records/step-2/cat-tasks-in-telegram.md) (2026-12-27).
+
+Required: the diff showing data and configuration only, bench
 checks for each new task, and the usage evidence.
 
 ## Exit review
