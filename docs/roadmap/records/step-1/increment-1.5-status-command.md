@@ -1,0 +1,34 @@
+# Increment 1.5: the state of the tasks on request
+
+- Scope: [Step 1](../../step-1-mvp-trash-and-fountain.md), increment 1.5; FR-062 in the [product specification](../../../product/project-specification.md)
+
+## 2026-12-27: Windows PC (owner's machine), run by the agent
+
+**Change verified:** the `/stato` command answers with every task and its
+buttons, on branch `feat/step-1-status-command`.
+
+**Environment:** Windows 11, Go 1.27.5, Docker Desktop 29.9.3 with
+`postgres:17.12` and `eclipse-mosquitto:2.0.22`. **Boundary:** the report with a
+fake store; the bot against a local HTTP server that stands in for Telegram; the
+whole backend against the real database and broker, with a fake chat.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1` on `./internal/notify`, `./internal/telegram` and `./cmd/kronos` with a stub (commit "test: expect the state of the tasks on request in the chat") | `FAIL`: the 7 new tests and the 2 changed ones |
+| GREEN | `go test -count=1` on all ten packages, in three groups at the same time | `ok` for all ten |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+Covered: the order by state and due time; no button for a collection before
+yellow; a calendar with no collection left, or ended; a failed read; a second
+press on a button used before the due time; the command with the bot's name; no
+answer to other chats and other messages, whose text is never logged; polling
+goes on when the answer is not sent.
+
+After the agent review: a press within 60 seconds of a completion from the panel
+is a duplicate, and a task without a due time comes last; RED (commit "test:
+expect chat duplicates refused…"): 3 tests fail. New tests for the time limits
+of the command and for its buttons passed at once, because the behaviour
+existed. GREEN: `ok` for all ten packages.
+
+**Not verified:** the command with the real bot (owner check,
+[Telegram setup](../../../setup/telegram.md), step 10).

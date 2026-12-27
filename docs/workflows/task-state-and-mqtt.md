@@ -67,12 +67,13 @@ time rules are in [AD-009](../arc42/decisions/AD-009-derived-state-and-time.md).
   same task within **60 seconds** (accepted; a configurable window) of the
   latest effective completion is recorded as a duplicate or only logged. It has
   no state or notification effect.
-- **Done from the chat (FR-061):** a press of a "Fatto" button is an effective
-  completion with `source = telegram`, with the effects of the first row above
+- **Done from the chat (FR-061):** a press of a "Fatto" button, under a notification or
+  the answer to `/stato` (FR-062), is an effective completion with `source = telegram`, with the effects of the first row above
   except the log event, `done_button_applied`. It does not pass through the
-  broker. The button carries the due time of its red period and counts only
+  broker. The button carries the due time of its period and counts only
   while that is still the task's due time; so a second press, or one on an old
-  message, changes nothing, also outside the 60-second window. A press made
+  message, changes nothing, also outside the 60-second window. Within that
+  window after any completion of the task, a press is a duplicate too. A press made
   while the backend is down waits at Telegram for up to a day and gets its
   receive time. Panel and chat events are handled one at a time.
 - **Unknown task ID or malformed topic:** rejected and logged as `done_event_rejected`. Nothing is persisted.

@@ -2,7 +2,8 @@
 // brings the database schema up to date, stores or undoes the completions
 // that panels report over MQTT, keeps each task's retained state on the broker current,
 // tells the household on Telegram about red tasks and a calendar that ends
-// soon, and stores the tasks marked done with the buttons there (AD-017).
+// soon, stores the tasks marked done with the buttons there, and answers the
+// /stato command (AD-017).
 //
 // `kronos check` only checks the task file and the collection calendar, and
 // prints the next collections (OD-031). `kronos healthcheck` asks the backend
@@ -106,14 +107,15 @@ func runBackend(stdout io.Writer) int {
 type services struct {
 	now func() time.Time
 	// Both are nil when Telegram is not configured.
-	sender  notify.Sender
-	buttons buttonSource
+	sender   notify.Sender
+	listener chatListener
 }
 
-// buttonSource reports the buttons pressed under the messages, until ctx is
-// cancelled. press returns the answer to show to who pressed.
-type buttonSource interface {
-	Listen(ctx context.Context, press func(ctx context.Context, data string) string, logger *slog.Logger)
+// chatListener reports what the household does in the chat, until ctx is
+// cancelled: press returns the answer to show to who pressed a button, and
+// status the message to send when somebody asks for the state of the tasks.
+type chatListener interface {
+	Listen(ctx context.Context, press func(ctx context.Context, data string) string, status func(ctx context.Context) notify.Message, logger *slog.Logger)
 }
 
 // newServices returns the real clock and, when it is configured, the
@@ -123,7 +125,7 @@ func newServices(settings config.Config) services {
 		return services{now: time.Now}
 	}
 	bot := telegram.NewBot(settings.TelegramToken, settings.TelegramChatID)
-	return services{now: time.Now, sender: bot, buttons: bot}
+	return services{now: time.Now, sender: bot, listener: bot}
 }
 
 // run holds the backend's lifetime: it returns when ctx is cancelled, or
@@ -209,14 +211,15 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config, servi
 		logger.Warn("notifications_disabled", "reason", "Telegram is not configured")
 	}
 
-	if services.buttons != nil {
+	if services.listener != nil {
 		buttons := notify.NewButtonHandler(db, calendar, services.now, household, logger, states.TaskChanged)
 		press := func(ctx context.Context, data string) string {
 			events.Lock()
 			defer events.Unlock()
 			return buttons.Press(ctx, data)
 		}
-		loops.Go(func() { services.buttons.Listen(ctx, press, logger) })
+		status := notify.NewStatusReport(db, calendar, services.now, household, logger)
+		loops.Go(func() { services.listener.Listen(ctx, press, status.Message, logger) })
 	}
 
 	if healthListener != nil {
