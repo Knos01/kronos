@@ -87,7 +87,7 @@ func eveningHeading(today, evening, collection domain.Date) string {
 	var when string
 	switch days := today.DaysUntil(evening); {
 	case days < 0:
-		return "Passa oggi (da portare fuori ieri sera)"
+		return "Passa oggi (da portare fuori subito, se non è già fatto)"
 	case days == 0:
 		when = "Stasera"
 	case days == 1:

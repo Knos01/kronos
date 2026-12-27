@@ -31,7 +31,7 @@ func TestCollectionsListsTheNextSevenEvenings(t *testing.T) {
 		"2027-01-06 00:00": eveningsTitle + "\n\nStasera (passa giovedì 07/01)" + both,
 		"2027-01-06 23:59": eveningsTitle + "\n\nStasera (passa giovedì 07/01)" + both,
 		// Forgotten in the evening, it can still go out.
-		"2027-01-07 00:00": eveningsTitle + "\n\nPassa oggi (da portare fuori ieri sera)" + both + "\n\nMercoledì sera 13/01 (passa giovedì 14/01):\n- Paper",
+		"2027-01-07 00:00": eveningsTitle + "\n\nPassa oggi (da portare fuori subito, se non è già fatto)" + both + "\n\nMercoledì sera 13/01 (passa giovedì 14/01):\n- Paper",
 		"2027-01-08 00:00": eveningsTitle + "\n\nMercoledì sera 13/01 (passa giovedì 14/01):\n- Paper",
 		"2027-01-15 00:00": noEvenings,
 	} {
@@ -40,6 +40,21 @@ func TestCollectionsListsTheNextSevenEvenings(t *testing.T) {
 		if got := f.collections(when); got.Text != want || len(got.Buttons) != 0 {
 			t.Errorf("at %s = %+v, want %q", when, got, want)
 		}
+	}
+}
+
+// Collected every day: today's collection and one for each of the 7 evenings.
+func TestCollectionsListsEveryEveningOfADailyCollection(t *testing.T) {
+	f := newPressFixture(t)
+	schedule := f.notifier.calendar["collect-paper"]
+	schedule.Days = nil
+	for day := range 20 {
+		schedule.Days = append(schedule.Days, domain.Date{Year: 2027, Month: time.January, Day: 1 + day})
+	}
+	f.notifier.calendar = domain.Calendar{"collect-paper": schedule}
+	got := f.collections("2027-01-04 08:00").Text
+	if strings.Count(got, "- Paper") != 8 || !strings.Contains(got, "Domenica sera 10/01 (passa lunedì 11/01)") {
+		t.Errorf("text = %q, want 8 collections, up to Sunday evening", got)
 	}
 }
 
