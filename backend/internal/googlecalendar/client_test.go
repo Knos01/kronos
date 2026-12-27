@@ -181,7 +181,7 @@ func start(t *testing.T) (*service, *Client) {
 	return s, client
 }
 
-func event(day int) agenda.Event {
+func glassOn(day int) agenda.Event {
 	return agenda.Event{TaskID: "glass", Title: `Fuori "il vetro"`, Start: time.Date(2027, 1, day, 19, 0, 0, 0, time.FixedZone("CET", 3600))}
 }
 
@@ -200,14 +200,14 @@ func assertPrivate(t *testing.T, err error) {
 
 func TestPutWritesTheEvent(t *testing.T) {
 	s, client := start(t)
-	if err := client.Put(context.Background(), event(4)); err != nil {
+	if err := client.Put(context.Background(), glassOn(4)); err != nil {
 		t.Fatal(err)
 	}
 	if len(s.events) != 2 {
 		t.Fatalf("events = %v", s.events)
 	}
 	got, _ := json.Marshal(s.events[1])
-	want := `{"end":{"dateTime":"2027-01-04T18:30:00Z"},"extendedProperties":{"private":{"kronosApp":"kronos","kronosName":"` + event(4).Name() +
+	want := `{"end":{"dateTime":"2027-01-04T18:30:00Z"},"extendedProperties":{"private":{"kronosApp":"kronos","kronosName":"` + glassOn(4).Name() +
 		`"}},"id":"id1","reminders":{"useDefault":true},"start":{"dateTime":"2027-01-04T18:00:00Z"},"summary":"Fuori \"il vetro\"","transparency":"transparent"}`
 	if string(got) != want {
 		t.Errorf("event =\n%s\nwant\n%s", got, want)
@@ -218,18 +218,18 @@ func TestOnlyOurEventsAreListedAndDeleted(t *testing.T) {
 	s, client := start(t)
 	ctx := context.Background()
 	for day := 4; day <= 6; day++ {
-		if err := client.Put(ctx, event(day)); err != nil {
+		if err := client.Put(ctx, glassOn(day)); err != nil {
 			t.Fatal(err)
 		}
 	}
 	// The answer to one write was lost, so the event is there twice.
 	s.events = append(s.events, map[string]any{"id": "twice", "extendedProperties": s.events[1]["extendedProperties"]})
 	names, err := client.Names(ctx)
-	if want := []string{event(4).Name(), event(5).Name(), event(6).Name()}; err != nil || !slices.Equal(names, want) || s.pages != 4 {
+	if want := []string{glassOn(4).Name(), glassOn(5).Name(), glassOn(6).Name()}; err != nil || !slices.Equal(names, want) || s.pages != 4 {
 		t.Fatalf("names = %q, %v in %d pages, want %q in 4", names, err, s.pages, want)
 	}
 	for range 2 { // the second time it is already gone
-		if err := client.Delete(ctx, event(4).Name()); err != nil {
+		if err := client.Delete(ctx, glassOn(4).Name()); err != nil {
 			t.Error(err)
 		}
 	}
@@ -244,11 +244,11 @@ func TestOnlyOurEventsAreListedAndDeleted(t *testing.T) {
 // Somebody deleted the event on the phone.
 func TestDeleteAcceptsAnEventThatIsGone(t *testing.T) {
 	s, client := start(t)
-	if err := client.Put(context.Background(), event(4)); err != nil {
+	if err := client.Put(context.Background(), glassOn(4)); err != nil {
 		t.Fatal(err)
 	}
 	s.events = nil
-	if err := client.Delete(context.Background(), event(4).Name()); err != nil {
+	if err := client.Delete(context.Background(), glassOn(4).Name()); err != nil {
 		t.Error(err)
 	}
 }
@@ -287,7 +287,7 @@ func TestFailuresAreNamedWithoutPrivateData(t *testing.T) {
 	} {
 		s, client := start(t)
 		s.status, s.reason = test.status, test.reason
-		err := client.Put(context.Background(), event(4))
+		err := client.Put(context.Background(), glassOn(4))
 		assertPrivate(t, err)
 		if errors.Is(err, agenda.ErrRefused) != test.refused || !strings.Contains(err.Error(), test.reason) {
 			t.Errorf("status %d %s = %v, want refused %v", test.status, test.reason, err, test.refused)
@@ -296,7 +296,7 @@ func TestFailuresAreNamedWithoutPrivateData(t *testing.T) {
 	// A reason is a word, not a text that could hold anything.
 	s, client := start(t)
 	s.status, s.reason = http.StatusForbidden, "private-id@group.calendar.google.com"
-	assertPrivate(t, client.Put(context.Background(), event(4)))
+	assertPrivate(t, client.Put(context.Background(), glassOn(4)))
 }
 
 func TestARefusedLoginIsNamed(t *testing.T) {

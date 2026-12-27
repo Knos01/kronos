@@ -31,6 +31,7 @@ import (
 	"github.com/Knos01/kronos/backend/internal/check"
 	"github.com/Knos01/kronos/backend/internal/config"
 	"github.com/Knos01/kronos/backend/internal/domain"
+	"github.com/Knos01/kronos/backend/internal/googlecalendar"
 	"github.com/Knos01/kronos/backend/internal/health"
 	"github.com/Knos01/kronos/backend/internal/mqtt"
 	"github.com/Knos01/kronos/backend/internal/notify"
@@ -137,6 +138,17 @@ func newServices(settings config.Config) (services, error) {
 	if settings.TelegramToken != "" {
 		bot := telegram.NewBot(settings.TelegramToken, settings.TelegramChatID)
 		configured.sender, configured.listener = bot, bot
+	}
+	if settings.GoogleKeyFile != "" {
+		key, err := os.ReadFile(settings.GoogleKeyFile)
+		if err != nil {
+			return services{}, fmt.Errorf("read KRONOS_GOOGLE_KEY_FILE: %w", err)
+		}
+		client, err := googlecalendar.NewClient(key, settings.GoogleCalendarID, time.Now)
+		if err != nil {
+			return services{}, err
+		}
+		configured.shared = client
 	}
 	return configured, nil
 }

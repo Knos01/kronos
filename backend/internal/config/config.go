@@ -46,7 +46,8 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		TelegramToken:  getenv("KRONOS_TELEGRAM_TOKEN"),
 		TelegramChatID: getenv("KRONOS_TELEGRAM_CHAT_ID"),
 
-		// Stubbed until the client exists.
+		GoogleCalendarID: getenv("KRONOS_GOOGLE_CALENDAR_ID"),
+		GoogleKeyFile:    getenv("KRONOS_GOOGLE_KEY_FILE"),
 
 		HealthAddress: getenv("KRONOS_HEALTH_ADDRESS"),
 	}
