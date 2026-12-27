@@ -8,7 +8,8 @@ All Step 0 exit decisions are resolved (2026-11-11).
 All Step 1 start decisions are resolved (2026-11-15). OD-029 and OD-031 to
 OD-035 were resolved on 2026-12-22, and OD-012, OD-030 and OD-036 on 2026-12-26. **Due next:** at increment 1.7 start,
 whether the home server exists (on 2026-12-27 it does not, and the stack stays
-on the owner's computer: AD-012), and OD-015 at Step 1 exit.
+on the owner's computer: AD-012; AD-011 and the AD-010 details are due only if
+the Oracle stopgap is used), and OD-015 at Step 1 exit.
 OD-021 was resolved on 2026-11-14 (home server, Oracle as a stopgap: AD-012).
 
 | ID | Question | Status | Proposal / current knowledge | Owner | Decide by | Resolution / links |

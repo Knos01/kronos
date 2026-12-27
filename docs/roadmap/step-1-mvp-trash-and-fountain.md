@@ -134,7 +134,7 @@ weeks. Whether that counts for exit criterion 7 is decided with OD-015.
 
 ## Non-goals
 
-No PWA or REST API (Step 6). No more tasks (Step 2). No enclosure (Step 3).
+No PWA or REST API (Step 6). No more tasks (Step 2), except the three cat tasks in Telegram (owner, 2026-12-27). No enclosure (Step 3).
 No sensors (Steps 4, 5, 7, 8). No offline queue on the panel. No undo beyond the long press.
 No calendar import. No HA. No code merged without an agent review, and one-way doors only by the owner or with the owner's explicit permission (AD-018).
 
