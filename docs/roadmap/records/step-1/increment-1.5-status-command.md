@@ -48,4 +48,10 @@ Covered: the first and last minute of the 7 days; several days in order; a
 calendar that ends within them, has ended, or is missing; a failed read. The bot
 now answers a list of commands instead of one; its earlier tests still pass.
 
+After the agent review: days before a new calendar starts and a missing calendar
+are now named, instead of looking like days without a collection; RED (commit
+"test: expect days without a calendar to be named…"): 2 tests in `notify` fail.
+A new test of all seven weekday names passed at once. GREEN: `ok` for all ten
+packages.
+
 **Not verified:** the command with the real bot (owner check).

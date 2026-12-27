@@ -37,6 +37,10 @@ func (r *CollectionReport) Message(ctx context.Context) Message {
 		r.logger.Error("collection_report_failed", "error", err)
 		return Message{Text: answerFailed}
 	}
+	validUntil, ok := r.calendar.ValidUntil()
+	if !ok {
+		return Message{Text: "Nessun calendario della raccolta caricato."}
+	}
 	now := r.now()
 	today := domain.DateAt(now, r.household)
 
@@ -60,7 +64,11 @@ func (r *CollectionReport) Message(ctx context.Context) Message {
 	if len(paragraphs) == 1 {
 		paragraphs[0] = fmt.Sprintf("Nessuna raccolta nei prossimi %d giorni.", collectionDays)
 	}
-	if validUntil, ok := r.calendar.ValidUntil(); ok && today.DaysUntil(validUntil) < collectionDays-1 {
+	if validFrom, ok := r.calendar.ValidFrom(); ok && today.DaysUntil(validFrom) > 0 {
+		paragraphs = append(paragraphs, fmt.Sprintf("Il calendario della raccolta comincia il %02d/%02d/%d: i giorni prima non sono coperti.",
+			validFrom.Day, validFrom.Month, validFrom.Year))
+	}
+	if today.DaysUntil(validUntil) < collectionDays-1 {
 		paragraphs = append(paragraphs, renewalWarning(validUntil, today))
 	}
 	return Message{Text: strings.Join(paragraphs, "\n\n")}

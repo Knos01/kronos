@@ -181,6 +181,19 @@ func (c Calendar) ValidUntil() (Date, bool) {
 	return earliest, found
 }
 
+// ValidFrom returns the first valid day of the calendar: the latest one, if
+// its schedules differ. It returns false for a calendar without schedules.
+func (c Calendar) ValidFrom() (Date, bool) {
+	var latest Date
+	found := false
+	for _, schedule := range c {
+		if !found || latest.before(schedule.ValidFrom) {
+			latest, found = schedule.ValidFrom, true
+		}
+	}
+	return latest, found
+}
+
 // ClockTime is a wall-clock time of day.
 type ClockTime struct{ Hour, Minute int }
 
