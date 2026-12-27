@@ -55,3 +55,10 @@ A new test of all seven weekday names passed at once. GREEN: `ok` for all ten
 packages.
 
 **Not verified:** the command with the real bot (owner check).
+
+## 2026-12-27: both commands in the local stack
+
+The agent updated the stack on the owner's PC to `282e118` with the
+[runbook](../../../operations/local-stack.md#everyday-commands), after a backup:
+`healthy`, `backend_ready` with 12 tasks, the same number of completions as
+before. **Not verified:** the commands in the real group (owner check).
