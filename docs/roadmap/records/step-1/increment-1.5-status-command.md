@@ -1,6 +1,6 @@
 # Increment 1.5: commands in the Telegram group
 
-- Scope: [Step 1](../../step-1-mvp-trash-and-fountain.md), increment 1.5; FR-062 and FR-063 in the [product specification](../../../product/project-specification.md)
+- Scope: [Step 1](../../step-1-mvp-trash-and-fountain.md), increment 1.5; FR-062 to FR-064 in the [product specification](../../../product/project-specification.md)
 
 ## 2026-12-27: Windows PC (owner's machine), run by the agent
 
@@ -62,3 +62,23 @@ The agent updated the stack on the owner's PC to `282e118` with the
 [runbook](../../../operations/local-stack.md#everyday-commands), after a backup:
 `healthy`, `backend_ready` with 12 tasks, the same number of completions as
 before. **Not verified:** the commands in the real group (owner check).
+
+## 2026-12-27: the list of commands, and collections by evening
+
+**Change verified:** `/aiuto` and Telegram's own menu list the commands, and
+`/raccolta` lists the evenings on which to bring out instead of the collection
+days, on branch `feat/step-1-help-and-evening`. Cause: the owner could not know
+the commands, and "Martedì: Portare fuori il vetro" read as bringing it out on
+Tuesday. **Environment and boundary:** as above.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1` on `./internal/notify`, `./internal/telegram` and `./cmd/kronos` with stubs (commit "test: expect a list of the commands and the collections by evening") | `FAIL`: 6 tests in `notify`, 2 in `telegram` and the end-to-end chat test |
+| GREEN | `go test -count=1` on all ten packages, in three groups at the same time | `ok` for all ten |
+| Format and vet | `gofmt -l .`, `go vet ./...` | no output |
+
+Covered: midnight on both sides of the evening; a collection of today, forgotten;
+the menu only for the household's chat; polling and commands when Telegram
+refuses the menu.
+
+**Not verified:** the menu and the commands in the real group (owner check).

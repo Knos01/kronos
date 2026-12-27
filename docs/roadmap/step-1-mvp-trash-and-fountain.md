@@ -96,8 +96,8 @@ health check (OD-030) and a daily backup (OD-012); the 1.7 deploy and the two
 weeks of 1.8 do not start with it.
 
 **Order change, 2026-12-27 (owner direction):** still without the panel, some
-additions come before the two weeks of C-002: the `/stato` and `/raccolta`
-commands (FR-062, FR-063) and the Telegram part of the three cat tasks of [Step 2](step-2-more-cat-tasks.md),
+additions come before the two weeks of C-002: the `/stato`, `/raccolta` and
+`/aiuto` commands (FR-062 to FR-064) and the Telegram part of the three cat tasks of [Step 2](step-2-more-cat-tasks.md),
 which are data only. The household uses the stack on the owner's PC for two
 weeks. Whether that counts for exit criterion 7 is decided with OD-015.
 
@@ -192,7 +192,7 @@ Records so far (no exit criterion assessed yet):
   stack with the real settings, bot and group (2026-12-26), also after the
   computer was switched off (2026-12-27).
 - [Increment 1.5 commands](records/step-1/increment-1.5-status-command.md):
-  `/stato` and `/raccolta` in the Telegram group (2026-12-27).
+  `/stato`, `/raccolta` and `/aiuto` in the Telegram group (2026-12-27).
 - [Increment 1.7 health check](records/step-1/increment-1.7-health-check.md):
   the container health check, on the local stack only.
 - [Increment 1.7 backup](records/step-1/increment-1.7-backup.md): the daily
