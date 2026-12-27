@@ -181,7 +181,8 @@ Records so far (no exit criterion assessed yet):
   with the owner's check with the real bot.
 - [Increment 1.5 done buttons](records/step-1/increment-1.5-done-buttons.md):
   the "Fatto" buttons under the Telegram messages (2026-12-25), and the local
-  stack with the real settings, bot and group (2026-12-26).
+  stack with the real settings, bot and group (2026-12-26), also after the
+  computer was switched off (2026-12-27).
 - [Increment 1.7 health check](records/step-1/increment-1.7-health-check.md):
   the container health check, on the local stack only.
 - [Increment 1.7 backup](records/step-1/increment-1.7-backup.md): the daily
