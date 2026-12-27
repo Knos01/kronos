@@ -117,7 +117,7 @@ func TestEventsAreWrittenListedAndDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := strings.Join([]string{
-		"BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Kronos//Kronos//EN", "BEGIN:VEVENT", "UID:" + event.Name(),
+		"BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Kronos//Kronos//EN", "BEGIN:VEVENT", "UID:" + event.Name() + "-1798876800",
 		"DTSTAMP:20270102T080000Z", "DTSTART:20270104T180000Z", "DTEND:20270104T183000Z",
 		`SUMMARY:Portare fuori: vetro\, carta\; e\\o plastica\nsubito`, "TRANSP:TRANSPARENT",
 		"BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Kronos", "TRIGGER:PT0S", "END:VALARM", "END:VEVENT", "END:VCALENDAR", "",
@@ -138,9 +138,25 @@ func TestEventsAreWrittenListedAndDeleted(t *testing.T) {
 	if len(s.events) != 1 {
 		t.Errorf("events = %v, want only the dentist", s.events)
 	}
-	// The calendar is looked up once.
-	if found := strings.Count(strings.Join(s.requests, "\n"), "PROPFIND / "); found != 1 {
-		t.Errorf("lookups = %d, want 1", found)
+	// The calendar is looked up at the first use and again for a new listing.
+	if found := strings.Count(strings.Join(s.requests, "\n"), "PROPFIND / "); found != 2 {
+		t.Errorf("lookups = %d, want 2", found)
+	}
+}
+
+// A name must never lead to the calendar itself or to something outside it.
+func TestANameStaysInsideTheCalendar(t *testing.T) {
+	s, client := start(t, "Casa")
+	for _, name := range []string{"kronos-100%", "..", "../work/x", "", "a/b", "a?b"} {
+		if err := client.Delete(context.Background(), name); err != nil {
+			t.Errorf("Delete(%q) = %v", name, err)
+		}
+	}
+	for _, request := range s.requests {
+		if target, isDelete := strings.CutPrefix(request, "DELETE "); isDelete &&
+			(!strings.HasPrefix(target, "/1/calendars/casa/") || !strings.HasSuffix(strings.TrimSpace(target), ".ics")) {
+			t.Errorf("deleted %q", target)
+		}
 	}
 }
 
@@ -171,25 +187,27 @@ func TestTheCalendarMustExistOnce(t *testing.T) {
 }
 
 func TestARefusedLoginIsRecognised(t *testing.T) {
-	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
-		s, client := start(t, "Casa")
-		s.status = status
-		_, err := client.Names(context.Background())
-		assertPrivate(t, err)
-		if !errors.Is(err, agenda.ErrLogin) {
-			t.Errorf("status %d = %v, want ErrLogin", status, err)
-		}
+	s, client := start(t, "Casa")
+	s.status = http.StatusUnauthorized
+	_, err := client.Names(context.Background())
+	assertPrivate(t, err)
+	if !errors.Is(err, agenda.ErrLogin) || errors.Is(err, agenda.ErrRefused) {
+		t.Errorf("err = %v, want ErrLogin", err)
 	}
 }
 
 func TestOtherFailuresAreNotALoginProblem(t *testing.T) {
-	for _, status := range []int{http.StatusFound, http.StatusInternalServerError, http.StatusOK} {
+	// CalDAV answers 403 also when it does not accept one event.
+	for status, refused := range map[int]bool{
+		http.StatusForbidden: true, http.StatusPreconditionFailed: true, http.StatusTooManyRequests: false,
+		http.StatusFound: false, http.StatusInternalServerError: false, http.StatusOK: false,
+	} {
 		s, client := start(t, "Casa")
 		s.status = status
 		_, err := client.Names(context.Background())
 		assertPrivate(t, err)
-		if errors.Is(err, agenda.ErrLogin) {
-			t.Errorf("status %d = %v", status, err)
+		if errors.Is(err, agenda.ErrLogin) || errors.Is(err, agenda.ErrRefused) != refused {
+			t.Errorf("status %d = %v, want refused %v", status, err, refused)
 		}
 	}
 }

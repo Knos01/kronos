@@ -109,6 +109,8 @@ type shared struct {
 	reads  int
 	writes int
 	fail   error
+	// refusePut makes the service refuse every new event.
+	refusePut bool
 }
 
 func newShared(names ...string) *shared {
@@ -123,6 +125,9 @@ func (s *shared) Names(context.Context) ([]string, error) {
 func (s *shared) Put(_ context.Context, event Event) error {
 	if s.fail != nil {
 		return s.fail
+	}
+	if s.refusePut {
+		return ErrRefused
 	}
 	s.writes++
 	s.names = append(s.names, event.Name())
@@ -194,7 +199,7 @@ func TestSyncMovesTheEventOfACompletedTask(t *testing.T) {
 	}
 }
 
-// The other person's phone can announce every change, so nothing is written
+// A phone can announce every change of a shared calendar, so nothing is written
 // again without a reason.
 func TestSyncWritesNothingWhenNothingChanged(t *testing.T) {
 	f := newFixture(t, newShared())
@@ -208,7 +213,7 @@ func TestSyncWritesNothingWhenNothingChanged(t *testing.T) {
 }
 
 func TestSyncDeletesOutdatedEventsAfterARestart(t *testing.T) {
-	newFixture(t, newShared("kronos-removed-task-1-0")).sync(t, eventName(t, "2027-01-04 10:30"))
+	newFixture(t, newShared("kronos-removed-task-1-0000abcd")).sync(t, eventName(t, "2027-01-04 10:30"))
 }
 
 func TestARenamedTaskGetsANewEvent(t *testing.T) {
@@ -241,6 +246,83 @@ func TestSyncReadsTheCalendarAgainAfterAFailure(t *testing.T) {
 	f.sync(t, eventName(t, "2027-01-05 09:00"))
 	if f.shared.reads != 2 {
 		t.Errorf("reads = %d, want 2", f.shared.reads)
+	}
+}
+
+// Only names exactly as Kronos writes them are its own.
+func TestSyncLeavesSimilarNamesAlone(t *testing.T) {
+	names := []string{"kronos-100%", "kronos-party", "kronos-litter-1-0000abcd2", "my-kronos-litter-1-0000abcd", "kronos-../casa-1-0000abcd"}
+	f := newFixture(t, newShared(names...))
+	if err := f.syncer.Sync(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range names {
+		if !slices.Contains(f.shared.names, name) {
+			t.Errorf("%q was deleted", name)
+		}
+	}
+}
+
+// At midnight the event of an overdue task would move and a past collection
+// would go, and a phone can announce that.
+func TestSyncMovesNothingByItselfAtNight(t *testing.T) {
+	f := newFixture(t, newShared())
+	task, calendar := glass(t)
+	f.store.tasks = append(f.store.tasks, task)
+	f.syncer.calendar = calendar
+	f.now = at(t, "2027-01-05 21:59") // glass passes today, and litter is overdue
+	if err := f.syncer.Sync(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	evening := f.shared.writes
+	for _, when := range []string{"2027-01-05 22:00", "2027-01-06 00:00", "2027-01-06 07:59"} {
+		f.now = at(t, when)
+		if err := f.syncer.Sync(context.Background()); err != nil || f.shared.writes != evening {
+			t.Errorf("at %s: %d writes, %v", when, f.shared.writes-evening, err)
+		}
+	}
+	// A completion counts at once, also at night.
+	f.store.latest["litter"] = done(t, "litter", "2027-01-06 07:50")
+	if err := f.syncer.Sync(context.Background()); err != nil || f.shared.writes != evening+2 {
+		t.Errorf("after a completion: %d writes, %v, want 2", f.shared.writes-evening, err)
+	}
+	f.now = at(t, "2027-01-06 08:00")
+	if err := f.syncer.Sync(context.Background()); err != nil || f.shared.writes == evening+2 {
+		t.Errorf("in the morning: no write, %v", err)
+	}
+}
+
+func TestSyncBringsAnEventBackAfterAnUndo(t *testing.T) {
+	f := newFixture(t, newShared())
+	f.sync(t, eventName(t, "2027-01-04 10:30"))
+	previous := f.store.latest["litter"]
+	f.store.latest["litter"] = done(t, "litter", "2027-01-02 09:00")
+	f.sync(t, eventName(t, "2027-01-05 09:00"))
+	f.store.latest["litter"] = previous
+	f.sync(t, eventName(t, "2027-01-04 10:30"))
+}
+
+// One event that the service never accepts must not keep outdated ones alive.
+func TestSyncGoesOnAfterARefusedEvent(t *testing.T) {
+	f := newFixture(t, newShared("kronos-removed-task-1-0000abcd"))
+	f.shared.refusePut = true
+	if err := f.syncer.Sync(context.Background()); !errors.Is(err, ErrRefused) {
+		t.Errorf("err = %v, want ErrRefused", err)
+	}
+	if !slices.Equal(f.shared.names, []string{"dentist"}) {
+		t.Errorf("events = %q, want the outdated one deleted", f.shared.names)
+	}
+}
+
+func TestTheWaitDoublesUpToAnHourAndThenStartsAgain(t *testing.T) {
+	wait := time.Minute
+	for _, want := range []time.Duration{2, 4, 8, 16, 32, 60, 60} {
+		if wait = nextWait(wait, time.Minute, errors.New("unreachable")); wait != want*time.Minute {
+			t.Errorf("wait = %s, want %d min", wait, want)
+		}
+	}
+	if wait = nextWait(wait, time.Minute, nil); wait != time.Minute {
+		t.Errorf("wait after a success = %s, want 1 min", wait)
 	}
 }
 

@@ -106,6 +106,18 @@ func (p NotificationPolicy) RemindsAt(due, now time.Time) time.Time {
 	return first
 }
 
+// BeforeQuiet returns now or, during the quiet hours, when they began.
+func (p NotificationPolicy) BeforeQuiet(now time.Time) time.Time {
+	if !p.Quiet(now) {
+		return now
+	}
+	today := DateAt(now, p.Location)
+	if began := today.at(p.QuietFrom, p.Location); !began.After(now) {
+		return began
+	}
+	return today.addDays(-1).at(p.QuietFrom, p.Location)
+}
+
 // Quiet reports whether now falls in the quiet hours, which may run past
 // midnight.
 func (p NotificationPolicy) Quiet(now time.Time) bool {

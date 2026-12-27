@@ -616,8 +616,6 @@ func (s *slowSender) Send(ctx context.Context, _ notify.Message) error {
 	return ctx.Err()
 }
 
-// run must not close the database while a message is still being handled, or
-// a message sent at that moment could not be marked delivered.
 // sharedCalendar records the events that would go to iCloud.
 type sharedCalendar struct {
 	mu     sync.Mutex
@@ -671,6 +669,8 @@ func TestNewServicesHasASharedCalendarOnlyWithItsSettings(t *testing.T) {
 	}
 }
 
+// run must not close the database while a message is still being handled, or
+// a message sent at that moment could not be marked delivered.
 func TestRunWaitsForTheNotifierAtShutdown(t *testing.T) {
 	// Later than the clock of the restart test, so its messages never
 	// include this task.

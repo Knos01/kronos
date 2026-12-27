@@ -6,7 +6,7 @@ package agenda
 import (
 	"fmt"
 	"hash/crc32"
-	"strings"
+	"regexp"
 	"time"
 
 	"github.com/Knos01/kronos/backend/internal/domain"
@@ -34,7 +34,10 @@ func (e Event) Name() string {
 	return fmt.Sprintf("%s%s-%d-%08x", namePrefix, e.TaskID, e.Start.Unix(), crc32.ChecksumIEEE([]byte(e.Title)))
 }
 
-func isOurs(name string) bool { return strings.HasPrefix(name, namePrefix) }
+// ourName is exactly what Name writes, so a similar name is left alone.
+var ourName = regexp.MustCompile(`^` + namePrefix + `[a-z0-9-]+-[0-9]+-[0-9a-f]{8}$`)
+
+func isOurs(name string) bool { return ourName.MatchString(name) }
 
 // eventsFor returns the events that task needs at now.
 func eventsFor(task domain.Task, calendar domain.Calendar, policy domain.NotificationPolicy, latest *domain.Completion, now time.Time) []Event {

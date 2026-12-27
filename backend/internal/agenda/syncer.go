@@ -13,6 +13,10 @@ import (
 // ErrLogin means that the calendar service refused the account or password.
 var ErrLogin = errors.New("the calendar service refused the login")
 
+// ErrRefused means that the service refused one request, such as an event that
+// it does not accept, and that others can still succeed.
+var ErrRefused = errors.New("the calendar service refused the request")
+
 // readTimeout bounds the database reads of one sync.
 const readTimeout = 10 * time.Second
 
@@ -67,17 +71,23 @@ func (s *Syncer) Run(ctx context.Context, every time.Duration) {
 			s.logger.Error("shared_calendar_stopped", "error", err)
 			return
 		case err != nil:
-			wait = min(2*wait, maxWait*every)
 			s.logger.Warn("shared_calendar_failed", "error", err)
-		default:
-			wait = every
 		}
+		wait = nextWait(wait, every, err)
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(wait):
 		}
 	}
+}
+
+// nextWait doubles the wait after a failure, up to maxWait intervals.
+func nextWait(wait, every time.Duration, err error) time.Duration {
+	if err == nil {
+		return every
+	}
+	return min(2*wait, maxWait*every)
 }
 
 // Sync brings the shared calendar up to date once.
@@ -101,7 +111,9 @@ func (s *Syncer) wanted(ctx context.Context) (map[string]Event, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read the tasks: %w", err)
 	}
-	now := s.now()
+	// At night the clock stands still: an event moves only for a completion,
+	// not because a new day began, since a phone can announce the change.
+	now := s.policy.BeforeQuiet(s.now())
 	wanted := map[string]Event{}
 	for _, task := range tasks {
 		latest, err := s.tasks.LatestCompletion(ctx, task.ID)
@@ -116,7 +128,8 @@ func (s *Syncer) wanted(ctx context.Context) (map[string]Event, error) {
 }
 
 // apply writes the missing events before it deletes the outdated ones, so a
-// failure in between never leaves a task without an event.
+// failure in between never leaves a task without an event. It goes on after a
+// refused request, and returns that error at the end.
 func (s *Syncer) apply(ctx context.Context, wanted map[string]Event) error {
 	if s.written == nil {
 		names, err := s.shared.Names(ctx)
@@ -130,12 +143,16 @@ func (s *Syncer) apply(ctx context.Context, wanted map[string]Event) error {
 			}
 		}
 	}
+	var refused error
 	added, deleted := 0, 0
 	for name, event := range wanted {
 		if s.written[name] {
 			continue
 		}
-		if err := s.shared.Put(ctx, event); err != nil {
+		if err := s.shared.Put(ctx, event); errors.Is(err, ErrRefused) {
+			refused = err
+			continue
+		} else if err != nil {
 			return err
 		}
 		s.written[name] = true
@@ -145,7 +162,10 @@ func (s *Syncer) apply(ctx context.Context, wanted map[string]Event) error {
 		if _, ok := wanted[name]; ok {
 			continue
 		}
-		if err := s.shared.Delete(ctx, name); err != nil {
+		if err := s.shared.Delete(ctx, name); errors.Is(err, ErrRefused) {
+			refused = err
+			continue
+		} else if err != nil {
 			return err
 		}
 		delete(s.written, name)
@@ -154,5 +174,5 @@ func (s *Syncer) apply(ctx context.Context, wanted map[string]Event) error {
 	if added+deleted > 0 {
 		s.logger.Info("shared_calendar_updated", "added", added, "deleted", deleted)
 	}
-	return nil
+	return refused
 }

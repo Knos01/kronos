@@ -1,6 +1,7 @@
 package icloud
 
 import (
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -27,7 +28,8 @@ func eventText(event agenda.Event, now time.Time) string {
 		"VERSION:2.0",
 		"PRODID:-//Kronos//Kronos//EN",
 		"BEGIN:VEVENT",
-		"UID:" + event.Name(),
+		// New each time: iCloud can refuse a UID that it has seen before.
+		"UID:" + event.Name() + "-" + strconv.FormatInt(now.Unix(), 10),
 		"DTSTAMP:" + now.UTC().Format(utcTime),
 		"DTSTART:" + event.Start.UTC().Format(utcTime),
 		"DTEND:" + event.Start.Add(eventLength).UTC().Format(utcTime),

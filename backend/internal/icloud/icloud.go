@@ -44,6 +44,7 @@ func NewClient(username, password, name string, now func() time.Time) *Client {
 
 // Names returns the names of the events in the calendar.
 func (c *Client) Names(ctx context.Context) ([]string, error) {
+	c.calendar = nil // it can have been made again since the last listing
 	calendar, err := c.find(ctx)
 	if err != nil {
 		return nil, err
@@ -71,7 +72,7 @@ func (c *Client) Put(ctx context.Context, event agenda.Event) error {
 	if err != nil {
 		return err
 	}
-	_, err = c.do(ctx, http.MethodPut, calendar.JoinPath(event.Name()+extension),
+	_, err = c.do(ctx, http.MethodPut, eventURL(calendar, event.Name()),
 		http.Header{"Content-Type": {"text/calendar; charset=utf-8"}}, eventText(event, c.now()),
 		http.StatusCreated, http.StatusNoContent, http.StatusOK)
 	return err
@@ -83,9 +84,15 @@ func (c *Client) Delete(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	_, err = c.do(ctx, http.MethodDelete, calendar.JoinPath(name+extension), nil, "",
+	_, err = c.do(ctx, http.MethodDelete, eventURL(calendar, name), nil, "",
 		http.StatusNoContent, http.StatusOK, http.StatusNotFound)
 	return err
+}
+
+// eventURL is the address of the event called name. The name is escaped, so it
+// can never lead to the calendar itself or outside it.
+func eventURL(calendar *url.URL, name string) *url.URL {
+	return calendar.JoinPath(url.PathEscape(name + extension))
 }
 
 // find looks the calendar up by its name, the first time: from the service to
@@ -215,11 +222,14 @@ func (c *Client) do(ctx context.Context, method string, target *url.URL, header 
 		return nil, fmt.Errorf("iCloud %s: %w", method, err)
 	}
 	defer response.Body.Close()
-	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
-		return nil, fmt.Errorf("iCloud %s: status %d: %w", method, response.StatusCode, agenda.ErrLogin)
-	}
-	if !slices.Contains(wanted, response.StatusCode) {
-		return nil, fmt.Errorf("iCloud %s: status %d", method, response.StatusCode)
+	switch status := response.StatusCode; {
+	case slices.Contains(wanted, status):
+	case status == http.StatusUnauthorized:
+		return nil, fmt.Errorf("iCloud %s: status %d: %w", method, status, agenda.ErrLogin)
+	case status >= 400 && status < 500 && status != http.StatusTooManyRequests:
+		return nil, fmt.Errorf("iCloud %s: status %d: %w", method, status, agenda.ErrRefused)
+	default:
+		return nil, fmt.Errorf("iCloud %s: status %d", method, status)
 	}
 	answer, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer))
 	if err != nil {
