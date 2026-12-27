@@ -521,7 +521,11 @@ func (c *chat) Listen(ctx context.Context, press func(ctx context.Context, data 
 		case data := <-c.pressed:
 			c.answers <- press(ctx, data)
 		case command := <-c.asked:
-			c.replies <- commands[command](ctx)
+			if found, ok := commands.Find(command); ok {
+				c.replies <- found.Answer(ctx)
+			} else {
+				c.replies <- notify.Message{Text: "unknown command"}
+			}
 		}
 	}
 }
@@ -769,6 +773,11 @@ tasks:
 	household.asked <- "/raccolta"
 	if collections := <-household.replies; collections.Text != "Nessun calendario della raccolta caricato." {
 		t.Errorf("collections = %q", collections.Text)
+	}
+	// FR-064: the commands themselves.
+	household.asked <- "/aiuto"
+	if help := <-household.replies; !strings.Contains(help.Text, "/stato - ") || !strings.Contains(help.Text, "/raccolta - ") {
+		t.Errorf("help = %q, want both commands", help.Text)
 	}
 	cancel()
 	if err := <-stopped; err != nil {

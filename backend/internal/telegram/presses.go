@@ -108,8 +108,8 @@ func (b *Bot) handle(ctx context.Context, update update, press func(ctx context.
 		return
 	}
 	name := commandName(update.Message.Text)
-	if answer, ok := commands[name]; ok {
-		b.handleCommand(ctx, update, name, answer, logger)
+	if command, ok := commands.Find(name); ok {
+		b.handleCommand(ctx, update, command, logger)
 	}
 }
 
@@ -129,23 +129,23 @@ func (b *Bot) isHousehold(chat chat) bool {
 	return strconv.FormatInt(chat.ID, 10) == b.chatID
 }
 
-func (b *Bot) handleCommand(ctx context.Context, update update, name string, answer func(ctx context.Context) notify.Message, logger *slog.Logger) {
+func (b *Bot) handleCommand(ctx context.Context, update update, command notify.Command, logger *slog.Logger) {
 	if !b.isHousehold(update.Message.Chat) {
 		logger.Warn("telegram_command_rejected", "reason", "other_chat")
 		return
 	}
 	readCtx, cancelRead := context.WithTimeout(ctx, pressTimeout)
 	defer cancelRead()
-	message := answer(readCtx)
+	message := command.Answer(readCtx)
 
 	sendCtx, cancelSend := context.WithTimeout(ctx, pressTimeout)
 	defer cancelSend()
 	if err := b.Send(sendCtx, message); err != nil {
 		// Not tried again: whoever asked can ask again.
-		logger.Warn("telegram_command_failed", "command", name, "error", err)
+		logger.Warn("telegram_command_failed", "command", command.Name, "error", err)
 		return
 	}
-	logger.Info("telegram_command_answered", "command", name)
+	logger.Info("telegram_command_answered", "command", command.Name)
 }
 
 func (b *Bot) handlePress(ctx context.Context, update update, press func(ctx context.Context, data string) string, logger *slog.Logger) {

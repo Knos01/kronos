@@ -27,6 +27,8 @@ type pressAPI struct {
 	answers  []string // callback ID and text of each answer
 	sent     []string // chat, text and buttons of each message sent
 	failSend bool
+	menus    []string // scope and commands of each menu
+	failMenu bool
 }
 
 func (a *pressAPI) serve(w http.ResponseWriter, r *http.Request) {
@@ -57,6 +59,13 @@ func (a *pressAPI) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		a.sent = append(a.sent, r.FormValue("chat_id")+" "+r.FormValue("text")+" "+r.FormValue("reply_markup"))
 		io.WriteString(w, `{"ok":true,"result":{}}`)
+	case "/setMyCommands":
+		if a.failMenu {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		a.menus = append(a.menus, r.FormValue("scope")+" "+r.FormValue("commands"))
+		io.WriteString(w, `{"ok":true,"result":true}`)
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}
@@ -64,10 +73,12 @@ func (a *pressAPI) serve(w http.ResponseWriter, r *http.Request) {
 
 var statusAnswer = notify.Message{Text: "the status", Buttons: []notify.Button{{Label: "Done", Data: "done:a:1"}}}
 
-// testCommands answers /stato with buttons and /raccolta without.
+// testCommands answers /stato with buttons and /raccolta without. /hidden has
+// no description, so it is not listed.
 var testCommands = notify.Commands{
-	"/stato":    func(context.Context) notify.Message { return statusAnswer },
-	"/raccolta": func(context.Context) notify.Message { return notify.Message{Text: "the collections"} },
+	{Name: "/stato", Description: "every \"task\"", Answer: func(context.Context) notify.Message { return statusAnswer }},
+	{Name: "/raccolta", Description: "the bins", Answer: func(context.Context) notify.Message { return notify.Message{Text: "the collections"} }},
+	{Name: "/hidden", Answer: func(context.Context) notify.Message { return notify.Message{Text: "found"} }},
 }
 
 func textUpdate(id int, chat, text string) string {
@@ -299,14 +310,37 @@ func TestACommandHasATimeLimit(t *testing.T) {
 	if err := json.Unmarshal([]byte(textUpdate(1, testChat, "/stato")), &command); err != nil {
 		t.Fatal(err)
 	}
-	bot.handle(ctx, command, nil, notify.Commands{"/stato": func(readCtx context.Context) notify.Message {
+	bot.handle(ctx, command, nil, notify.Commands{{Name: "/stato", Answer: func(readCtx context.Context) notify.Message {
 		<-readCtx.Done()
 		bounded = ctx.Err() == nil
 		return statusAnswer
-	}}, slog.New(slog.DiscardHandler))
+	}}}, slog.New(slog.DiscardHandler))
 	if !bounded || ctx.Err() != nil {
 		t.Errorf("read bounded = %v, send bounded = %v", bounded, ctx.Err() == nil)
 	}
+}
+
+// Telegram shows the menu when somebody types a slash, only in this chat.
+func TestListenPublishesTheMenuOfCommands(t *testing.T) {
+	api := &pressAPI{updates: []string{textUpdate(1, testChat, "hello")}}
+	_, logs := listen(t, api, 0)
+	want := `{"chat_id":"` + testChat + `","type":"chat"} [{"command":"stato","description":"every \"task\""},{"command":"raccolta","description":"the bins"}]`
+	if !slices.Equal(api.menus, []string{want}) {
+		t.Errorf("menus = %q, want %q", api.menus, want)
+	}
+	if strings.Contains(logs, "failed") {
+		t.Errorf("logs = %s", logs)
+	}
+}
+
+// Without the menu the commands still work.
+func TestListenGoesOnWithoutTheMenu(t *testing.T) {
+	api := &pressAPI{failMenu: true, updates: []string{textUpdate(1, testChat, "/hidden")}}
+	_, logs := listen(t, api, 0)
+	if !slices.Equal(api.sent, []string{testChat + " found "}) || !strings.Contains(logs, `"msg":"telegram_menu_failed"`) {
+		t.Errorf("sent = %q, logs = %s", api.sent, logs)
+	}
+	assertNoSecrets(t, fmt.Errorf("%s", logs))
 }
 
 func TestListenGoesOnWhenAnAnswerToACommandIsNotSent(t *testing.T) {

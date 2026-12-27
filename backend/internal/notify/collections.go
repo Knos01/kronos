@@ -77,6 +77,8 @@ func (r *CollectionReport) Message(ctx context.Context) Message {
 // weekdayNames are indexed by time.Weekday. Go writes them only in English.
 var weekdayNames = [...]string{"Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"}
 
+func eveningHeading(_, _, _ domain.Date) string { return "" }
+
 // dayHeading writes a day as the household reads it, such as "Giovedì 07/01".
 func dayHeading(date domain.Date) string {
 	return fmt.Sprintf("%s %02d/%02d", weekdayNames[date.Weekday()], date.Day, date.Month)

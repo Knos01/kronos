@@ -219,9 +219,17 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config, servi
 			return buttons.Press(ctx, data)
 		}
 		commands := notify.Commands{
-			"/stato":    notify.NewStatusReport(db, calendar, services.now, household, logger).Message,
-			"/raccolta": notify.NewCollectionReport(db, calendar, services.now, household, logger).Message,
-		}
+			{
+				Name:        "/stato",
+				Description: "tutti i compiti: cosa c'è da fare e cosa è a posto",
+				Answer:      notify.NewStatusReport(db, calendar, services.now, household, logger).Message,
+			},
+			{
+				Name:        "/raccolta",
+				Description: "cosa portare fuori, e quale sera",
+				Answer:      notify.NewCollectionReport(db, calendar, services.now, household, logger).Message,
+			},
+		}.WithHelp()
 		loops.Go(func() { services.listener.Listen(ctx, press, commands, logger) })
 	}
 
