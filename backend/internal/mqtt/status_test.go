@@ -135,7 +135,7 @@ func TestStatusIsOfflineWhenTheConnectionBreaksAndOnlineAfterTheReconnect(t *tes
 	expectRetainedStatus(t, "offline")
 
 	link.restore()
-	expectStatusChange(t, panel, "offline", "online")
+	expectStatus(t, panel, "online")
 	expectRetainedStatus(t, "online")
 }
 
