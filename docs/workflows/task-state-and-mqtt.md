@@ -72,7 +72,8 @@ time rules are in [AD-009](../arc42/decisions/AD-009-derived-state-and-time.md).
   except the log event, `done_button_applied`. It does not pass through the
   broker. The button carries the due time of its period and counts only
   while that is still the task's due time; so a second press, or one on an old
-  message, changes nothing, also outside the 60-second window. A press made
+  message, changes nothing, also outside the 60-second window. Within that
+  window after any completion of the task, a press is a duplicate too. A press made
   while the backend is down waits at Telegram for up to a day and gets its
   receive time. Panel and chat events are handled one at a time.
 - **Unknown task ID or malformed topic:** rejected and logged as `done_event_rejected`. Nothing is persisted.

@@ -27,7 +27,7 @@ func NewStatusReport(tasks Tasks, calendar domain.Calendar, now func() time.Time
 }
 
 // statusHeadings are the paragraphs of the report, in order. The empty state
-// is a collection task whose calendar has ended.
+// is a collection task whose calendar has ended or no longer lists it.
 var statusHeadings = []struct {
 	state domain.TaskState
 	title string
@@ -35,7 +35,7 @@ var statusHeadings = []struct {
 	{domain.Overdue, "Da fare"},
 	{domain.DueSoon, "In scadenza"},
 	{domain.UpToDate, "A posto"},
-	{"", "Calendario della raccolta scaduto"},
+	{"", "Senza un calendario valido"},
 }
 
 // taskStatus is one line of the report.
@@ -73,7 +73,7 @@ func (r *StatusReport) Message(ctx context.Context) Message {
 	return Message{Text: strings.Join(paragraphs, "\n\n"), Buttons: buttons}
 }
 
-// read returns the status of every task, by due time.
+// read returns the status of every task by due time, those without one last.
 func (r *StatusReport) read(ctx context.Context) ([]taskStatus, error) {
 	tasks, err := r.tasks.Tasks(ctx)
 	if err != nil {
@@ -90,7 +90,12 @@ func (r *StatusReport) read(ctx context.Context) ([]taskStatus, error) {
 		due, _ := domain.DueTime(task, r.calendar, latest, now)
 		statuses = append(statuses, taskStatus{task: task, state: state, due: due, latest: latest})
 	}
-	slices.SortStableFunc(statuses, func(a, b taskStatus) int { return a.due.Compare(b.due) })
+	slices.SortStableFunc(statuses, func(a, b taskStatus) int {
+		if a.due.IsZero() != b.due.IsZero() {
+			return b.due.Compare(a.due)
+		}
+		return a.due.Compare(b.due)
+	})
 	return statuses, nil
 }
 

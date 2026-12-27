@@ -24,5 +24,11 @@ press on a button used before the due time; the command with the bot's name; no
 answer to other chats and other messages, whose text is never logged; polling
 goes on when the answer is not sent.
 
+After the agent review: a press within 60 seconds of a completion from the panel
+is a duplicate, and a task without a due time comes last; RED (commit "test:
+expect chat duplicates refused…"): 3 tests fail. New tests for the time limits
+of the command and for its buttons passed at once, because the behaviour
+existed. GREEN: `ok` for all ten packages.
+
 **Not verified:** the command with the real bot (owner check,
 [Telegram setup](../../../setup/telegram.md), step 10).

@@ -84,6 +84,7 @@ type Completions interface {
 type ButtonHandler struct {
 	completions Completions
 	calendar    domain.Calendar
+	policy      domain.CompletionPolicy
 	now         func() time.Time
 	household   *time.Location
 	logger      *slog.Logger
@@ -94,7 +95,7 @@ type ButtonHandler struct {
 // household's time zone. onStored is called after each stored completion, so
 // the task's state can be republished; it must not block.
 func NewButtonHandler(completions Completions, calendar domain.Calendar, now func() time.Time, household *time.Location, logger *slog.Logger, onStored func(taskID string)) *ButtonHandler {
-	return &ButtonHandler{completions: completions, calendar: calendar, now: now, household: household, logger: logger, onStored: onStored}
+	return &ButtonHandler{completions: completions, calendar: calendar, policy: domain.NewCompletionPolicy(), now: now, household: household, logger: logger, onStored: onStored}
 }
 
 // Press handles one press and returns the answer to show. Only the first
@@ -119,18 +120,20 @@ func (h *ButtonHandler) Press(ctx context.Context, data string) string {
 		return h.failed(taskID, err)
 	}
 	now := h.now()
+	completion := domain.Completion{TaskID: taskID, CompletedAt: now, Source: domain.SourceTelegram}
+	if h.policy.IsDuplicate(latest, completion) {
+		return h.alreadyDone(task, latest)
+	}
 	current, ok := domain.DueTime(task, h.calendar, latest, now)
 	if !ok || current.Unix() != due {
 		// For a missed collection the completion can be of a later one: the
 		// day shown tells which.
 		if h.covers(task, latest, due) {
-			h.logger.Info("done_button_ignored", "task_id", taskID, "reason", "already_done")
-			return fmt.Sprintf(answerAlreadyDone, dayAndTime(latest.CompletedAt, h.household), task.Name)
+			return h.alreadyDone(task, latest)
 		}
 		h.logger.Info("done_button_ignored", "task_id", taskID, "reason", "outdated")
 		return answerOutdated
 	}
-	completion := domain.Completion{TaskID: taskID, CompletedAt: now, Source: domain.SourceTelegram}
 	if err := h.completions.SaveCompletion(ctx, completion); err != nil {
 		return h.failed(taskID, err)
 	}
@@ -142,7 +145,8 @@ func (h *ButtonHandler) Press(ctx context.Context, data string) string {
 // covers reports whether latest did the task for the period that ends at due,
 // or for a later one: right after it, the task was due later than that, or not
 // any more. The time of the completion is not enough, because a task can be
-// done before it is due.
+// done before it is due. The rule uses today's interval and calendar: after a
+// change of either, an old button can name an earlier completion.
 func (h *ButtonHandler) covers(task domain.Task, latest *domain.Completion, due int64) bool {
 	if latest == nil {
 		return false
@@ -161,6 +165,11 @@ func (h *ButtonHandler) task(ctx context.Context, taskID string) (domain.Task, e
 		return domain.Task{}, domain.ErrUnknownTask
 	}
 	return tasks[index], nil
+}
+
+func (h *ButtonHandler) alreadyDone(task domain.Task, latest *domain.Completion) string {
+	h.logger.Info("done_button_ignored", "task_id", task.ID, "reason", "already_done")
+	return fmt.Sprintf(answerAlreadyDone, dayAndTime(latest.CompletedAt, h.household), task.Name)
 }
 
 func (h *ButtonHandler) failed(taskID string, err error) string {
