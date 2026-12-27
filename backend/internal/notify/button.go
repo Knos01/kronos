@@ -20,6 +20,10 @@ type Button struct {
 	Data  string
 }
 
+// Commands are the answers to the commands of the chat, by command, such as
+// /stato.
+type Commands map[string]func(ctx context.Context) Message
+
 // maxButtonData is Telegram's limit for Button.Data, in bytes. It refuses the
 // whole message if one button is over it.
 const maxButtonData = 64

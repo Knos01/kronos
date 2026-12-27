@@ -501,8 +501,8 @@ type chat struct {
 	buttons  []notify.Button // of the latest message
 	pressed  chan string     // data of the buttons pressed; nil if none ever is
 	answers  chan string
-	asked    chan struct{} // somebody asks for the state of the tasks
-	statuses chan notify.Message
+	asked    chan string // commands written in the chat
+	replies  chan notify.Message
 }
 
 func (c *chat) Send(_ context.Context, message notify.Message) error {
@@ -513,15 +513,15 @@ func (c *chat) Send(_ context.Context, message notify.Message) error {
 	return nil
 }
 
-func (c *chat) Listen(ctx context.Context, press func(ctx context.Context, data string) string, status func(ctx context.Context) notify.Message, _ *slog.Logger) {
+func (c *chat) Listen(ctx context.Context, press func(ctx context.Context, data string) string, commands notify.Commands, _ *slog.Logger) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case data := <-c.pressed:
 			c.answers <- press(ctx, data)
-		case <-c.asked:
-			c.statuses <- status(ctx)
+		case command := <-c.asked:
+			c.replies <- commands[command](ctx)
 		}
 	}
 }
@@ -723,7 +723,7 @@ tasks:
     yellow_threshold: 1h
 `)}
 	household := &chat{pressed: make(chan string), answers: make(chan string, 1),
-		asked: make(chan struct{}), statuses: make(chan notify.Message, 1)}
+		asked: make(chan string), replies: make(chan notify.Message, 1)}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	stopped := make(chan error, 1)
@@ -757,13 +757,18 @@ tasks:
 
 	// FR-062: the state of the tasks on request.
 	select {
-	case household.asked <- struct{}{}:
+	case household.asked <- "/stato":
 	case <-time.After(10 * time.Second):
 		t.Fatal("nobody listens for the command")
 	}
 	const line = "- Water the roses: scadenza 21/01 alle 12:00, ultima volta 20/01 alle 12:00"
-	if status := <-household.statuses; !strings.Contains(status.Text, line) {
+	if status := <-household.replies; !strings.Contains(status.Text, line) {
 		t.Errorf("status = %q, want the line %q", status.Text, line)
+	}
+	// FR-063: the next collections. This backend has no calendar.
+	household.asked <- "/raccolta"
+	if collections := <-household.replies; collections.Text != "Nessuna raccolta nei prossimi 7 giorni." {
+		t.Errorf("collections = %q", collections.Text)
 	}
 	cancel()
 	if err := <-stopped; err != nil {

@@ -3,7 +3,7 @@
 // that panels report over MQTT, keeps each task's retained state on the broker current,
 // tells the household on Telegram about red tasks and a calendar that ends
 // soon, stores the tasks marked done with the buttons there, and answers the
-// /stato command (AD-017).
+// commands /stato and /raccolta (AD-017).
 //
 // `kronos check` only checks the task file and the collection calendar, and
 // prints the next collections (OD-031). `kronos healthcheck` asks the backend
@@ -113,9 +113,9 @@ type services struct {
 
 // chatListener reports what the household does in the chat, until ctx is
 // cancelled: press returns the answer to show to who pressed a button, and
-// status the message to send when somebody asks for the state of the tasks.
+// commands the message to send for each command.
 type chatListener interface {
-	Listen(ctx context.Context, press func(ctx context.Context, data string) string, status func(ctx context.Context) notify.Message, logger *slog.Logger)
+	Listen(ctx context.Context, press func(ctx context.Context, data string) string, commands notify.Commands, logger *slog.Logger)
 }
 
 // newServices returns the real clock and, when it is configured, the
@@ -218,8 +218,11 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config, servi
 			defer events.Unlock()
 			return buttons.Press(ctx, data)
 		}
-		status := notify.NewStatusReport(db, calendar, services.now, household, logger)
-		loops.Go(func() { services.listener.Listen(ctx, press, status.Message, logger) })
+		commands := notify.Commands{
+			"/stato":    notify.NewStatusReport(db, calendar, services.now, household, logger).Message,
+			"/raccolta": notify.NewCollectionReport(db, calendar, services.now, household, logger).Message,
+		}
+		loops.Go(func() { services.listener.Listen(ctx, press, commands, logger) })
 	}
 
 	if healthListener != nil {
