@@ -2,7 +2,8 @@
 // brings the database schema up to date, stores or undoes the completions
 // that panels report over MQTT, keeps each task's retained state on the broker current,
 // tells the household on Telegram about red tasks and a calendar that ends
-// soon, and stores the tasks marked done with the buttons there (AD-017).
+// soon, stores the tasks marked done with the buttons there, and answers the
+// /stato command (AD-017).
 //
 // `kronos check` only checks the task file and the collection calendar, and
 // prints the next collections (OD-031). `kronos healthcheck` asks the backend

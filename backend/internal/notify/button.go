@@ -25,7 +25,7 @@ type Button struct {
 const maxButtonData = 64
 
 // donePrefix starts the data of a done button: done:{task ID}:{due time}. The
-// due time, in Unix seconds, ties the button to one red period, so a button
+// due time, in Unix seconds, ties the button to one due period, so a button
 // left in an old message cannot mark a later one as done.
 const donePrefix = "done:"
 
@@ -42,18 +42,26 @@ func parseDoneData(data string) (taskID string, due int64, ok bool) {
 }
 
 // doneButtons returns one button for each alert, in the order of the message.
-// A task whose ID is too long gets none.
 func doneButtons(alerts []alert) []Button {
 	var buttons []Button
 	for _, group := range groupOrder {
 		for _, alert := range alerts {
-			data := doneData(alert.task.ID, alert.due)
-			if alert.group == group && len(data) <= maxButtonData {
-				buttons = append(buttons, Button{Label: "Fatto: " + alert.task.Name, Data: data})
+			if alert.group == group {
+				buttons = appendDoneButton(buttons, alert.task, alert.due)
 			}
 		}
 	}
 	return buttons
+}
+
+// appendDoneButton adds the button that marks task done for the period that
+// ends at due. A task whose ID is too long gets none.
+func appendDoneButton(buttons []Button, task domain.Task, due time.Time) []Button {
+	data := doneData(task.ID, due)
+	if len(data) > maxButtonData {
+		return buttons
+	}
+	return append(buttons, Button{Label: "Fatto: " + task.Name, Data: data})
 }
 
 // The answers to a press, shown to who pressed (OD-035: in Italian).
@@ -90,7 +98,7 @@ func NewButtonHandler(completions Completions, calendar domain.Calendar, now fun
 }
 
 // Press handles one press and returns the answer to show. Only the first
-// press for a red period counts: the completion moves the due time, so the
+// press for a due period counts: the completion moves the due time, so the
 // other buttons of that period no longer match it.
 func (h *ButtonHandler) Press(ctx context.Context, data string) string {
 	taskID, due, ok := parseDoneData(data)
@@ -113,13 +121,11 @@ func (h *ButtonHandler) Press(ctx context.Context, data string) string {
 	now := h.now()
 	current, ok := domain.DueTime(task, h.calendar, latest, now)
 	if !ok || current.Unix() != due {
-		// A message is sent only once its task is due, so a completion since
-		// then means that the task was done, not that the press failed. For a
-		// missed collection it can be a later one: the day shown tells which.
-		if latest != nil && latest.CompletedAt.Unix() >= due {
+		// For a missed collection the completion can be of a later one: the
+		// day shown tells which.
+		if h.covers(task, latest, due) {
 			h.logger.Info("done_button_ignored", "task_id", taskID, "reason", "already_done")
-			when := latest.CompletedAt.In(h.household).Format("02/01 alle 15:04")
-			return fmt.Sprintf(answerAlreadyDone, when, task.Name)
+			return fmt.Sprintf(answerAlreadyDone, dayAndTime(latest.CompletedAt, h.household), task.Name)
 		}
 		h.logger.Info("done_button_ignored", "task_id", taskID, "reason", "outdated")
 		return answerOutdated
@@ -131,6 +137,18 @@ func (h *ButtonHandler) Press(ctx context.Context, data string) string {
 	h.logger.Info("done_button_applied", "task_id", taskID)
 	h.onStored(taskID)
 	return fmt.Sprintf(answerDone, task.Name)
+}
+
+// covers reports whether latest did the task for the period that ends at due,
+// or for a later one: right after it, the task was due later than that, or not
+// any more. The time of the completion is not enough, because a task can be
+// done before it is due.
+func (h *ButtonHandler) covers(task domain.Task, latest *domain.Completion, due int64) bool {
+	if latest == nil {
+		return false
+	}
+	next, ok := domain.DueTime(task, h.calendar, latest, latest.CompletedAt)
+	return !ok || next.Unix() > due
 }
 
 func (h *ButtonHandler) task(ctx context.Context, taskID string) (domain.Task, error) {
