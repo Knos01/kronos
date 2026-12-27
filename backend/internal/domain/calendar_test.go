@@ -149,9 +149,10 @@ func paperCollection(t *testing.T) CollectionSchedule {
 		t.Fatalf("load Europe/Rome: %v", err)
 	}
 	return CollectionSchedule{
-		Days:     dates(t, "2027-01-07", "2027-01-12", "2027-01-19", "2027-03-29"),
-		DueAt:    ClockTime{Hour: 19, Minute: 0},
-		Location: rome,
+		Days:      dates(t, "2027-01-07", "2027-01-12", "2027-01-19", "2027-03-29"),
+		DueAt:     ClockTime{Hour: 19, Minute: 0},
+		Location:  rome,
+		ValidFrom: Date{Year: 2027, Month: time.January, Day: 1},
 	}
 }
 
@@ -213,6 +214,30 @@ func TestCollectionScheduleHasNoDueTimeWhenTheLastCollectionIsDone(t *testing.T)
 func TestCollectionScheduleHasNoDueTimeAfterItsLastDay(t *testing.T) {
 	if due, ok := paperCollection(t).DueTime(nil, romeTime(t, "2027-03-30 00:00")); ok {
 		t.Errorf("DueTime after the last collection = %s, want none", due.UTC())
+	}
+}
+
+// A new yearly calendar does not know the collections before it, so a
+// completion of the old calendar's last one must not count for its first.
+func TestACompletionFromBeforeTheCalendarDoesNotCount(t *testing.T) {
+	cases := []struct {
+		name, validFrom, completed, wantDue string
+	}{
+		{"done under the old calendar", "2027-01-05", "2027-01-04 23:59", "2027-01-06 19:00"},
+		{"done on the first valid day", "2027-01-05", "2027-01-05 00:00", "2027-01-11 19:00"},
+		{"done on the eve of a collection on the first valid day", "2027-01-07", "2027-01-06 00:00", "2027-01-11 19:00"},
+		{"done before that eve", "2027-01-07", "2027-01-05 23:59", "2027-01-06 19:00"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			schedule := paperCollection(t)
+			schedule.ValidFrom = date(t, c.validFrom)
+			due, ok := schedule.DueTime(completedAt(t, c.completed), romeTime(t, "2027-01-06 12:00"))
+			if !ok {
+				t.Fatal("DueTime: no collection")
+			}
+			assertSameInstant(t, due, romeTime(t, c.wantDue))
+		})
 	}
 }
 
