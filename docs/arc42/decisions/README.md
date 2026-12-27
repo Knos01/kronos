@@ -28,7 +28,7 @@ unused identifier, and add it below. Preserve identifiers across supersession.
 | [AD-017](AD-017-go-backend.md) | Backend in Go: libraries, layout, tests, configuration, logs | accepted | — | planned |
 | [AD-018](AD-018-agent-development-process.md) | Agent development with an agent reviewer; two-way doors merged by agents, one-way doors by the owner | accepted | — | planned |
 | [AD-019](AD-019-printed-enclosure.md) | 3D-printed panel enclosure in sections, PLA structure and resin details | proposed | Step 3 start | partial (fit test plates) |
-| [AD-020](AD-020-shared-phone-calendar.md) | Tasks in a shared iCloud calendar, for the phones without Telegram | proposed | merge of its pull request | implemented, not run against iCloud |
+| [AD-020](AD-020-shared-phone-calendar.md) | Tasks in a shared Google calendar, for reminders without Telegram | proposed | merge of its pull request | implemented, not run against Google |
 | [AD-012](AD-012-home-server-production.md) | Production on a home server (donated old laptop); Oracle only as a stopgap | accepted | — | planned |
 
 A proposed ADR must have an owner and `Decide by` boundary matching its affected

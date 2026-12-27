@@ -194,7 +194,7 @@ Records so far (no exit criterion assessed yet):
 - [Increment 1.5 commands](records/step-1/increment-1.5-status-command.md):
   `/stato`, `/raccolta` and `/aiuto` in the Telegram group (2026-12-27).
 - [Increment 1.5 shared calendar](records/step-1/increment-1.5-shared-calendar.md):
-  the tasks in an iCloud calendar (2026-12-27).
+  the tasks in a shared Google calendar (2026-12-27).
 - [Increment 1.7 health check](records/step-1/increment-1.7-health-check.md):
   the container health check, on the local stack only.
 - [Increment 1.7 backup](records/step-1/increment-1.7-backup.md): the daily
