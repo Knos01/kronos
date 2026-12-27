@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Knos01/kronos/backend/internal/domain"
 )
@@ -57,10 +58,38 @@ func TestCollectionsSaysThatTheCalendarEnds(t *testing.T) {
 	}
 }
 
+// A new calendar can be loaded before its first day.
+func TestCollectionsSaysThatTheCalendarHasNotStarted(t *testing.T) {
+	const notice = "Il calendario della raccolta comincia il 05/01/2027: i giorni prima non sono coperti."
+	for when, want := range map[string]string{
+		"2026-12-20 09:00": "Nessuna raccolta nei prossimi 7 giorni.\n\n" + notice,
+		"2027-01-04 23:59": "Raccolta nei prossimi 7 giorni\n\nGiovedì 07/01:\n- Paper\n- Plastic\n\n" + notice,
+		"2027-01-05 00:00": "Raccolta nei prossimi 7 giorni\n\nGiovedì 07/01:\n- Paper\n- Plastic",
+	} {
+		f := newPressFixture(t)
+		for id, schedule := range f.notifier.calendar {
+			schedule.ValidFrom = domain.Date{Year: 2027, Month: time.January, Day: 5}
+			f.notifier.calendar[id] = schedule
+		}
+		if got := f.collections(when).Text; got != want {
+			t.Errorf("at %s = %q, want %q", when, got, want)
+		}
+	}
+}
+
+func TestDayHeadingNamesEveryWeekday(t *testing.T) {
+	want := []string{"Lunedì 04/01", "Martedì 05/01", "Mercoledì 06/01", "Giovedì 07/01", "Venerdì 08/01", "Sabato 09/01", "Domenica 10/01"}
+	for i, heading := range want {
+		if got := dayHeading(domain.Date{Year: 2027, Month: time.January, Day: 4 + i}); got != heading {
+			t.Errorf("heading = %q, want %q", got, heading)
+		}
+	}
+}
+
 func TestCollectionsWithoutACalendar(t *testing.T) {
 	f := newPressFixture(t)
 	f.notifier.calendar = domain.Calendar{}
-	if got := f.collections("2027-01-05 09:00").Text; got != "Nessuna raccolta nei prossimi 7 giorni." {
+	if got := f.collections("2027-01-05 09:00").Text; got != "Nessun calendario della raccolta caricato." {
 		t.Errorf("text = %q", got)
 	}
 }

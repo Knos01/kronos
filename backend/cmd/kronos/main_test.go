@@ -767,7 +767,7 @@ tasks:
 	}
 	// FR-063: the next collections. This backend has no calendar.
 	household.asked <- "/raccolta"
-	if collections := <-household.replies; collections.Text != "Nessuna raccolta nei prossimi 7 giorni." {
+	if collections := <-household.replies; collections.Text != "Nessun calendario della raccolta caricato." {
 		t.Errorf("collections = %q", collections.Text)
 	}
 	cancel()
