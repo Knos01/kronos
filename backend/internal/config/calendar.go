@@ -128,7 +128,7 @@ func (f calendarFile) toCalendar(calendarTasks []string) (domain.Calendar, error
 			problems = append(problems, prefixEach(taskID, err))
 			continue
 		}
-		calendar[taskID] = domain.CollectionSchedule{Days: days, DueAt: dueAt, Location: location, ValidUntil: validUntil}
+		calendar[taskID] = domain.CollectionSchedule{Days: days, DueAt: dueAt, Location: location, ValidFrom: validFrom, ValidUntil: validUntil}
 	}
 	if len(problems) > 0 {
 		return nil, errors.Join(problems...)

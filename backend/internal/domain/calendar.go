@@ -191,18 +191,20 @@ type CollectionSchedule struct {
 	Days     []Date // in order, as CollectionRules.Days returns them
 	DueAt    ClockTime
 	Location *time.Location
-	// ValidUntil is the calendar's last valid day (FR-060).
-	ValidUntil Date
+	// ValidFrom and ValidUntil are the calendar's first and last valid day
+	// (FR-060).
+	ValidFrom, ValidUntil Date
 }
 
 // DueTime returns the due time of the collection the household is working
 // towards at now. A completion counts for the first collection whose day had
 // not ended when it was made; once a collection day ends, the task moves to
-// the next collection, done or not. It returns false when no collection is
+// the next collection, done or not. A completion from before the calendar
+// counts for none of its collections. It returns false when no collection is
 // left: the calendar has ended (FR-060), or its last collection is done.
 func (s CollectionSchedule) DueTime(latest *Completion, now time.Time) (time.Time, bool) {
 	covered := -1
-	if latest != nil {
+	if latest != nil && !s.beforeCalendar(latest.CompletedAt) {
 		covered = s.firstNotEndedAt(latest.CompletedAt)
 	}
 	next := max(s.firstNotEndedAt(now), covered+1)
@@ -210,6 +212,17 @@ func (s CollectionSchedule) DueTime(latest *Completion, now time.Time) (time.Tim
 		return time.Time{}, false
 	}
 	return s.DueFor(s.Days[next]), true
+}
+
+// beforeCalendar reports whether a completion belongs to the previous
+// calendar: it was made before the first valid day. A collection on that first
+// day is prepared the day before, so that day counts too.
+func (s CollectionSchedule) beforeCalendar(completedAt time.Time) bool {
+	start := s.ValidFrom
+	if len(s.Days) > 0 && s.Days[0] == s.ValidFrom {
+		start = start.addDays(-1)
+	}
+	return completedAt.Before(start.at(ClockTime{}, s.Location))
 }
 
 // DueFor is the due time of the collection on day: DueAt on the evening

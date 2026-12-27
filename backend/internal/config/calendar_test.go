@@ -43,8 +43,8 @@ func TestLoadCalendarReadsTheRulesOfEachCollectionTask(t *testing.T) {
 	if got := fmt.Sprint(paper.Days); got != "[2027-01-07 2027-01-12 2027-01-19]" {
 		t.Errorf("days = %s, want [2027-01-07 2027-01-12 2027-01-19]", got)
 	}
-	if paper.DueAt != (domain.ClockTime{Hour: 19}) || paper.Location.String() != "Europe/Rome" || paper.ValidUntil.String() != "2027-01-19" {
-		t.Errorf("due at %+v in %s until %s, want 19:00 in Europe/Rome until 2027-01-19", paper.DueAt, paper.Location, paper.ValidUntil)
+	if paper.DueAt != (domain.ClockTime{Hour: 19}) || paper.Location.String() != "Europe/Rome" || paper.ValidFrom.String() != "2027-01-01" || paper.ValidUntil.String() != "2027-01-19" {
+		t.Errorf("due at %+v in %s from %s until %s, want 19:00 in Europe/Rome from 2027-01-01 until 2027-01-19", paper.DueAt, paper.Location, paper.ValidFrom, paper.ValidUntil)
 	}
 }
 

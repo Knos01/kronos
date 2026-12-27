@@ -127,3 +127,20 @@ After the agent review: a new test covers the clear after a restart past the
 last valid day, after a reconnect, and the colour of a new calendar. It passed
 at once, because the behaviour existed; without the restart and reconnect
 handling it fails. 89 top-level tests.
+
+## 2026-12-27: a new calendar starts clean, Windows PC (owner's machine), run by the agent
+
+**Problem, found by an agent review:** after loading a new yearly calendar, the
+latest completion of the old one counted for the new calendar's first
+collection. That collection looked done, and its message was not sent.
+
+**Change verified:** `domain.CollectionSchedule.DueTime` ignores a completion
+from before the calendar, on branch `fix/step-1-new-calendar-first-collection`.
+**Boundary:** pure domain rules and the calendar file, with fixed times.
+
+| Phase | Command (in `backend/`) | Result |
+| --- | --- | --- |
+| RED | `go test -count=1 ./internal/domain ./internal/config` (commit "test: expect a completion from before a new calendar…") | 2 of the 4 new cases and the changed file test fail |
+| GREEN | `go test -count=1` on all ten packages, in three groups at the same time | `ok` for all ten |
+
+**Not verified:** a real change of calendar.
