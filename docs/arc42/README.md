@@ -97,6 +97,8 @@ flowchart LR
   BACKEND <--> DB
   BACKEND -- "Bot API (HTTPS)" --> TG["Telegram"]
   TG -- notifications --> HM
+  BACKEND -- "CalDAV (HTTPS)" --> IC["Shared iCloud calendar (optional)"]
+  IC -- "alerts, widget" --> HM
   PWA["Phone PWA (Step 6)"] <-- "REST API" --> BACKEND
   OWNER["Owner"] -- "tasks, calendar, config" --> DB
   MAC["Mac agent (Step 7)"] <-- MQTT --> BROKER
@@ -107,6 +109,7 @@ flowchart LR
 | Household members | Button presses on the panel and under Telegram messages; LED colours; Telegram messages and the `/stato`, `/raccolta` and `/aiuto` commands | Trusted home users; no authentication on physical buttons; in Telegram, whoever is in the household's group |
 | Panel and sensor nodes | `done` events out, retained `state` in | Untrusted network clients; authenticate to the broker (AD-011) |
 | Telegram | Notification messages out; the menu of commands out (FR-064); presses of their buttons and the `/stato`, `/raccolta` and `/aiuto` commands in, over a connection the backend opens (FR-061–FR-064) | External service; bot token is a secret owned by the owner |
+| iCloud | Events with the name and time of the tasks out, into one shared calendar; off without its settings (FR-065, AD-020) | External service; the app-specific password is a secret owned by the owner |
 | Owner | Task records, calendar configuration, firmware mappings, credentials | Sole configuration authority |
 | Phone PWA (later) | State, history, completions over REST | Authentication and exposure: OD-016 |
 | Mac agent (Step 7) | Presence commands over MQTT | Runs on the owner's Mac; scope in OD-018 |
@@ -162,6 +165,7 @@ flowchart TB
 | MQTT adapter | Subscribes to `home/task/+/done` and `home/task/+/undo`, and publishes `home/task/{id}/state` and its own `home/device/backend/status` retained | Eclipse Paho for Go (AD-017) | Partial: `backend/internal/mqtt` subscribes to `done` and `undo` with a persistent QoS 1 session and publishes retained `state` with QoS 1, again in full after a reconnect; clearing the state of a deleted task is target |
 | Persistence adapter | Tasks, completions, notification log; schema migrations | PostgreSQL; pgx and goose (AD-017) | Partial: `backend/internal/store` with tasks, completions, the notification log (migration `00002`), the renewal warnings sent (migration `00003`), the undone completions (migration `00004`) and migrations applied at start-up |
 | Telegram adapter | Sends one message with its "Fatto" buttons to the household's chat, and asks Telegram for the presses and the commands by long polling (FR-061–FR-064); at start-up it publishes the menu of commands; the notifier retries, `notify.ButtonHandler` stores the completions, and `notify.StatusReport` and `notify.CollectionReport` write the answers to the commands | Bot token and chat ID (secrets) | Partial: `backend/internal/telegram`, tested against a local HTTP server, and with the real bot by hand: the sending (2026-12-22) and one button (2026-12-26) |
+| Shared calendar | Decides which events the tasks need (`agenda`) and writes them to iCloud (`icloud`); keeps no state of its own | App-specific password (secret) | Partial: `backend/internal/agenda` and `backend/internal/icloud`, tested against a local HTTP server; not yet run against iCloud |
 | Panel firmware | Reads mapping config, publishes `done` on press (debounced), and sets LEDs from retained state | Arduino C++ with PlatformIO (AD-006) | Partial: `firmware/lib/panel` holds the logic (debounce, short and long press, colours, disconnected and backend status), tested on the computer; `firmware/src/main.cpp` adds Wi-Fi, MQTT and the LEDs, and `firmware/include/config.h` the mapping. It compiles and has not run on a board yet |
 | REST API + Svelte PWA | Current state, history, who did what | Application layer | Target (Step 6, proposal) |
 | Mac agent | Subscribes to a presence topic and runs `pmset displaysleepnow` | Mac, broker | Target (Step 7) |

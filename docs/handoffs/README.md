@@ -7,7 +7,7 @@ contain session acceptance.
 
 | Workstream / branch | Current handoff | Canonical scope / step link |
 | --- | --- | --- |
-| Backend rebuild in Go / `main`; the next work gets a new branch | [2026-12-27-go-rebuild-23](2026-12-27-go-rebuild-23.md) | [Step 1](../roadmap/step-1-mvp-trash-and-fountain.md) |
+| Backend rebuild in Go / `main`; the next work gets a new branch | [2026-12-27-go-rebuild-24](2026-12-27-go-rebuild-24.md) | [Step 1](../roadmap/step-1-mvp-trash-and-fountain.md) |
 
 Keep one current pointer per authorized workstream. Multiple rows do not
 authorize parallel writers or additional active steps. Use the
@@ -46,6 +46,7 @@ and stay in the owner's archive: they reference its history and branches.
 - [2026-12-26-go-rebuild-20](2026-12-26-go-rebuild-20.md): the local stack with the real settings; superseded by 2026-12-27-go-rebuild-21.
 - [2026-12-27-go-rebuild-21](2026-12-27-go-rebuild-21.md): the local stack after the computer was switched off; superseded by 2026-12-27-go-rebuild-22.
 - [2026-12-27-go-rebuild-22](2026-12-27-go-rebuild-22.md): the chat commands and the cat tasks; superseded by 2026-12-27-go-rebuild-23.
+- [2026-12-27-go-rebuild-23](2026-12-27-go-rebuild-23.md): the list of commands and collections by evening; superseded by 2026-12-27-go-rebuild-24.
 
 When continuation ends, move its pointer here with the relevant completion,
 acceptance or stopping record. Keep the record paths stable. Do not rewrite an
