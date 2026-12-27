@@ -51,13 +51,22 @@ type update struct {
 
 // Listen passes the data of each button pressed in the chat to press, one at
 // a time, and shows the text it returns to who pressed. It answers each of
-// commands, and ignores every other message. Any other chat is refused. It
+// commands, which it first publishes as the chat's menu, and ignores every
+// other message. Any other chat is refused. It
 // returns when ctx is cancelled, after the press or command in progress.
 //
 // Telegram keeps the presses made while nobody listens for up to a day. One
 // can arrive twice if the backend stops right after it, so press must accept
 // a repetition. Only one program at a time can listen for a bot.
 func (b *Bot) Listen(ctx context.Context, press func(ctx context.Context, data string) string, commands notify.Commands, logger *slog.Logger) {
+	if len(commands.Listed()) > 0 {
+		menuCtx, cancel := context.WithTimeout(ctx, pressTimeout)
+		if err := b.publishMenu(menuCtx, commands); err != nil {
+			// The commands work without it, and the next start tries again.
+			logger.Warn("telegram_menu_failed", "error", err)
+		}
+		cancel()
+	}
 	var next int64 // the first update not handled yet; it confirms the earlier ones
 	retry := b.firstRetry
 	for ctx.Err() == nil {
@@ -108,8 +117,8 @@ func (b *Bot) handle(ctx context.Context, update update, press func(ctx context.
 		return
 	}
 	name := commandName(update.Message.Text)
-	if answer, ok := commands[name]; ok {
-		b.handleCommand(ctx, update, name, answer, logger)
+	if command, ok := commands.Find(name); ok {
+		b.handleCommand(ctx, update, command, logger)
 	}
 }
 
@@ -129,23 +138,23 @@ func (b *Bot) isHousehold(chat chat) bool {
 	return strconv.FormatInt(chat.ID, 10) == b.chatID
 }
 
-func (b *Bot) handleCommand(ctx context.Context, update update, name string, answer func(ctx context.Context) notify.Message, logger *slog.Logger) {
+func (b *Bot) handleCommand(ctx context.Context, update update, command notify.Command, logger *slog.Logger) {
 	if !b.isHousehold(update.Message.Chat) {
 		logger.Warn("telegram_command_rejected", "reason", "other_chat")
 		return
 	}
 	readCtx, cancelRead := context.WithTimeout(ctx, pressTimeout)
 	defer cancelRead()
-	message := answer(readCtx)
+	message := command.Answer(readCtx)
 
 	sendCtx, cancelSend := context.WithTimeout(ctx, pressTimeout)
 	defer cancelSend()
 	if err := b.Send(sendCtx, message); err != nil {
 		// Not tried again: whoever asked can ask again.
-		logger.Warn("telegram_command_failed", "command", name, "error", err)
+		logger.Warn("telegram_command_failed", "command", command.Name, "error", err)
 		return
 	}
-	logger.Info("telegram_command_answered", "command", name)
+	logger.Info("telegram_command_answered", "command", command.Name)
 }
 
 func (b *Bot) handlePress(ctx context.Context, update update, press func(ctx context.Context, data string) string, logger *slog.Logger) {

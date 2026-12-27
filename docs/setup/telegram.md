@@ -22,7 +22,7 @@ file in the repository, a pull request or a chat.
 3. **Send a first message.** In the group, write `/start@` followed by the
    bot's username. Bots do not see ordinary group messages, but they see
    commands, and step 5 needs one. The bot does not answer: Kronos reacts only to
-   the buttons under its messages, to `/stato` and to `/raccolta`.
+   the buttons under its messages, and to its commands (step 10).
 4. **Load the token without showing it.** In PowerShell, run this, then paste
    the token (right-click if Ctrl+V does nothing) and press Enter. You see
    only asterisks:
@@ -87,8 +87,11 @@ file in the repository, a pull request or a chat.
 10. **Ask for the state.** In the group, write `/stato`. Expect every task with
     its due time and latest completion, the "Fatto" buttons, and
     `telegram_command_answered` in the log. If nothing comes, write `/stato@`
-    followed by the bot's username. `/raccolta` lists the collections of the
-    next 7 days: compare them with the municipal calendar. Not yet run with the real bot.
+    followed by the bot's username. `/raccolta` lists what
+    to bring out on the next 7 evenings: compare it with the municipal
+    calendar. Type `/` to see the list of the commands, or write `/aiuto`. If
+    the list does not appear, look for `telegram_menu_failed` in the log, and
+    close and open the chat again. Not yet run with the real bot.
 
 The variables of this window last until it is closed. Keep the token in a password
 manager. If it leaks, send `/revoke` to BotFather and use the new one.
