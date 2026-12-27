@@ -86,3 +86,25 @@ the button handler with a fake store.
 A mutant that calls every earlier completion "already done" fails the test of
 the missed collection. After the agent review: tests for the log reason and for
 a completion exactly at the due time. **Not verified:** the new answer on a phone.
+
+## 2026-12-27: the local stack after the computer was switched off
+
+**Checked:** the running stack on the owner's Windows PC, after a normal
+shutdown and a new start of the computer. **Boundary:** everything real; the
+agent only opened Docker Desktop and read logs and row counts.
+
+| Check | Result |
+| --- | --- |
+| After the start of the computer | Docker Desktop did not start: its sign-in setting was off, so Kronos was off too |
+| After opening Docker Desktop | all four containers started without a command; backend, database and backup `healthy` within about a minute |
+| Backend log | 7 `backend_failed` while the database was starting, then `backend_ready` with 9 tasks |
+| Stored data | the completion and the notification stored before the shutdown are still there |
+| Failed messages | no `notification_send_failed` |
+
+**Not verified:** a start without anyone opening Docker Desktop (owner: step 5
+of the [first start](../../../operations/local-stack.md#first-start)); a
+message that became due while the computer was off; the first daily backup made
+by the schedule, not yet due at the time of the check.
+
+The running image was built before #42, so the new answer to a second press is
+not active there until the owner runs the update command of the runbook.

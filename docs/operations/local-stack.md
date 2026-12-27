@@ -10,7 +10,9 @@ the [backups](#backups) are as safe as the folder that holds them.
 project with made-up passwords and tasks and a made-up Telegram token
 ([record](../roadmap/records/step-1/increment-1.5-notifications.md)). First start
 with the real settings on 2026-12-26, on the owner's Windows PC
-([record](../roadmap/records/step-1/increment-1.5-done-buttons.md)).
+([record](../roadmap/records/step-1/increment-1.5-done-buttons.md)). After the
+computer was switched off and on again, the stack started by itself as soon as
+Docker Desktop was opened (2026-12-27, same record).
 
 You need Docker Desktop, the Telegram bot and group ([Telegram setup](../setup/telegram.md)),
 and a private folder outside this repository with `tasks.yaml` and
@@ -57,7 +59,9 @@ Run everything in PowerShell, from the `infra` folder of the repository.
 5. **Start with the computer.** In Docker Desktop, open Settings > General and
    turn on "Start Docker Desktop when you sign in to your computer". Kronos
    then starts with it. In the Windows power settings, sleep must be "Never"
-   while the computer is plugged in.
+   while the computer is plugged in. Without the Docker setting, Kronos stays
+   off after every restart until someone opens Docker Desktop, and no message
+   says so.
 
 6. **First real backup.** The one made at the very first start can be empty,
    because the tables may not exist yet. Make another:
@@ -126,6 +130,9 @@ On a new computer, do the [first start](#first-start) with the old folder as
 
 ## When something fails
 
+- **No messages after the computer restarted:** open Docker Desktop; the
+  containers start by themselves. Then turn on the setting of step 5 of the
+  [first start](#first-start).
 - **`backend_failed` in the log:** the line says why. The backend starts again
   by itself; a few such lines right after the computer restarts are normal,
   while the database is still starting.
