@@ -27,10 +27,6 @@ const (
 // answer. It is a variable only so a test can shorten it.
 var pressTimeout = 10 * time.Second
 
-// statusCommand asks for the state of the tasks. In a group Telegram can add
-// the bot's name to it, as in /stato@name.
-const statusCommand = "/stato"
-
 // chat is where a press or a message comes from.
 type chat struct {
 	ID int64 `json:"id"`
@@ -54,15 +50,14 @@ type update struct {
 }
 
 // Listen passes the data of each button pressed in the chat to press, one at
-// a time, and shows the text it returns to who pressed. It answers the /stato
-// command with the message from status, and ignores every other message. Any
-// other chat is refused. It returns when ctx is cancelled, after the press or
-// command in progress.
+// a time, and shows the text it returns to who pressed. It answers each of
+// commands, and ignores every other message. Any other chat is refused. It
+// returns when ctx is cancelled, after the press or command in progress.
 //
 // Telegram keeps the presses made while nobody listens for up to a day. One
 // can arrive twice if the backend stops right after it, so press must accept
 // a repetition. Only one program at a time can listen for a bot.
-func (b *Bot) Listen(ctx context.Context, press func(ctx context.Context, data string) string, status func(ctx context.Context) notify.Message, logger *slog.Logger) {
+func (b *Bot) Listen(ctx context.Context, press func(ctx context.Context, data string) string, commands notify.Commands, logger *slog.Logger) {
 	var next int64 // the first update not handled yet; it confirms the earlier ones
 	retry := b.firstRetry
 	for ctx.Err() == nil {
@@ -84,7 +79,7 @@ func (b *Bot) Listen(ctx context.Context, press func(ctx context.Context, data s
 			if ctx.Err() != nil {
 				return // not confirmed, so the next start gets it
 			}
-			b.handle(context.WithoutCancel(ctx), update, press, status, logger)
+			b.handle(context.WithoutCancel(ctx), update, press, commands, logger)
 			next = update.ID + 1
 		}
 	}
@@ -104,47 +99,53 @@ func (b *Bot) poll(ctx context.Context, next int64) ([]update, error) {
 	return updates, err
 }
 
-func (b *Bot) handle(ctx context.Context, update update, press func(ctx context.Context, data string) string, status func(ctx context.Context) notify.Message, logger *slog.Logger) {
-	switch {
-	case update.Press != nil:
+func (b *Bot) handle(ctx context.Context, update update, press func(ctx context.Context, data string) string, commands notify.Commands, logger *slog.Logger) {
+	if update.Press != nil {
 		b.handlePress(ctx, update, press, logger)
-	case update.Message != nil && isStatusCommand(update.Message.Text):
-		b.handleStatus(ctx, update, status, logger)
+		return
+	}
+	if update.Message == nil {
+		return
+	}
+	name := commandName(update.Message.Text)
+	if answer, ok := commands[name]; ok {
+		b.handleCommand(ctx, update, name, answer, logger)
 	}
 }
 
-// isStatusCommand accepts any bot name after the command: the household's
-// group has one bot.
-func isStatusCommand(text string) bool {
+// commandName returns the first word of text in lower case, without the bot's
+// name that Telegram can add in a group, as in /stato@name. Any bot name is
+// accepted: the household's group has one bot.
+func commandName(text string) string {
 	words := strings.Fields(text)
 	if len(words) == 0 {
-		return false
+		return ""
 	}
-	command, _, _ := strings.Cut(words[0], "@")
-	return strings.EqualFold(command, statusCommand)
+	name, _, _ := strings.Cut(words[0], "@")
+	return strings.ToLower(name)
 }
 
 func (b *Bot) isHousehold(chat chat) bool {
 	return strconv.FormatInt(chat.ID, 10) == b.chatID
 }
 
-func (b *Bot) handleStatus(ctx context.Context, update update, status func(ctx context.Context) notify.Message, logger *slog.Logger) {
+func (b *Bot) handleCommand(ctx context.Context, update update, name string, answer func(ctx context.Context) notify.Message, logger *slog.Logger) {
 	if !b.isHousehold(update.Message.Chat) {
 		logger.Warn("telegram_command_rejected", "reason", "other_chat")
 		return
 	}
 	readCtx, cancelRead := context.WithTimeout(ctx, pressTimeout)
 	defer cancelRead()
-	message := status(readCtx)
+	message := answer(readCtx)
 
 	sendCtx, cancelSend := context.WithTimeout(ctx, pressTimeout)
 	defer cancelSend()
 	if err := b.Send(sendCtx, message); err != nil {
 		// Not tried again: whoever asked can ask again.
-		logger.Warn("telegram_status_failed", "error", err)
+		logger.Warn("telegram_command_failed", "command", name, "error", err)
 		return
 	}
-	logger.Info("telegram_status_sent")
+	logger.Info("telegram_command_answered", "command", name)
 }
 
 func (b *Bot) handlePress(ctx context.Context, update update, press func(ctx context.Context, data string) string, logger *slog.Logger) {

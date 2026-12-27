@@ -74,14 +74,16 @@ func messageText(alerts []alert, renewals []domain.RenewalNotice, today domain.D
 // renewalWarning counts the days really left, because a warning can be late.
 func renewalWarning(validUntil, today domain.Date) string {
 	var when string
-	switch days := today.DaysUntil(validUntil); days {
-	case 0:
-		when = "oggi"
-	case 1:
-		when = "domani"
+	switch days := today.DaysUntil(validUntil); {
+	case days < 0:
+		when = "è scaduto"
+	case days == 0:
+		when = "finisce oggi"
+	case days == 1:
+		when = "finisce domani"
 	default:
-		when = fmt.Sprintf("tra %d giorni", days)
+		when = fmt.Sprintf("finisce tra %d giorni", days)
 	}
 	lastDay := fmt.Sprintf("%02d/%02d/%d", validUntil.Day, validUntil.Month, validUntil.Year)
-	return fmt.Sprintf("Il calendario della raccolta finisce %s (ultimo giorno valido: %s). Carica quello nuovo.", when, lastDay)
+	return fmt.Sprintf("Il calendario della raccolta %s (ultimo giorno valido: %s). Carica quello nuovo.", when, lastDay)
 }

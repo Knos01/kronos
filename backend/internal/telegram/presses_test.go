@@ -64,7 +64,11 @@ func (a *pressAPI) serve(w http.ResponseWriter, r *http.Request) {
 
 var statusAnswer = notify.Message{Text: "the status", Buttons: []notify.Button{{Label: "Done", Data: "done:a:1"}}}
 
-func noStatus(context.Context) notify.Message { return notify.Message{} }
+// testCommands answers /stato with buttons and /raccolta without.
+var testCommands = notify.Commands{
+	"/stato":    func(context.Context) notify.Message { return statusAnswer },
+	"/raccolta": func(context.Context) notify.Message { return notify.Message{Text: "the collections"} },
+}
 
 func textUpdate(id int, chat, text string) string {
 	return fmt.Sprintf(`{"update_id":%d,"message":{"message_id":8,"from":{"id":1,"first_name":"Somebody"},"chat":{"id":%s},"text":%q}}`, id, chat, text)
@@ -90,7 +94,7 @@ func listen(t *testing.T, api *pressAPI, want int) ([]string, string) {
 		bot.Listen(ctx, func(_ context.Context, data string) string {
 			pressed = append(pressed, data)
 			return "answer to " + data
-		}, func(context.Context) notify.Message { return statusAnswer }, slog.New(slog.NewJSONHandler(&logs, nil)))
+		}, testCommands, slog.New(slog.NewJSONHandler(&logs, nil)))
 	}()
 	last := fmt.Sprint(len(api.updates) + 1)
 	deadline := time.Now().Add(5 * time.Second)
@@ -192,7 +196,7 @@ func TestListenWaitsLongerAfterEachFailure(t *testing.T) {
 		waited = time.Since(start)
 		cancel()
 		return ""
-	}, noStatus, slog.New(slog.DiscardHandler))
+	}, nil, slog.New(slog.DiscardHandler))
 	if waited < 210*time.Millisecond {
 		t.Errorf("the press came after %s, want at least 210ms", waited)
 	}
@@ -221,7 +225,7 @@ func TestListenGoesOnWhenAnAnswerIsRefused(t *testing.T) {
 			cancel()
 		}
 		return ""
-	}, noStatus, slog.New(slog.NewJSONHandler(&logs, nil)))
+	}, nil, slog.New(slog.NewJSONHandler(&logs, nil)))
 	if !slices.Equal(pressed, []string{"old", "new"}) {
 		t.Errorf("pressed = %q, want both", pressed)
 	}
@@ -246,7 +250,7 @@ func TestListenLetsAPressFinishAtShutdown(t *testing.T) {
 		_, bounded = pressCtx.Deadline()
 		handled, pressErr = true, pressCtx.Err()
 		return "done"
-	}, noStatus, slog.New(slog.DiscardHandler))
+	}, nil, slog.New(slog.DiscardHandler))
 	if !handled || pressErr != nil || !bounded {
 		t.Errorf("handled = %v, context error = %v, bounded = %v", handled, pressErr, bounded)
 	}
@@ -255,7 +259,7 @@ func TestListenLetsAPressFinishAtShutdown(t *testing.T) {
 	}
 }
 
-func TestListenAnswersTheStatusCommand(t *testing.T) {
+func TestListenAnswersTheCommands(t *testing.T) {
 	api := &pressAPI{updates: []string{
 		textUpdate(1, testChat, "/stato"),
 		textUpdate(2, testChat, "/Stato@kronos_test_bot please"),
@@ -264,10 +268,11 @@ func TestListenAnswersTheStatusCommand(t *testing.T) {
 		textUpdate(5, testChat, ""),
 		textUpdate(6, "42", "/stato"),
 		textUpdate(7, "42", "private words"),
+		textUpdate(8, testChat, "/raccolta"),
 	}}
 	pressed, logs := listen(t, api, 0)
 	answer := testChat + ` the status {"inline_keyboard":[[{"text":"Done","callback_data":"done:a:1"}]]}`
-	if want := []string{answer, answer}; !slices.Equal(api.sent, want) {
+	if want := []string{answer, answer, testChat + " the collections "}; !slices.Equal(api.sent, want) {
 		t.Errorf("sent = %q, want %q", api.sent, want)
 	}
 	if len(pressed) != 0 || len(api.answers) != 0 {
@@ -279,7 +284,7 @@ func TestListenAnswersTheStatusCommand(t *testing.T) {
 }
 
 // A database or a Telegram that hangs must not stop the listener for good.
-func TestTheStatusCommandHasATimeLimit(t *testing.T) {
+func TestACommandHasATimeLimit(t *testing.T) {
 	previous := pressTimeout
 	pressTimeout = 20 * time.Millisecond
 	t.Cleanup(func() { pressTimeout = previous })
@@ -294,20 +299,20 @@ func TestTheStatusCommandHasATimeLimit(t *testing.T) {
 	if err := json.Unmarshal([]byte(textUpdate(1, testChat, "/stato")), &command); err != nil {
 		t.Fatal(err)
 	}
-	bot.handle(ctx, command, nil, func(readCtx context.Context) notify.Message {
+	bot.handle(ctx, command, nil, notify.Commands{"/stato": func(readCtx context.Context) notify.Message {
 		<-readCtx.Done()
 		bounded = ctx.Err() == nil
 		return statusAnswer
-	}, slog.New(slog.DiscardHandler))
+	}}, slog.New(slog.DiscardHandler))
 	if !bounded || ctx.Err() != nil {
 		t.Errorf("read bounded = %v, send bounded = %v", bounded, ctx.Err() == nil)
 	}
 }
 
-func TestListenGoesOnWhenTheStatusIsNotSent(t *testing.T) {
+func TestListenGoesOnWhenAnAnswerToACommandIsNotSent(t *testing.T) {
 	api := &pressAPI{failSend: true, updates: []string{textUpdate(1, testChat, "/stato"), pressUpdate(2, testChat, "next")}}
 	pressed, logs := listen(t, api, 1)
-	if !slices.Equal(pressed, []string{"next"}) || !strings.Contains(logs, `"msg":"telegram_status_failed"`) {
+	if !slices.Equal(pressed, []string{"next"}) || !strings.Contains(logs, `"msg":"telegram_command_failed"`) {
 		t.Errorf("pressed = %q, logs = %s", pressed, logs)
 	}
 	assertNoSecrets(t, fmt.Errorf("%s", logs))

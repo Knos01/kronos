@@ -1,6 +1,6 @@
 // Package telegram sends messages to one Telegram chat through the Bot API
 // (FR-011), and receives the buttons pressed under them (FR-061) and the
-// /stato command (FR-062).
+// commands of the household (FR-062, FR-063).
 package telegram
 
 import (
@@ -19,7 +19,7 @@ import (
 // apiURL is the public Bot API.
 const apiURL = "https://api.telegram.org"
 
-// Bot writes to one chat and listens to its buttons and its command.
+// Bot writes to one chat and listens to its buttons and commands.
 type Bot struct {
 	baseURL string
 	token   string // secret

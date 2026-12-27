@@ -104,9 +104,9 @@ flowchart LR
 
 | Partner | Exchanged information | Data authority / trust |
 | --- | --- | --- |
-| Household members | Button presses on the panel and under Telegram messages; LED colours; Telegram messages and the `/stato` command | Trusted home users; no authentication on physical buttons; in Telegram, whoever is in the household's group |
+| Household members | Button presses on the panel and under Telegram messages; LED colours; Telegram messages and the `/stato` and `/raccolta` commands | Trusted home users; no authentication on physical buttons; in Telegram, whoever is in the household's group |
 | Panel and sensor nodes | `done` events out, retained `state` in | Untrusted network clients; authenticate to the broker (AD-011) |
-| Telegram | Notification messages out; presses of their buttons and the `/stato` command in, over a connection the backend opens (FR-061, FR-062) | External service; bot token is a secret owned by the owner |
+| Telegram | Notification messages out; presses of their buttons and the `/stato` and `/raccolta` commands in, over a connection the backend opens (FR-061–FR-063) | External service; bot token is a secret owned by the owner |
 | Owner | Task records, calendar configuration, firmware mappings, credentials | Sole configuration authority |
 | Phone PWA (later) | State, history, completions over REST | Authentication and exposure: OD-016 |
 | Mac agent (Step 7) | Presence commands over MQTT | Runs on the owner's Mac; scope in OD-018 |
@@ -161,7 +161,7 @@ flowchart TB
 | Notification policy | Decides which notifications are owed (overdue transition, escalation per OD-008), records them as sent, and prevents duplicates | Persistence (notification log), Telegram port | Partial: `domain.NotificationPolicy` decides what is owed (OD-008) and the calendar renewal warnings (FR-060), `store` keeps the notification log with a unique key per message, and `notify.Notifier` records what is owed, sends it as one grouped message (OD-032) and retries with backoff; `cmd/kronos` checks every minute; the renewal warnings go in the same message and are recorded in their own table |
 | MQTT adapter | Subscribes to `home/task/+/done` and `home/task/+/undo`, and publishes `home/task/{id}/state` and its own `home/device/backend/status` retained | Eclipse Paho for Go (AD-017) | Partial: `backend/internal/mqtt` subscribes to `done` and `undo` with a persistent QoS 1 session and publishes retained `state` with QoS 1, again in full after a reconnect; clearing the state of a deleted task is target |
 | Persistence adapter | Tasks, completions, notification log; schema migrations | PostgreSQL; pgx and goose (AD-017) | Partial: `backend/internal/store` with tasks, completions, the notification log (migration `00002`), the renewal warnings sent (migration `00003`), the undone completions (migration `00004`) and migrations applied at start-up |
-| Telegram adapter | Sends one message with its "Fatto" buttons to the household's chat, and asks Telegram for the presses and the `/stato` command by long polling (FR-061, FR-062); the notifier retries, `notify.ButtonHandler` stores the completions, and `notify.StatusReport` writes the answer to the command | Bot token and chat ID (secrets) | Partial: `backend/internal/telegram`, tested against a local HTTP server, and with the real bot by hand: the sending (2026-12-22) and one button (2026-12-26) |
+| Telegram adapter | Sends one message with its "Fatto" buttons to the household's chat, and asks Telegram for the presses and the commands by long polling (FR-061–FR-063); the notifier retries, `notify.ButtonHandler` stores the completions, and `notify.StatusReport` and `notify.CollectionReport` write the answers to the commands | Bot token and chat ID (secrets) | Partial: `backend/internal/telegram`, tested against a local HTTP server, and with the real bot by hand: the sending (2026-12-22) and one button (2026-12-26) |
 | Panel firmware | Reads mapping config, publishes `done` on press (debounced), and sets LEDs from retained state | Arduino C++ with PlatformIO (AD-006) | Partial: `firmware/lib/panel` holds the logic (debounce, short and long press, colours, disconnected and backend status), tested on the computer; `firmware/src/main.cpp` adds Wi-Fi, MQTT and the LEDs, and `firmware/include/config.h` the mapping. It compiles and has not run on a board yet |
 | REST API + Svelte PWA | Current state, history, who did what | Application layer | Target (Step 6, proposal) |
 | Mac agent | Subscribes to a presence topic and runs `pmset displaysleepnow` | Mac, broker | Target (Step 7) |
@@ -255,7 +255,7 @@ owner; no off-device copy is built yet. No installer, deploy script, or producti
   keys, and recompute state with no side effects.
 - **Identity and permissions:** per-device MQTT credentials with topic ACLs
   (devices may publish only `done` and subscribe only `state`; AD-011). Telegram presses and commands count only from the
-  household's chat (FR-061, FR-062). The
+  household's chat (FR-061–FR-063). The
   owner is the only administrator. PWA authentication is OD-016.
 - **Configuration:** the task file is copied into the database at start-up.
   The collection calendar is a versioned YAML file read at start-up (OD-006,

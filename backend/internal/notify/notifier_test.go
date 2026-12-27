@@ -23,6 +23,7 @@ type fakeStore struct {
 	rows        []domain.Notification
 	failReadsOf string // task whose completions cannot be read
 	failMarks   bool
+	failTasks   bool // the tasks cannot be read
 	hang        bool // reads of completions wait until ctx ends
 
 	renewals     map[domain.RenewalNotice]time.Time
@@ -34,6 +35,9 @@ type fakeStore struct {
 
 func (f *fakeStore) Tasks(ctx context.Context) ([]domain.Task, error) {
 	_, f.readsBounded = ctx.Deadline()
+	if f.failTasks {
+		return nil, errors.New("database unavailable")
+	}
 	return f.tasks, nil
 }
 
