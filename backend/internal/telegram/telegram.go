@@ -1,6 +1,6 @@
 // Package telegram sends messages to one Telegram chat through the Bot API
 // (FR-011), and receives the buttons pressed under them (FR-061) and the
-// commands of the household (FR-062, FR-063).
+// commands of the household (FR-062–FR-064).
 package telegram
 
 import (
@@ -49,6 +49,29 @@ func (b *Bot) Send(ctx context.Context, message notify.Message) error {
 		form.Set("reply_markup", markup)
 	}
 	return b.call(ctx, "sendMessage", form, nil)
+}
+
+// publishMenu tells Telegram which commands to show in the chat when somebody
+// types a slash. Telegram keeps the menu until the next one.
+func (b *Bot) publishMenu(ctx context.Context, commands notify.Commands) error {
+	type entry struct {
+		Command     string `json:"command"`
+		Description string `json:"description"`
+	}
+	var entries []entry
+	for _, command := range commands.Listed() {
+		entries = append(entries, entry{Command: strings.TrimPrefix(command.Name, "/"), Description: command.Description})
+	}
+	menu, err := json.Marshal(entries)
+	if err != nil {
+		return fmt.Errorf("write Telegram menu: %w", err)
+	}
+	// Only this chat: anybody else who finds the bot sees no commands.
+	scope, err := json.Marshal(map[string]string{"type": "chat", "chat_id": b.chatID})
+	if err != nil {
+		return fmt.Errorf("write Telegram menu: %w", err)
+	}
+	return b.call(ctx, "setMyCommands", url.Values{"scope": {string(scope)}, "commands": {string(menu)}}, nil)
 }
 
 // keyboard writes the buttons as the Bot API's inline keyboard.

@@ -51,13 +51,22 @@ type update struct {
 
 // Listen passes the data of each button pressed in the chat to press, one at
 // a time, and shows the text it returns to who pressed. It answers each of
-// commands, and ignores every other message. Any other chat is refused. It
+// commands, which it first publishes as the chat's menu, and ignores every
+// other message. Any other chat is refused. It
 // returns when ctx is cancelled, after the press or command in progress.
 //
 // Telegram keeps the presses made while nobody listens for up to a day. One
 // can arrive twice if the backend stops right after it, so press must accept
 // a repetition. Only one program at a time can listen for a bot.
 func (b *Bot) Listen(ctx context.Context, press func(ctx context.Context, data string) string, commands notify.Commands, logger *slog.Logger) {
+	if len(commands.Listed()) > 0 {
+		menuCtx, cancel := context.WithTimeout(ctx, pressTimeout)
+		if err := b.publishMenu(menuCtx, commands); err != nil {
+			// The commands work without it, and the next start tries again.
+			logger.Warn("telegram_menu_failed", "error", err)
+		}
+		cancel()
+	}
 	var next int64 // the first update not handled yet; it confirms the earlier ones
 	retry := b.firstRetry
 	for ctx.Err() == nil {

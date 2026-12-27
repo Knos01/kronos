@@ -3,7 +3,7 @@
 // that panels report over MQTT, keeps each task's retained state on the broker current,
 // tells the household on Telegram about red tasks and a calendar that ends
 // soon, stores the tasks marked done with the buttons there, and answers the
-// commands /stato and /raccolta (AD-017).
+// commands /stato, /raccolta and /aiuto (AD-017).
 //
 // `kronos check` only checks the task file and the collection calendar, and
 // prints the next collections (OD-031). `kronos healthcheck` asks the backend

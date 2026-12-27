@@ -10,11 +10,12 @@ import (
 	"github.com/Knos01/kronos/backend/internal/domain"
 )
 
-// collectionDays is how many days the report covers, today included.
+// collectionDays is how many evenings the report covers, today's included.
 const collectionDays = 7
 
 // CollectionReport writes the answer to the /raccolta command (FR-063): what
-// is collected on each of the next days.
+// to bring out on each of the next evenings, for the collection on the day
+// after.
 type CollectionReport struct {
 	tasks     Tasks
 	calendar  domain.Calendar
@@ -29,8 +30,9 @@ func NewCollectionReport(tasks Tasks, calendar domain.Calendar, now func() time.
 	return &CollectionReport{tasks: tasks, calendar: calendar, now: now, household: household, logger: logger}
 }
 
-// Message lists the collections of the next days, today included, and says so
-// when the calendar does not cover all of them.
+// Message lists what to bring out on the next evenings, and first what is
+// collected today, in case it was forgotten. It says so when the calendar does
+// not cover all of them.
 func (r *CollectionReport) Message(ctx context.Context) Message {
 	tasks, err := r.tasks.Tasks(ctx)
 	if err != nil {
@@ -45,41 +47,54 @@ func (r *CollectionReport) Message(ctx context.Context) Message {
 	today := domain.DateAt(now, r.household)
 
 	namesByDay := map[int][]string{} // by days from today
-	dateByDay := map[int]domain.Date{}
+	headings := map[int]string{}
 	for _, task := range tasks {
+		schedule := r.calendar[task.ID]
 		// At most one collection a day, so this many cover the period.
-		for _, date := range r.calendar[task.ID].Upcoming(now, collectionDays) {
+		for _, date := range schedule.Upcoming(now, collectionDays+1) {
 			day := today.DaysUntil(date)
 			namesByDay[day] = append(namesByDay[day], "- "+task.Name)
-			dateByDay[day] = date
+			headings[day] = eveningHeading(today, domain.DateAt(schedule.DueFor(date), schedule.Location), date)
 		}
 	}
 
-	paragraphs := []string{fmt.Sprintf("Raccolta nei prossimi %d giorni", collectionDays)}
-	for day := range collectionDays {
+	paragraphs := []string{fmt.Sprintf("Da portare fuori nei prossimi %d giorni", collectionDays)}
+	for day := range collectionDays + 1 {
 		if names := namesByDay[day]; len(names) > 0 {
-			paragraphs = append(paragraphs, dayHeading(dateByDay[day])+":\n"+strings.Join(names, "\n"))
+			paragraphs = append(paragraphs, headings[day]+":\n"+strings.Join(names, "\n"))
 		}
 	}
 	if len(paragraphs) == 1 {
-		paragraphs[0] = fmt.Sprintf("Nessuna raccolta nei prossimi %d giorni.", collectionDays)
+		paragraphs[0] = fmt.Sprintf("Niente da portare fuori nei prossimi %d giorni.", collectionDays)
 	}
 	if validFrom, ok := r.calendar.ValidFrom(); ok && today.DaysUntil(validFrom) > 0 {
 		paragraphs = append(paragraphs, fmt.Sprintf("Il calendario della raccolta comincia il %02d/%02d/%d: i giorni prima non sono coperti.",
 			validFrom.Day, validFrom.Month, validFrom.Year))
 	}
-	if today.DaysUntil(validUntil) < collectionDays-1 {
+	if today.DaysUntil(validUntil) < collectionDays {
 		paragraphs = append(paragraphs, renewalWarning(validUntil, today))
 	}
 	return Message{Text: strings.Join(paragraphs, "\n\n")}
 }
 
 // weekdayNames are indexed by time.Weekday. Go writes them only in English.
-var weekdayNames = [...]string{"Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"}
+var weekdayNames = [...]string{"domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"}
 
-func eveningHeading(_, _, _ domain.Date) string { return "" }
-
-// dayHeading writes a day as the household reads it, such as "Giovedì 07/01".
-func dayHeading(date domain.Date) string {
-	return fmt.Sprintf("%s %02d/%02d", weekdayNames[date.Weekday()], date.Day, date.Month)
+// eveningHeading says when to bring out what is collected on collection, such
+// as "Lunedì sera 04/01 (passa martedì 05/01)". Both days are named, because
+// a weekday alone can be read as either.
+func eveningHeading(today, evening, collection domain.Date) string {
+	var when string
+	switch days := today.DaysUntil(evening); {
+	case days < 0:
+		return "Passa oggi (da portare fuori ieri sera)"
+	case days == 0:
+		when = "Stasera"
+	case days == 1:
+		when = "Domani sera"
+	default:
+		name := weekdayNames[evening.Weekday()]
+		when = fmt.Sprintf("%s%s sera %02d/%02d", strings.ToUpper(name[:1]), name[1:], evening.Day, evening.Month)
+	}
+	return fmt.Sprintf("%s (passa %s %02d/%02d)", when, weekdayNames[collection.Weekday()], collection.Day, collection.Month)
 }
