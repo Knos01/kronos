@@ -47,6 +47,42 @@ func expectStatus(t *testing.T, received <-chan paho.Message, want string) {
 	}
 }
 
+// expectStatusChange waits for want after previous. It skips repeats of
+// previous: with QoS 1 a message can come twice. Paho sends again what the
+// broker has not acknowledged yet right after connecting, while the connect
+// handler already publishes online.
+func expectStatusChange(t *testing.T, received <-chan paho.Message, previous, want string) {
+	t.Helper()
+	deadline := time.After(10 * time.Second)
+	for {
+		select {
+		case m := <-received:
+			got := string(m.Payload())
+			if m.Qos() != 1 || (got != want && got != previous) {
+				t.Fatalf("status = %q with QoS %d, want %q with QoS 1", got, m.Qos(), want)
+			}
+			if got == want {
+				return
+			}
+		case <-deadline:
+			t.Fatalf("no status %q within 10 s", want)
+		}
+	}
+}
+
+// expectDisconnected waits until the subscriber notices a broken connection.
+// The broker can announce it first.
+func expectDisconnected(t *testing.T, subscriber *Subscriber) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for subscriber.Connected() {
+		if time.Now().After(deadline) {
+			t.Fatal("Connected = true 5 s after the connection broke")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
 // expectRetainedStatus checks what a panel that connects now is told.
 func expectRetainedStatus(t *testing.T, want string) {
 	t.Helper()
@@ -71,7 +107,7 @@ func TestStatusIsOnlineWhileRunningAndOfflineAfterACleanStop(t *testing.T) {
 	expectRetainedStatus(t, "online")
 
 	subscriber.Close()
-	expectStatus(t, panel, "offline")
+	expectStatusChange(t, panel, "online", "offline")
 	expectRetainedStatus(t, "offline")
 }
 
@@ -94,10 +130,8 @@ func TestStatusIsOfflineWhenTheConnectionBreaksAndOnlineAfterTheReconnect(t *tes
 	}
 
 	link.cut()
-	expectStatus(t, panel, "offline")
-	if subscriber.Connected() {
-		t.Error("Connected = true after the connection broke")
-	}
+	expectStatusChange(t, panel, "online", "offline")
+	expectDisconnected(t, subscriber)
 	expectRetainedStatus(t, "offline")
 
 	link.restore()
