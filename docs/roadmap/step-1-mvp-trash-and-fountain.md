@@ -95,9 +95,9 @@ brings the backend's container image forward from 1.7, and since 2026-12-26 the
 health check (OD-030) and a daily backup (OD-012); the 1.7 deploy and the two
 weeks of 1.8 do not start with it.
 
-**Order change, 2026-12-27 (owner direction):** still without the panel, two
-additions come before the two weeks of C-002: the `/stato` command (FR-062) and
-the Telegram part of the three cat tasks of [Step 2](step-2-more-cat-tasks.md),
+**Order change, 2026-12-27 (owner direction):** still without the panel, some
+additions come before the two weeks of C-002: the `/stato` and `/raccolta`
+commands (FR-062, FR-063) and the Telegram part of the three cat tasks of [Step 2](step-2-more-cat-tasks.md),
 which are data only. The household uses the stack on the owner's PC for two
 weeks. Whether that counts for exit criterion 7 is decided with OD-015.
 
