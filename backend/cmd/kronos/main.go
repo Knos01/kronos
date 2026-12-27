@@ -2,8 +2,9 @@
 // brings the database schema up to date, stores or undoes the completions
 // that panels report over MQTT, keeps each task's retained state on the broker current,
 // tells the household on Telegram about red tasks and a calendar that ends
-// soon, stores the tasks marked done with the buttons there, and answers the
-// commands /stato, /raccolta and /aiuto (AD-017).
+// soon, stores the tasks marked done with the buttons there, answers the
+// commands /stato, /raccolta and /aiuto (AD-017), and keeps the household's
+// shared phone calendar up to date (AD-020).
 //
 // `kronos check` only checks the task file and the collection calendar, and
 // prints the next collections (OD-031). `kronos healthcheck` asks the backend
@@ -26,9 +27,11 @@ import (
 	// time zone files for Europe/Rome.
 	_ "time/tzdata"
 
+	"github.com/Knos01/kronos/backend/internal/agenda"
 	"github.com/Knos01/kronos/backend/internal/check"
 	"github.com/Knos01/kronos/backend/internal/config"
 	"github.com/Knos01/kronos/backend/internal/domain"
+	"github.com/Knos01/kronos/backend/internal/googlecalendar"
 	"github.com/Knos01/kronos/backend/internal/health"
 	"github.com/Knos01/kronos/backend/internal/mqtt"
 	"github.com/Knos01/kronos/backend/internal/notify"
@@ -43,6 +46,10 @@ const stateRefreshInterval = time.Minute
 
 // notificationInterval is how often the notifier checks what is owed.
 const notificationInterval = time.Minute
+
+// sharedCalendarInterval is how often the shared calendar is compared with
+// the tasks. It is asked only when something changes.
+const sharedCalendarInterval = time.Minute
 
 // householdTimeZone gives the reminder time and the quiet hours (FR-013).
 const householdTimeZone = "Europe/Rome"
@@ -92,8 +99,12 @@ func runBackend(stdout io.Writer) int {
 	defer stop()
 
 	settings, err := config.FromEnv(os.Getenv)
+	var outside services
 	if err == nil {
-		err = run(ctx, logger, settings, newServices(settings))
+		outside, err = newServices(settings)
+	}
+	if err == nil {
+		err = run(ctx, logger, settings, outside)
 	}
 	if err != nil {
 		logger.Error("backend_failed", "error", err)
@@ -109,6 +120,8 @@ type services struct {
 	// Both are nil when Telegram is not configured.
 	sender   notify.Sender
 	listener chatListener
+	// shared is nil without a shared phone calendar.
+	shared agenda.Calendar
 }
 
 // chatListener reports what the household does in the chat, until ctx is
@@ -118,14 +131,26 @@ type chatListener interface {
 	Listen(ctx context.Context, press func(ctx context.Context, data string) string, commands notify.Commands, logger *slog.Logger)
 }
 
-// newServices returns the real clock and, when it is configured, the
-// Telegram bot.
-func newServices(settings config.Config) services {
-	if settings.TelegramToken == "" {
-		return services{now: time.Now}
+// newServices returns the real clock and, when they are configured, the
+// Telegram bot and the shared calendar.
+func newServices(settings config.Config) (services, error) {
+	configured := services{now: time.Now}
+	if settings.TelegramToken != "" {
+		bot := telegram.NewBot(settings.TelegramToken, settings.TelegramChatID)
+		configured.sender, configured.listener = bot, bot
 	}
-	bot := telegram.NewBot(settings.TelegramToken, settings.TelegramChatID)
-	return services{now: time.Now, sender: bot, listener: bot}
+	if settings.GoogleKeyFile != "" {
+		key, err := os.ReadFile(settings.GoogleKeyFile)
+		if err != nil {
+			return services{}, fmt.Errorf("read KRONOS_GOOGLE_KEY_FILE: %w", err)
+		}
+		client, err := googlecalendar.NewClient(key, settings.GoogleCalendarID, time.Now)
+		if err != nil {
+			return services{}, err
+		}
+		configured.shared = client
+	}
+	return configured, nil
 }
 
 // run holds the backend's lifetime: it returns when ctx is cancelled, or
@@ -231,6 +256,11 @@ func run(ctx context.Context, logger *slog.Logger, settings config.Config, servi
 			},
 		}.WithHelp()
 		loops.Go(func() { services.listener.Listen(ctx, press, commands, logger) })
+	}
+
+	if services.shared != nil {
+		syncer := agenda.NewSyncer(db, services.shared, calendar, domain.HouseholdPolicy(household), services.now, logger)
+		loops.Go(func() { syncer.Run(ctx, sharedCalendarInterval) })
 	}
 
 	if healthListener != nil {

@@ -236,12 +236,23 @@ func TestFromEnvReadsTheTelegramSettings(t *testing.T) {
 	}
 }
 
+func TestFromEnvReadsTheGoogleCalendarSettings(t *testing.T) {
+	values := completeEnvironment()
+	values["KRONOS_GOOGLE_CALENDAR_ID"], values["KRONOS_GOOGLE_KEY_FILE"] = "id@example.com", "/config/x.key"
+	got, err := FromEnv(environment(values))
+	if err != nil || got.GoogleCalendarID != "id@example.com" || got.GoogleKeyFile != "/config/x.key" {
+		t.Errorf("Google settings = %q, %q, %v", got.GoogleCalendarID, got.GoogleKeyFile, err)
+	}
+}
+
 // Half a configuration is a mistake: without this check the household would
 // silently get no notifications.
-func TestFromEnvRejectsHalfATelegramConfiguration(t *testing.T) {
+func TestFromEnvRejectsHalfAConfiguration(t *testing.T) {
 	for set, missing := range map[string]string{
-		"KRONOS_TELEGRAM_TOKEN":   "KRONOS_TELEGRAM_CHAT_ID",
-		"KRONOS_TELEGRAM_CHAT_ID": "KRONOS_TELEGRAM_TOKEN",
+		"KRONOS_TELEGRAM_TOKEN":     "KRONOS_TELEGRAM_CHAT_ID",
+		"KRONOS_TELEGRAM_CHAT_ID":   "KRONOS_TELEGRAM_TOKEN",
+		"KRONOS_GOOGLE_CALENDAR_ID": "KRONOS_GOOGLE_KEY_FILE",
+		"KRONOS_GOOGLE_KEY_FILE":    "KRONOS_GOOGLE_CALENDAR_ID",
 	} {
 		values := completeEnvironment()
 		values[set] = "secret"

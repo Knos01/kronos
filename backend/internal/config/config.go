@@ -24,6 +24,9 @@ type Config struct {
 	// backend without notifications, such as one on a development machine.
 	TelegramToken  string // KRONOS_TELEGRAM_TOKEN, optional, secret
 	TelegramChatID string // KRONOS_TELEGRAM_CHAT_ID, optional, private
+	// The shared Google calendar: both, or neither for a backend without it.
+	GoogleCalendarID string // KRONOS_GOOGLE_CALENDAR_ID, optional, private
+	GoogleKeyFile    string // KRONOS_GOOGLE_KEY_FILE, optional; the file is secret
 	// HealthAddress is where GET /healthz answers; nowhere when empty.
 	HealthAddress string // KRONOS_HEALTH_ADDRESS, optional, for example 127.0.0.1:8081
 }
@@ -43,6 +46,9 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		TelegramToken:  getenv("KRONOS_TELEGRAM_TOKEN"),
 		TelegramChatID: getenv("KRONOS_TELEGRAM_CHAT_ID"),
 
+		GoogleCalendarID: getenv("KRONOS_GOOGLE_CALENDAR_ID"),
+		GoogleKeyFile:    getenv("KRONOS_GOOGLE_KEY_FILE"),
+
 		HealthAddress: getenv("KRONOS_HEALTH_ADDRESS"),
 	}
 	required := []struct{ name, value string }{
@@ -55,6 +61,11 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		required = append(required,
 			struct{ name, value string }{"KRONOS_TELEGRAM_TOKEN", config.TelegramToken},
 			struct{ name, value string }{"KRONOS_TELEGRAM_CHAT_ID", config.TelegramChatID})
+	}
+	if config.GoogleCalendarID != "" || config.GoogleKeyFile != "" {
+		required = append(required,
+			struct{ name, value string }{"KRONOS_GOOGLE_CALENDAR_ID", config.GoogleCalendarID},
+			struct{ name, value string }{"KRONOS_GOOGLE_KEY_FILE", config.GoogleKeyFile})
 	}
 	var missing []string
 	for _, variable := range required {

@@ -61,6 +61,9 @@ services:
       KRONOS_CALENDAR_FILE: /config/calendar.yaml
       KRONOS_TELEGRAM_TOKEN: ${KRONOS_TELEGRAM_TOKEN:-}
       KRONOS_TELEGRAM_CHAT_ID: ${KRONOS_TELEGRAM_CHAT_ID:-}
+      KRONOS_GOOGLE_CALENDAR_ID: ${KRONOS_GOOGLE_CALENDAR_ID:-}
+      # Only together with the calendar.
+      KRONOS_GOOGLE_KEY_FILE: ${KRONOS_GOOGLE_CALENDAR_ID:+/config/google-calendar.key}
       # Reachable only from inside this container.
       KRONOS_HEALTH_ADDRESS: 127.0.0.1:8081
     healthcheck:

@@ -97,7 +97,7 @@ weeks of 1.8 do not start with it.
 
 **Order change, 2026-12-27 (owner direction):** still without the panel, some
 additions come before the two weeks of C-002: the `/stato`, `/raccolta` and
-`/aiuto` commands (FR-062 to FR-064) and the Telegram part of the three cat tasks of [Step 2](step-2-more-cat-tasks.md),
+`/aiuto` commands (FR-062 to FR-064), the shared calendar (FR-065) and the Telegram part of the three cat tasks of [Step 2](step-2-more-cat-tasks.md),
 which are data only. The household uses the stack on the owner's PC for two
 weeks. Whether that counts for exit criterion 7 is decided with OD-015.
 
@@ -193,6 +193,8 @@ Records so far (no exit criterion assessed yet):
   computer was switched off (2026-12-27).
 - [Increment 1.5 commands](records/step-1/increment-1.5-status-command.md):
   `/stato`, `/raccolta` and `/aiuto` in the Telegram group (2026-12-27).
+- [Increment 1.5 shared calendar](records/step-1/increment-1.5-shared-calendar.md):
+  the tasks in a shared Google calendar (2026-12-27).
 - [Increment 1.7 health check](records/step-1/increment-1.7-health-check.md):
   the container health check, on the local stack only.
 - [Increment 1.7 backup](records/step-1/increment-1.7-backup.md): the daily
