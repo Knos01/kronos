@@ -81,4 +81,6 @@ Covered: midnight on both sides of the evening; a collection of today, forgotten
 the menu only for the household's chat; polling and commands when Telegram
 refuses the menu.
 
-**Not verified:** the menu and the commands in the real group (owner check).
+**Owner check, 2026-12-27:** the stack was updated to `c96da38` after a backup:
+`healthy`, no `telegram_menu_failed`. The owner reports that the commands work in
+the real group; the log shows `/aiuto` answered.

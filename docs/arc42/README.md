@@ -27,7 +27,7 @@ receives Telegram notifications when a task turns red. Requirements are in the
 [specification](../product/project-specification.md).
 
 **Stakeholders:** the project owner (builder, operator, decision authority) and
-the two household members (users and notification recipients). AI agents write
+the household members (users and notification recipients). AI agents write
 the code and documentation; a reviewer agent reviews each pull request, and the
 owner decides one-way doors and anything the agents are unsure about (C-003,
 changed 2026-12-18, AD-018).
@@ -83,7 +83,7 @@ decisions (C-003, C-004).
 
 ```mermaid
 flowchart LR
-  HM["Household members (2)"] -- press --> PANEL["Panel (ESP32)"]
+  HM["Household members"] -- press --> PANEL["Panel (ESP32)"]
   PANEL -- "LED colours" --> HM
   SENS["Sensor nodes (Steps 4, 5, 7, 8)"]
   subgraph Kronos["Kronos system boundary"]

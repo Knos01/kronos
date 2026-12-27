@@ -7,7 +7,7 @@ Status: active
 The household stops forgetting the waste collections, the kitchen bins, and
 the fountain refill. A breadboard panel shows the nine tasks' states (FR-020),
 with collection tasks and kitchen-bin tasks visibly separate (FR-022). One button press marks a task
-done. Both household members get a Telegram message when a task turns red. The
+done. The household's Telegram group gets a message when a task turns red. The
 system runs on an always-on production host (a home server, or Oracle Cloud
 at €0 as a stopgap: AD-012) and is used for two weeks before any
 expansion (C-002). It proves the four "growth without rewrites" decisions
@@ -28,7 +28,7 @@ owner decides one-way doors and doubts (C-003, changed 2026-12-18, AD-018).
 | 1.3 Domain model | [Domain rules](../product/project-specification.md#domain-rules-and-authority); [contract: vocabulary and transitions](../workflows/task-state-and-mqtt.md#transitions-and-effects); [AD-009](../arc42/decisions/AD-009-derived-state-and-time.md); [AD-008](../arc42/decisions/AD-008-persistence-library.md); [building blocks](../arc42/README.md#5-building-block-view) | State thresholds (FR-004), interval rule (FR-007), DST rule (FR-013), and derived state. The trigger is any completion or clock tick. Preserved: completions are facts. Invalidated: the previously published state. Required effect: publish a retained state on change. |
 | 1.3 Idempotency | [Contract: failure semantics](../workflows/task-state-and-mqtt.md#failure-and-concurrency-semantics); FR-014; [J-005](../product/user-journeys.md#j-005-double-press-or-duplicate-mqtt-message-exception-step-1) | Dedup window and forbidden effects (no second completion or notification) |
 | 1.4 Collection calendar | FR-008–FR-010; OD-005, OD-006, OD-007, OD-031 in the [OD register](../open-decisions.md); [J-002](../product/user-journeys.md#j-002-trash-goes-out-for-a-collection-normal-step-1), [J-008](../product/user-journeys.md#j-008-collection-moved-because-of-a-public-holiday-exception-step-1) | Collection due-time semantics, data format, and holiday overrides; data in the owner's private collection calendar |
-| 1.5 Scheduler and notifications | FR-011, FR-012; OD-008, OD-031, OD-032, OD-033, OD-034; [runtime view](../arc42/README.md#6-runtime-view); [J-003](../product/user-journeys.md#j-003-a-task-turns-red-and-both-household-members-are-notified-step-1), [J-004](../product/user-journeys.md#j-004-a-task-is-ignored-for-several-cycles-exception-step-1), [J-007](../product/user-journeys.md#j-007-backend-restart-or-outage-recovery-step-1); QA-005, QA-006 | The trigger is a transition to overdue. Required effect: one logged notification, then escalation only under the OD-008 bound. Forbidden: a duplicate after restart beyond the at-least-once allowance. |
+| 1.5 Scheduler and notifications | FR-011, FR-012; OD-008, OD-031, OD-032, OD-033, OD-034; [runtime view](../arc42/README.md#6-runtime-view); [J-003](../product/user-journeys.md#j-003-a-task-turns-red-and-the-household-is-notified-step-1), [J-004](../product/user-journeys.md#j-004-a-task-is-ignored-for-several-cycles-exception-step-1), [J-007](../product/user-journeys.md#j-007-backend-restart-or-outage-recovery-step-1); QA-005, QA-006 | The trigger is a transition to overdue. Required effect: one logged notification, then escalation only under the OD-008 bound. Forbidden: a duplicate after restart beyond the at-least-once allowance. |
 | 1.6 Firmware | FR-015–FR-018; AD-005, AD-006; OD-010, OD-029; [J-006](../product/user-journeys.md#j-006-panel-reboots-or-loses-wi-fi-recovery-step-1) | Mapping configuration, retained-state recovery, disconnected indication, long-press undo (FR-021), and grouped layout (FR-022) |
 | 1.7 Deploy | [AD-012](../arc42/decisions/AD-012-home-server-production.md); [AD-010](../arc42/decisions/AD-010-hosting-path.md), [AD-011](../arc42/decisions/AD-011-broker-exposure-and-security.md); [EXP-002](../experiments/EXP-002-oracle-free-tier-hosting.md); OD-012, OD-030; [operations](../operations/README.md); QA-007, QA-009 | Hosting, broker security, backups, and runbooks |
 | 1.8 Real use | OD-015; C-002 | Defines the "actually used" exit evidence |
@@ -154,7 +154,7 @@ No calendar import. No HA. No code merged without an agent review, and one-way d
 5. Production: an unauthenticated connection is refused, and a device cannot
    publish `state` (QA-009). A backup was taken and restored once (OD-012). The
    billing page shows €0 (QA-007).
-6. A real Telegram message reached both household members on a real red
+6. A real Telegram message reached the household's group on a real red
    transition. Escalation behaved per OD-008.
 7. Two weeks of real use meet the OD-015 definition. Any wrong colour or
    missed or extra notification is explained and fixed or accepted by the owner.

@@ -17,8 +17,8 @@ file in the repository, a pull request or a chat.
 1. **Create the bot.** In Telegram, open the chat with `@BotFather` (the one
    with the blue check mark), send `/newbot`, and choose a name and a username
    ending in `bot`. BotFather answers with a token such as `123456:ABC...`.
-2. **Create the group.** Make a Telegram group with both household members and
-   add the bot by its username.
+2. **Create the group.** Make a Telegram group with the household members
+   who want the messages, and add the bot by its username.
 3. **Send a first message.** In the group, write `/start@` followed by the
    bot's username. Bots do not see ordinary group messages, but they see
    commands, and step 5 needs one. The bot does not answer: Kronos reacts only to
@@ -74,7 +74,7 @@ file in the repository, a pull request or a chat.
    Invoke-RestMethod "https://api.telegram.org/bot$env:KRONOS_TELEGRAM_TOKEN/sendMessage" -Method Post -Body @{ chat_id = $env:KRONOS_TELEGRAM_CHAT_ID; text = 'Kronos test' }
    ```
 
-   Expect `ok : True`, and the message on both phones. This one has no buttons.
+   Expect `ok : True`, and the message in the group. This one has no buttons.
 8. **Run the backend** in a container ([runbook](../operations/local-stack.md)), or from the same window with its other settings
    ([backend commands](../development.md#backend-commands)). The log must not
    show `notifications_disabled`. When a task is red it shows
@@ -91,7 +91,8 @@ file in the repository, a pull request or a chat.
     to bring out on the next 7 evenings: compare it with the municipal
     calendar. Type `/` to see the list of the commands, or write `/aiuto`. If
     the list does not appear, look for `telegram_menu_failed` in the log, and
-    close and open the chat again. Not yet run with the real bot.
+    close and open the chat again. Run with the real
+    bot on 2026-12-27.
 
 The variables of this window last until it is closed. Keep the token in a password
 manager. If it leaks, send `/revoke` to BotFather and use the new one.
