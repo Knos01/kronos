@@ -88,6 +88,24 @@ func (p NotificationPolicy) Owed(task Task, due, now time.Time, sent []Notificat
 	return []Notification{{TaskID: task.ID, Due: due, Kind: DailyReminder, Day: today}}
 }
 
+// RemindsAt returns when the household is reminded of an interval task that is
+// due at due, seen from now: at the due time or when the quiet hours after it
+// end and, from the next day on, at ReminderAt of the present day.
+func (p NotificationPolicy) RemindsAt(due, now time.Time) time.Time {
+	first := due
+	if p.Quiet(due) {
+		first = DateAt(due, p.Location).at(p.QuietUntil, p.Location)
+		if first.Before(due) {
+			first = DateAt(due, p.Location).addDays(1).at(p.QuietUntil, p.Location)
+		}
+	}
+	today := DateAt(now, p.Location)
+	if DateAt(first, p.Location).before(today) {
+		return today.at(p.ReminderAt, p.Location)
+	}
+	return first
+}
+
 // Quiet reports whether now falls in the quiet hours, which may run past
 // midnight.
 func (p NotificationPolicy) Quiet(now time.Time) bool {

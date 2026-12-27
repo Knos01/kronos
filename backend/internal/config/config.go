@@ -47,6 +47,10 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		TelegramToken:  getenv("KRONOS_TELEGRAM_TOKEN"),
 		TelegramChatID: getenv("KRONOS_TELEGRAM_CHAT_ID"),
 
+		ICloudUsername: getenv("KRONOS_ICLOUD_USERNAME"),
+		ICloudPassword: getenv("KRONOS_ICLOUD_PASSWORD"),
+		ICloudCalendar: getenv("KRONOS_ICLOUD_CALENDAR"),
+
 		HealthAddress: getenv("KRONOS_HEALTH_ADDRESS"),
 	}
 	required := []struct{ name, value string }{
@@ -59,6 +63,12 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		required = append(required,
 			struct{ name, value string }{"KRONOS_TELEGRAM_TOKEN", config.TelegramToken},
 			struct{ name, value string }{"KRONOS_TELEGRAM_CHAT_ID", config.TelegramChatID})
+	}
+	if config.ICloudUsername != "" || config.ICloudPassword != "" || config.ICloudCalendar != "" {
+		required = append(required,
+			struct{ name, value string }{"KRONOS_ICLOUD_USERNAME", config.ICloudUsername},
+			struct{ name, value string }{"KRONOS_ICLOUD_PASSWORD", config.ICloudPassword},
+			struct{ name, value string }{"KRONOS_ICLOUD_CALENDAR", config.ICloudCalendar})
 	}
 	var missing []string
 	for _, variable := range required {

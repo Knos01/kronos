@@ -38,5 +38,20 @@ func isOurs(name string) bool { return strings.HasPrefix(name, namePrefix) }
 
 // eventsFor returns the events that task needs at now.
 func eventsFor(task domain.Task, calendar domain.Calendar, policy domain.NotificationPolicy, latest *domain.Completion, now time.Time) []Event {
-	return nil
+	due, ok := domain.DueTime(task, calendar, latest, now)
+	if !ok {
+		return nil
+	}
+	if task.Schedule == domain.ScheduleInterval {
+		return []Event{{TaskID: task.ID, Title: task.Name, Start: policy.RemindsAt(due, now)}}
+	}
+	var events []Event
+	schedule := calendar[task.ID]
+	for _, day := range schedule.Days {
+		start := schedule.DueFor(day)
+		if !start.Before(due) && !start.After(now.Add(collectionsAhead)) {
+			events = append(events, Event{TaskID: task.ID, Title: task.Name, Start: start})
+		}
+	}
+	return events
 }
