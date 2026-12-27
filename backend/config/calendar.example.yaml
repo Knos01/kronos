@@ -10,7 +10,9 @@
 #                collection (OD-005); it turns yellow yellow_threshold earlier,
 #                as set in the task file (7h gives 12:00)
 #   valid_from   first and last day this calendar covers (FR-060); outside
-#   valid_until  them no collection is computed
+#   valid_until  them no collection is computed. Change both for a new
+#                calendar: what was done before valid_from does not count
+#                for its collections
 #   collections  one entry for each calendar task in the task file, by task ID:
 #     weekdays   regular collection days: monday ... sunday
 #     dates      extra collection days, YYYY-MM-DD, for a calendar that is not
