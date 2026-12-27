@@ -23,8 +23,8 @@ changes its pages often, so names can differ a little.
    folder, the one of `KRONOS_CONFIG_DIR`, and rename it to
    `google-calendar.key`. In File Explorer, turn on View > Show > File name
    extensions first, so it does not become `google-calendar.key.json`. If that
-   folder is under Git, check with `git status --ignored` that the file is
-   ignored.
+   folder is under Git, first make sure that its `.gitignore` has a line
+   `*.key`, then check that `git status` does not list the file.
 5. **Share the calendar.** Open <https://calendar.google.com>. Next to the
    calendar, choose the three dots > Settings and sharing > Shared with > Add
    people, paste the address of step 3, and choose the permission to make
@@ -60,8 +60,10 @@ changes its pages often, so names can differ a little.
 - **Interval tasks:** one event, when the task is due; between 22:00 and 08:00
   it moves to 08:00. While the task is not done, it moves to 19:00 of each day.
 - A task marked done disappears or moves within a minute, while the backend
-  runs. A deleted event does not mark the task done, and comes back only when
-  the task gets a new date or the backend starts again.
+  runs. A deleted event does not mark the task done, and can come back: when
+  the task gets a new date, when the backend starts, or after an error.
+- **Do not turn an event of Kronos into an appointment** by changing its title
+  or time: Kronos deletes it when the task is done. Make a new event instead.
 
 ## Problems
 

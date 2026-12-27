@@ -22,14 +22,16 @@ calendar.
 | Format and vet | `gofmt -l .`, `go vet ./...` | no output |
 
 The first version wrote to iCloud. The agent review found that a strange event
-name could have deleted the whole calendar there; then the owner said that the
-household uses Google Calendar. That client was replaced and never ran.
+name could have deleted the whole calendar there; then the owner chose Google
+Calendar. That client was replaced and never ran.
 
 Covered: collections and completions; quiet hours, daily reminders and a clock
 change; nothing written again without a change, also after a restart; nothing
 moved at night without a completion; appointments of the household never listed
 or deleted; refused events, lost answers, an expired login; no private data in
 the errors. Five faults put in on purpose were found by the tests.
+After the second review: a copy that a person made of an event is left alone
+(RED: 1 test in `googlecalendar`).
 
 **Owner check before the work, 2026-12-27:** the alert of an event made by hand
 in a shared calendar also sounds on another phone that shares it.

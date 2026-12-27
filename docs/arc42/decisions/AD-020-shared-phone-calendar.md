@@ -32,13 +32,13 @@ notification or a widget. The backend can be off for part of the day.
 
 ## Proposed decision and rationale
 
-Option 1. The owner already uses Google Calendar, and tried by hand that an
-event in a shared calendar alerts another phone. A service account sees only
+Option 1, chosen by the owner, who tried by hand that an event in a shared
+calendar alerts another phone. A service account sees only
 the calendars that are shared with it.
 
 - It can be a calendar that is already in use. The backend lists only events
-  with its own private property, and deletes only events from that list whose
-  name has the exact form it writes.
+  with its own private property that its account created, and deletes only events
+  from that list whose name has the exact form it writes.
 - An event never changes: its name follows from task, time and title. A moved
   task gets a new event. The calendar itself is the only state, so no database
   table is needed.

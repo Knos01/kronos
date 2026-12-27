@@ -70,6 +70,12 @@ type event struct {
 	Transparency string     `json:"transparency,omitempty"`
 	Extended     properties `json:"extendedProperties"`
 	Reminders    reminders  `json:"reminders"`
+	// Creator is set by Google, not by us.
+	Creator *person `json:"creator,omitempty"`
+}
+
+type person struct {
+	Email string `json:"email"`
 }
 
 type eventTime struct {
@@ -99,7 +105,7 @@ func (c *Client) Names(ctx context.Context) ([]string, error) {
 		}
 		for _, item := range page.Items {
 			name := item.Extended.Private[nameProperty]
-			if name == "" || item.ID == "" {
+			if name == "" || item.ID == "" || !c.created(item) {
 				continue
 			}
 			if len(ids[name]) == 0 {
@@ -113,6 +119,13 @@ func (c *Client) Names(ctx context.Context) ([]string, error) {
 		}
 		query.Set("pageToken", page.Next)
 	}
+}
+
+// created reports whether Kronos wrote the event. A copy that a person made
+// can keep our properties. Without a creator it counts as ours; otherwise it
+// would be written again at every start.
+func (c *Client) created(listed event) bool {
+	return listed.Creator == nil || listed.Creator.Email == "" || strings.EqualFold(listed.Creator.Email, c.account.email)
 }
 
 // Put writes event. Each person's own settings decide how the phone alerts:

@@ -241,6 +241,28 @@ func TestOnlyOurEventsAreListedAndDeleted(t *testing.T) {
 	}
 }
 
+// A person can copy an event of Kronos and make an appointment of it. The copy
+// can keep the hidden properties, but it has another creator.
+func TestACopyMadeByAPersonIsLeftAlone(t *testing.T) {
+	s, client := start(t)
+	ctx := context.Background()
+	if err := client.Put(ctx, glassOn(4)); err != nil {
+		t.Fatal(err)
+	}
+	s.events[1]["creator"] = map[string]any{"email": testAccount}
+	s.events = append(s.events, map[string]any{"id": "copy", "summary": "Dentist 2",
+		"creator": map[string]any{"email": "somebody@example.com"}, "extendedProperties": s.events[1]["extendedProperties"]})
+	if names, err := client.Names(ctx); err != nil || !slices.Equal(names, []string{glassOn(4).Name()}) {
+		t.Errorf("names = %q, %v", names, err)
+	}
+	if err := client.Delete(ctx, glassOn(4).Name()); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.events) != 2 || s.events[1]["id"] != "copy" {
+		t.Errorf("events = %v, want the dentist and the copy", s.events)
+	}
+}
+
 // Somebody deleted the event on the phone.
 func TestDeleteAcceptsAnEventThatIsGone(t *testing.T) {
 	s, client := start(t)
