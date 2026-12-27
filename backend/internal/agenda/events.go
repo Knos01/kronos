@@ -1,0 +1,42 @@
+// Package agenda keeps the household's shared phone calendar in step with the
+// tasks (FR-065): one event for each task, at the time when its message would
+// come, so the phone itself reminds and shows it.
+package agenda
+
+import (
+	"fmt"
+	"hash/crc32"
+	"strings"
+	"time"
+
+	"github.com/Knos01/kronos/backend/internal/domain"
+)
+
+// collectionsAhead is how far ahead collections are written. The phones keep
+// them, so they remind also while the backend is off.
+const collectionsAhead = 14 * 24 * time.Hour
+
+// namePrefix marks the events that belong to Kronos. Everything else in the
+// calendar is the household's and is never touched.
+const namePrefix = "kronos-"
+
+// Event is an entry of the shared calendar. It never changes: a task that
+// moves gets a new event, and the old one is deleted.
+type Event struct {
+	TaskID string
+	Title  string
+	Start  time.Time
+}
+
+// Name identifies the event in the calendar. It follows from the content, so
+// after a restart the names alone tell what is missing.
+func (e Event) Name() string {
+	return fmt.Sprintf("%s%s-%d-%08x", namePrefix, e.TaskID, e.Start.Unix(), crc32.ChecksumIEEE([]byte(e.Title)))
+}
+
+func isOurs(name string) bool { return strings.HasPrefix(name, namePrefix) }
+
+// eventsFor returns the events that task needs at now.
+func eventsFor(task domain.Task, calendar domain.Calendar, policy domain.NotificationPolicy, latest *domain.Completion, now time.Time) []Event {
+	return nil
+}

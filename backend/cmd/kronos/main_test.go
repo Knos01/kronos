@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Knos01/kronos/backend/internal/agenda"
 	"github.com/Knos01/kronos/backend/internal/config"
 	"github.com/Knos01/kronos/backend/internal/domain"
 	"github.com/Knos01/kronos/backend/internal/notify"
@@ -617,6 +618,59 @@ func (s *slowSender) Send(ctx context.Context, _ notify.Message) error {
 
 // run must not close the database while a message is still being handled, or
 // a message sent at that moment could not be marked delivered.
+// sharedCalendar records the events that would go to iCloud.
+type sharedCalendar struct {
+	mu     sync.Mutex
+	titles []string
+}
+
+func (c *sharedCalendar) Names(context.Context) ([]string, error) { return nil, nil }
+
+func (c *sharedCalendar) Put(_ context.Context, event agenda.Event) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.titles = append(c.titles, event.Title)
+	return nil
+}
+
+func (c *sharedCalendar) Delete(context.Context, string) error { return nil }
+
+func TestBackendWritesTheSharedCalendar(t *testing.T) {
+	settings := config.Config{DatabaseURL: testDatabaseURL, MQTTBroker: testBrokerURL, TasksFile: writeTasksFile(t, `
+tasks:
+  - id: agenda-test
+    name: Dust the shelves
+    schedule: interval
+    interval: 24h
+    yellow_threshold: 1h
+`)}
+	calendar := &sharedCalendar{}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stopped := make(chan error, 1)
+	go func() {
+		stopped <- run(ctx, slog.New(slog.NewJSONHandler(&logRecorder{}, nil)), settings, services{now: time.Now, shared: calendar})
+	}()
+	waitFor(t, "the event", func() bool {
+		calendar.mu.Lock()
+		defer calendar.mu.Unlock()
+		return slices.Contains(calendar.titles, "Dust the shelves")
+	})
+	cancel()
+	if err := <-stopped; err != nil {
+		t.Errorf("run: %v", err)
+	}
+}
+
+func TestNewServicesHasASharedCalendarOnlyWithItsSettings(t *testing.T) {
+	if services := newServices(config.Config{}); services.shared != nil {
+		t.Error("a shared calendar without settings")
+	}
+	if services := newServices(config.Config{ICloudUsername: "me", ICloudPassword: "secret", ICloudCalendar: "Casa"}); services.shared == nil || services.sender != nil {
+		t.Errorf("services = %+v, want only the shared calendar", services)
+	}
+}
+
 func TestRunWaitsForTheNotifierAtShutdown(t *testing.T) {
 	// Later than the clock of the restart test, so its messages never
 	// include this task.

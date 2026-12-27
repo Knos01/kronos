@@ -26,6 +26,7 @@ import (
 	// time zone files for Europe/Rome.
 	_ "time/tzdata"
 
+	"github.com/Knos01/kronos/backend/internal/agenda"
 	"github.com/Knos01/kronos/backend/internal/check"
 	"github.com/Knos01/kronos/backend/internal/config"
 	"github.com/Knos01/kronos/backend/internal/domain"
@@ -109,6 +110,8 @@ type services struct {
 	// Both are nil when Telegram is not configured.
 	sender   notify.Sender
 	listener chatListener
+	// shared is nil without a shared phone calendar.
+	shared agenda.Calendar
 }
 
 // chatListener reports what the household does in the chat, until ctx is

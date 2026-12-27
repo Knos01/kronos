@@ -24,6 +24,10 @@ type Config struct {
 	// backend without notifications, such as one on a development machine.
 	TelegramToken  string // KRONOS_TELEGRAM_TOKEN, optional, secret
 	TelegramChatID string // KRONOS_TELEGRAM_CHAT_ID, optional, private
+	// The shared iCloud calendar: all three, or none for a backend without it.
+	ICloudUsername string // KRONOS_ICLOUD_USERNAME, optional, private
+	ICloudPassword string // KRONOS_ICLOUD_PASSWORD, optional, secret, app-specific
+	ICloudCalendar string // KRONOS_ICLOUD_CALENDAR, optional, the calendar's name
 	// HealthAddress is where GET /healthz answers; nowhere when empty.
 	HealthAddress string // KRONOS_HEALTH_ADDRESS, optional, for example 127.0.0.1:8081
 }

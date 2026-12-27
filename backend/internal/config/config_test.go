@@ -236,6 +236,29 @@ func TestFromEnvReadsTheTelegramSettings(t *testing.T) {
 	}
 }
 
+func TestFromEnvReadsTheICloudSettings(t *testing.T) {
+	icloud := map[string]string{"KRONOS_ICLOUD_USERNAME": "me", "KRONOS_ICLOUD_PASSWORD": "secret", "KRONOS_ICLOUD_CALENDAR": "Casa"}
+	values := completeEnvironment()
+	for name, value := range icloud {
+		values[name] = value
+	}
+	got, err := FromEnv(environment(values))
+	if err != nil || got.ICloudUsername != "me" || got.ICloudPassword != "secret" || got.ICloudCalendar != "Casa" {
+		t.Errorf("iCloud settings = %q, %q, %q, %v", got.ICloudUsername, got.ICloudPassword, got.ICloudCalendar, err)
+	}
+	for missing := range icloud {
+		values := completeEnvironment()
+		for name, value := range icloud {
+			if name != missing {
+				values[name] = value
+			}
+		}
+		if _, err := FromEnv(environment(values)); err == nil || !strings.Contains(err.Error(), missing) || strings.Contains(err.Error(), "secret") {
+			t.Errorf("without %s: error = %v, want one naming it and no value", missing, err)
+		}
+	}
+}
+
 // Half a configuration is a mistake: without this check the household would
 // silently get no notifications.
 func TestFromEnvRejectsHalfATelegramConfiguration(t *testing.T) {
