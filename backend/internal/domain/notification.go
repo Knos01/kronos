@@ -5,12 +5,14 @@ import (
 	"time"
 )
 
-// NotificationKind tells the first message about a red task from the daily
-// reminders that follow it (OD-008).
+// NotificationKind tells apart the early notice of a collection (OD-037), the
+// first message about a red task, and the daily reminders that follow it
+// (OD-008).
 type NotificationKind string
 
-// The two kinds of notification.
+// The kinds of notification.
 const (
+	EarlyNotice   NotificationKind = "early"
 	FirstOverdue  NotificationKind = "overdue"
 	DailyReminder NotificationKind = "reminder"
 )

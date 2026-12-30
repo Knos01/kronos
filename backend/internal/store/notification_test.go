@@ -155,6 +155,7 @@ func TestNotificationKeyIsTaskPeriodKindAndDay(t *testing.T) {
 	now := instant(t, "2027-01-11T18:00:05Z")
 	trash := notification(t, due, domain.DailyReminder, "2027-01-11")
 	trash.TaskID = "trash"
+	earlyNotice := notification(t, instant(t, "2027-01-12T18:00:00Z"), domain.EarlyNotice, "2027-01-12")
 	sameInstantInRome := notification(t, due.In(time.FixedZone("CET", 3600)), domain.DailyReminder, "2027-01-11")
 
 	for _, c := range []struct {
@@ -165,6 +166,8 @@ func TestNotificationKeyIsTaskPeriodKindAndDay(t *testing.T) {
 		{"a reminder", notification(t, due, domain.DailyReminder, "2027-01-11"), true},
 		{"the next day's reminder", notification(t, due, domain.DailyReminder, "2027-01-12"), true},
 		{"the same reminder for another task", trash, true},
+		{"an early notice", earlyNotice, true},
+		{"the same early notice", earlyNotice, false},
 		{"the same instant in another zone", sameInstantInRome, false},
 	} {
 		recorded, err := store.RecordNotification(ctx, c.n, now)

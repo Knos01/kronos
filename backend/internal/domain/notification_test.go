@@ -198,3 +198,33 @@ func TestNotificationPolicyCountsReminderDaysFromTheDelivery(t *testing.T) {
 	assertNotifications(t, policy(t).Owed(fountain, due, romeTime(t, "2027-01-11 19:00"), []Notification{first}), nil)
 	assertNotifications(t, policy(t).Owed(fountain, due, romeTime(t, "2027-01-12 19:00"), []Notification{first}), []Notification{reminder(t, due, "2027-01-12")})
 }
+
+// OD-037: on the day a collection has to be brought out, one early notice
+// comes from 08:00 on, as soon as the backend runs, and before the due time.
+func TestNotificationPolicyAnnouncesACollectionEarlyOnItsDueDay(t *testing.T) {
+	due := romeTime(t, "2027-01-06 19:00")
+	early := Notification{TaskID: "collect-paper", Due: due, Kind: EarlyNotice, Day: date(t, "2027-01-06")}
+	first := Notification{TaskID: "collect-paper", Due: due, Kind: FirstOverdue, Day: date(t, "2027-01-06")}
+	fountainDue := Task{ID: "fountain", Schedule: ScheduleInterval}
+	cases := []struct {
+		name string
+		task Task
+		now  string
+		sent []Notification
+		want []Notification
+	}{
+		{"not the day before", collectPaper, "2027-01-05 21:59", nil, nil},
+		{"not in the quiet hours", collectPaper, "2027-01-06 07:59", nil, nil},
+		{"from the end of the quiet hours", collectPaper, "2027-01-06 08:00", nil, []Notification{early}},
+		{"until the due time", collectPaper, "2027-01-06 18:59", nil, []Notification{early}},
+		{"not twice", collectPaper, "2027-01-06 12:00", []Notification{early}, nil},
+		{"the first message still comes at the due time", collectPaper, "2027-01-06 19:00", []Notification{early}, []Notification{first}},
+		{"no early notice once it is due", collectPaper, "2027-01-06 19:00", nil, []Notification{first}},
+		{"never for an interval task", fountainDue, "2027-01-06 12:00", nil, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			assertNotifications(t, policy(t).Owed(c.task, due, romeTime(t, c.now), c.sent), c.want)
+		})
+	}
+}
