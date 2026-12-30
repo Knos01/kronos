@@ -18,7 +18,7 @@ const (
 )
 
 // Notification is one message owed or sent about a task that is red, or about a
-// collection that will be today. Its task, due time, kind and local day
+// collection to bring out later today. Its task, due time, kind and local day
 // identify it, so the notification log can refuse a second one.
 type Notification struct {
 	TaskID string
@@ -62,10 +62,10 @@ func HouseholdPolicy(location *time.Location) NotificationPolicy {
 // given the messages already recorded. Only the messages of this task and this
 // red period count, so the caller may pass more. It is empty during the quiet
 // hours and, but for the early notice of a collection, before the due time. At
-// most one first message is owed per red
-// period, and at most one reminder per day: only from the day after the first
-// message was delivered, and never for a collection task (OD-034). A reminder
-// that was not sent on its day is not sent later.
+// most one first message is owed per red period, and at most one reminder per
+// day: only from the day after the first message was delivered, and never for a
+// collection task (OD-034). A reminder that was not sent on its day is not sent
+// later.
 func (p NotificationPolicy) Owed(task Task, due, now time.Time, sent []Notification) []Notification {
 	if p.Quiet(now) {
 		return nil

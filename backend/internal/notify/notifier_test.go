@@ -521,6 +521,11 @@ func TestTickAnnouncesACollectionEarlyOnce(t *testing.T) {
 	assertSent(t, f.tick("2027-01-06 19:00"), "Raccolta di domani:\n- Paper\n- Plastic")
 }
 
+func TestTheEarlyNoticeComesBeforeTheOtherTasks(t *testing.T) {
+	f := newFixture(t)
+	assertSent(t, f.tick("2027-01-06 09:50"), tonightHeading+":\n- Paper\n- Plastic\n\nDa fare:\n- Refill the fountain")
+}
+
 func TestACollectionBroughtOutAfterItsEarlyNoticeIsNotAnnouncedAgain(t *testing.T) {
 	f := newFixture(t)
 	f.store.tasks = f.store.tasks[:1]
@@ -545,6 +550,11 @@ func TestTickRetriesAnEarlyNoticeOnlyBeforeTheDueTime(t *testing.T) {
 			f.tick("2027-01-06 09:50")
 			f.sender.fail = nil
 			assertSent(t, f.tick(c.when), c.want)
+			early := f.store.rows[0]
+			sentEarly := strings.HasPrefix(c.want, tonightHeading)
+			if early.Kind != domain.EarlyNotice || early.DeliveredAt.IsZero() == sentEarly {
+				t.Errorf("early notice in the log = %+v, want delivered %t", early, sentEarly)
+			}
 		})
 	}
 }

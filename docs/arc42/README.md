@@ -194,12 +194,13 @@ sequenceDiagram
 
 **Time-driven transition and notification (J-003, J-004):** the scheduler wakes
 (proposal: every minute, or at the earliest next transition). It computes states,
-publishes only changed states, and for each task newly overdue asks the
-notification policy. The notifier writes a notification-log row for each task **before**
+publishes only changed states, and asks the notification policy what each task
+is owed. The notifier writes a notification-log row for each task **before**
 calling Telegram, sends one message for everything owed (OD-032), then marks the
 rows delivered. An undelivered first message is sent later while the task stays
 red for the same due time; an undelivered reminder only on its own day, and an
-undelivered early notice of a collection (OD-037) only before the due time. A crash between the two steps can produce at
+undelivered early notice of a collection (OD-037) only before the due time. A
+crash between the two steps can produce at
 most one resend after restart. This is the accepted direction of the trade-off
 if the owner agrees (at-least-once delivery, rare duplicate). The alternative
 (at-most-once) can lose reminders.

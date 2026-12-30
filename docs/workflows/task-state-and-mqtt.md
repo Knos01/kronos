@@ -123,7 +123,8 @@ time rules are in [AD-009](../arc42/decisions/AD-009-derived-state-and-time.md).
 - **Notification delivery:** at-least-once. A log row is written before the
   send. A crash before it is marked sent means one resend on restart. A failed
   send is retried after 1 minute, then after twice as long each time, up to 15
-  minutes, while the task is still red and outside the quiet hours. A send that
+  minutes, while the task is still red (an early notice: until the due time)
+  and outside the quiet hours. A send that
   timed out or was cut off by a shutdown may have arrived, so it can come twice.
 - **Calendar renewal warning (FR-060):** sent 30 and 7 days before the
   calendar's last valid day, from 08:00, in the same message as anything else

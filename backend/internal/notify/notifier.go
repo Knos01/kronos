@@ -1,6 +1,7 @@
 // Package notify tells the household about red tasks, about what to bring out
-// tonight and about a collection calendar that ends soon. It asks the notification policy what is owed and
-// sends everything due at the same time as one message (OD-008, OD-032).
+// tonight and about a collection calendar that ends soon. It asks the
+// notification policy what is owed and sends everything due at the same time as
+// one message (OD-008, OD-032).
 package notify
 
 import (

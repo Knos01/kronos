@@ -28,5 +28,10 @@ One existing test, about the message after the quiet hours, now holds only the
 fountain from its start: its collections would get an early notice that
 morning.
 
+After the agent review: two more tests, for the place of the early notice in
+the message and for an early notice dropped at the due time; both passed at
+once and close gaps that the reviewer found with faults put in on purpose.
+220 top-level tests.
+
 **Not verified:** the messages in the real group, and the migration on the
 household's database; both come with the next update of the stack.
