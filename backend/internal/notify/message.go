@@ -23,24 +23,28 @@ type group string
 // The groups, in the order of the message (OD-032). The household reads the
 // messages in Italian (OD-035).
 const (
-	collectionToday    group = "Raccolta di oggi"
+	collectionLate     group = "Avviso in ritardo: da portare fuori ieri sera, la raccolta è oggi"
+	collectionTonight  group = "Stasera da portare fuori"
 	collectionTomorrow group = "Raccolta di domani"
 	newlyOverdue       group = "Da fare"
 	stillOverdue       group = "Ancora da fare"
 )
 
-var groupOrder = []group{collectionToday, collectionTomorrow, newlyOverdue, stillOverdue}
+var groupOrder = []group{collectionLate, collectionTonight, collectionTomorrow, newlyOverdue, stillOverdue}
 
-// groupOf picks the heading for a red task. A collection task is due on the
-// evening before its collection (OD-005), so on any later day the collection
-// is today.
+// groupOf picks the heading for a task. A collection task is due on the
+// evening before its collection (OD-005): before that it is an early notice
+// (OD-037), and on any later day the collection is today and the message late.
 func (n *Notifier) groupOf(task domain.Task, due time.Time, notifications []domain.Notification, now time.Time) group {
 	if task.Schedule == domain.ScheduleCalendar {
 		location := n.calendar[task.ID].Location
+		if now.Before(due) {
+			return collectionTonight
+		}
 		if domain.DateAt(due, location) == domain.DateAt(now, location) {
 			return collectionTomorrow
 		}
-		return collectionToday
+		return collectionLate
 	}
 	isFirst := func(notification domain.Notification) bool { return notification.Kind == domain.FirstOverdue }
 	if slices.ContainsFunc(notifications, isFirst) {

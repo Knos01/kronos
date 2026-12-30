@@ -1,5 +1,5 @@
-// Package notify tells the household about red tasks and about a collection
-// calendar that ends soon. It asks the notification policy what is owed and
+// Package notify tells the household about red tasks, about what to bring out
+// tonight and about a collection calendar that ends soon. It asks the notification policy what is owed and
 // sends everything due at the same time as one message (OD-008, OD-032).
 package notify
 
@@ -61,7 +61,7 @@ const (
 	maxRetry   = 15 * time.Minute
 )
 
-// Notifier sends the notifications owed about red tasks and the calendar
+// Notifier sends the notifications the policy owes and the calendar
 // renewal warnings (FR-060). Its methods must not
 // run at the same time.
 type Notifier struct {
@@ -184,17 +184,14 @@ func (n *Notifier) owedFor(ctx context.Context, task domain.Task, undelivered []
 		return time.Time{}, nil, err
 	}
 	due, ok := domain.DueTime(task, n.calendar, latest, now)
-	if !ok || now.Before(due) {
-		return time.Time{}, nil, nil // not red
+	if !ok {
+		return time.Time{}, nil, nil // no collection left
 	}
 
 	var notifications []domain.Notification
 	today := domain.DateAt(now, n.policy.Location)
 	for _, waiting := range undelivered {
-		// The first message holds as long as this red period lasts; a
-		// reminder only on its own day, like one that was never recorded.
-		holds := waiting.Kind == domain.FirstOverdue || waiting.Day == today
-		if waiting.TaskID == task.ID && waiting.Due.Equal(due) && holds && !slices.ContainsFunc(n.unmarked, waiting.Same) {
+		if waiting.TaskID == task.ID && waiting.Due.Equal(due) && stillHolds(waiting, today, now) && !slices.ContainsFunc(n.unmarked, waiting.Same) {
 			notifications = append(notifications, waiting)
 		}
 	}
@@ -219,6 +216,21 @@ func (n *Notifier) owedFor(ctx context.Context, task domain.Task, undelivered []
 		}
 	}
 	return due, notifications, nil
+}
+
+// stillHolds reports whether a message recorded earlier but not delivered is
+// still worth sending in its period: the first message as long as the period
+// lasts, a reminder only on its own day, and an early notice only before the
+// due time, when the first message takes its place.
+func stillHolds(waiting domain.Notification, today domain.Date, now time.Time) bool {
+	switch waiting.Kind {
+	case domain.FirstOverdue:
+		return true
+	case domain.EarlyNotice:
+		return now.Before(waiting.Due)
+	default:
+		return waiting.Day == today
+	}
 }
 
 // owedRenewals returns the renewal warnings to send now. If the sent ones

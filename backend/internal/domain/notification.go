@@ -17,12 +17,12 @@ const (
 	DailyReminder NotificationKind = "reminder"
 )
 
-// Notification is one message owed or sent about a red task. Its task, the
-// due time of its red period, its kind and its local day identify it, so the
-// notification log can refuse a second one.
+// Notification is one message owed or sent about a task that is red, or about a
+// collection that will be today. Its task, due time, kind and local day
+// identify it, so the notification log can refuse a second one.
 type Notification struct {
 	TaskID string
-	Due    time.Time // when the red period began; a completion starts a new one
+	Due    time.Time // when the red period begins; a completion starts a new one
 	Kind   NotificationKind
 	Day    Date
 	// DeliveredAt is when the message was sent, and zero until then. It is
@@ -39,7 +39,8 @@ func (n Notification) Same(other Notification) bool {
 // NotificationPolicy is the household's notification policy (OD-008, FR-011,
 // FR-012): one message when a task turns red, then one reminder a day at
 // ReminderAt while it stays red, and nothing between QuietFrom and
-// QuietUntil. Times are wall-clock times in Location.
+// QuietUntil. A collection also gets one early notice on the day it is due
+// (OD-037). Times are wall-clock times in Location.
 type NotificationPolicy struct {
 	Location              *time.Location
 	ReminderAt            ClockTime
@@ -59,19 +60,23 @@ func HouseholdPolicy(location *time.Location) NotificationPolicy {
 
 // Owed returns the notifications owed at now for a task that is due at due,
 // given the messages already recorded. Only the messages of this task and this
-// red period count, so the caller may pass more. It is empty before the due
-// time and during the quiet hours. At most one first message is owed per red
+// red period count, so the caller may pass more. It is empty during the quiet
+// hours and, but for the early notice of a collection, before the due time. At
+// most one first message is owed per red
 // period, and at most one reminder per day: only from the day after the first
 // message was delivered, and never for a collection task (OD-034). A reminder
 // that was not sent on its day is not sent later.
 func (p NotificationPolicy) Owed(task Task, due, now time.Time, sent []Notification) []Notification {
-	if now.Before(due) || p.Quiet(now) {
+	if p.Quiet(now) {
 		return nil
 	}
 	sent = slices.DeleteFunc(slices.Clone(sent), func(n Notification) bool {
 		return n.TaskID != task.ID || !n.Due.Equal(due)
 	})
 	today := DateAt(now, p.Location)
+	if now.Before(due) {
+		return p.earlyOwed(task, due, today, sent)
+	}
 	first := slices.IndexFunc(sent, func(n Notification) bool { return n.Kind == FirstOverdue })
 	if first < 0 {
 		return []Notification{{TaskID: task.ID, Due: due, Kind: FirstOverdue, Day: today}}
@@ -88,6 +93,17 @@ func (p NotificationPolicy) Owed(task Task, due, now time.Time, sent []Notificat
 		return nil
 	}
 	return []Notification{{TaskID: task.ID, Due: due, Kind: DailyReminder, Day: today}}
+}
+
+// earlyOwed returns the early notice of a collection task due later today,
+// unless it is in sent. A computer that is off at the due time can still give
+// it earlier in the day (OD-037).
+func (p NotificationPolicy) earlyOwed(task Task, due time.Time, today Date, sent []Notification) []Notification {
+	announced := slices.ContainsFunc(sent, func(n Notification) bool { return n.Kind == EarlyNotice })
+	if task.Schedule != ScheduleCalendar || DateAt(due, p.Location) != today || announced {
+		return nil
+	}
+	return []Notification{{TaskID: task.ID, Due: due, Kind: EarlyNotice, Day: today}}
 }
 
 // Quiet reports whether now falls in the quiet hours, which may run past

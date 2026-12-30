@@ -193,6 +193,8 @@ Records so far (no exit criterion assessed yet):
   computer was switched off (2026-12-27).
 - [Increment 1.5 commands](records/step-1/increment-1.5-status-command.md):
   `/stato`, `/raccolta` and `/aiuto` in the Telegram group (2026-12-27).
+- [Increment 1.5 early and late collection notices](records/step-1/increment-1.5-early-notice.md):
+  for a computer that is off at 19:00 (2026-12-30).
 - [Increment 1.7 health check](records/step-1/increment-1.7-health-check.md):
   the container health check, on the local stack only.
 - [Increment 1.7 backup](records/step-1/increment-1.7-backup.md): the daily

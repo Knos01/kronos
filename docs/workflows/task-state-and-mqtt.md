@@ -50,6 +50,7 @@ version of this contract.
 | --- | --- | --- | --- | --- |
 | any | effective completion | valid task, not a duplicate | `up_to_date` | 1) insert completion (transaction) 2) recompute 3) publish retained `state` 4) log `done_event_received` |
 | `up_to_date` | clock reaches due time − yellow threshold | — | `due_soon` | publish retained `state`; no notification |
+| `up_to_date` or `due_soon` (calendar task) | the day of the due time, from 08:00, as soon as the backend runs (OD-037) | not yet due; at most one per collection | unchanged | early notice (logged like the first message); no `state` published |
 | `due_soon` or `up_to_date` | clock reaches due time | — | `overdue` | publish retained `state`; insert a notification-log row; send Telegram; mark it sent |
 | `overdue` (interval task) | 19:00 daily reminder (OD-008, OD-034) | still overdue; not in quiet hours 22:00–08:00; at most one per task per day, none on the day the first message was delivered | `overdue` | reminder notification (logged as above) |
 | `overdue` (calendar task) | collection day ended | OD-005 rule | next cycle's state | publish retained `state`; log the missed collection |
