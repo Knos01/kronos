@@ -158,7 +158,7 @@ flowchart TB
 | Collection calendar | Answers "next collection day(s) after instant X" for the trash task, including holiday moves | Loaded from owner configuration (OD-006) | Current: `config.LoadCalendar` reads the YAML file, and `domain.CollectionRules` and `CollectionSchedule` answer the next collection, including holiday moves; `kronos check` (`internal/check`) validates the files and prints the next collections without database or broker (OD-031) |
 | Completion service | Validates `done` events, deduplicates, persists the completion, triggers a recompute | Persistence, domain | Partial: `mqtt.DoneHandler` validates, deduplicates and persists, `mqtt.UndoHandler` cancels a completion less than 10 minutes old (FR-021), and both ask `state.Refresher` to recompute |
 | State scheduler | Coroutine loop that recomputes states periodically or at the next transition, publishes changed retained states, and asks the notification policy what to send | Clock, MQTT out, notification policy | Partial: `state.Refresher` recomputes at start-up, after each completion and every minute, and publishes changed states of every task, clearing the state of a collection task once its calendar has ended (OD-033); the notification policy is target |
-| Notification policy | Decides which notifications are owed (overdue transition, escalation per OD-008), records them as sent, and prevents duplicates | Persistence (notification log), Telegram port | Partial: `domain.NotificationPolicy` decides what is owed (OD-008) and the calendar renewal warnings (FR-060), `store` keeps the notification log with a unique key per message, and `notify.Notifier` records what is owed, sends it as one grouped message (OD-032) and retries with backoff; `cmd/kronos` checks every minute; the renewal warnings go in the same message and are recorded in their own table |
+| Notification policy | Decides which notifications are owed (overdue transition, escalation per OD-008), records them as sent, and prevents duplicates | Persistence (notification log), Telegram port | Partial: `domain.NotificationPolicy` decides what is owed (OD-008), the early notice of a collection (OD-037) and the calendar renewal warnings (FR-060), `store` keeps the notification log with a unique key per message, and `notify.Notifier` records what is owed, sends it as one grouped message (OD-032) and retries with backoff; `cmd/kronos` checks every minute; the renewal warnings go in the same message and are recorded in their own table |
 | MQTT adapter | Subscribes to `home/task/+/done` and `home/task/+/undo`, and publishes `home/task/{id}/state` and its own `home/device/backend/status` retained | Eclipse Paho for Go (AD-017) | Partial: `backend/internal/mqtt` subscribes to `done` and `undo` with a persistent QoS 1 session and publishes retained `state` with QoS 1, again in full after a reconnect; clearing the state of a deleted task is target |
 | Persistence adapter | Tasks, completions, notification log; schema migrations | PostgreSQL; pgx and goose (AD-017) | Partial: `backend/internal/store` with tasks, completions, the notification log (migration `00002`), the renewal warnings sent (migration `00003`), the undone completions (migration `00004`) and migrations applied at start-up |
 | Telegram adapter | Sends one message with its "Fatto" buttons to the household's chat, and asks Telegram for the presses and the commands by long polling (FR-061–FR-064); at start-up it publishes the menu of commands; the notifier retries, `notify.ButtonHandler` stores the completions, and `notify.StatusReport` and `notify.CollectionReport` write the answers to the commands | Bot token and chat ID (secrets) | Partial: `backend/internal/telegram`, tested against a local HTTP server, and with the real bot by hand: the sending (2026-12-22) and one button (2026-12-26) |
@@ -194,11 +194,13 @@ sequenceDiagram
 
 **Time-driven transition and notification (J-003, J-004):** the scheduler wakes
 (proposal: every minute, or at the earliest next transition). It computes states,
-publishes only changed states, and for each task newly overdue asks the
-notification policy. The notifier writes a notification-log row for each task **before**
+publishes only changed states, and asks the notification policy what each task
+is owed. The notifier writes a notification-log row for each task **before**
 calling Telegram, sends one message for everything owed (OD-032), then marks the
 rows delivered. An undelivered first message is sent later while the task stays
-red for the same due time; an undelivered reminder only on its own day. A crash between the two steps can produce at
+red for the same due time; an undelivered reminder only on its own day, and an
+undelivered early notice of a collection (OD-037) only before the due time. A
+crash between the two steps can produce at
 most one resend after restart. This is the accepted direction of the trade-off
 if the owner agrees (at-least-once delivery, rare duplicate). The alternative
 (at-most-once) can lose reminders.

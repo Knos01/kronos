@@ -264,7 +264,7 @@ func TestTickAnnouncesACollectionOnItsOwnDay(t *testing.T) {
 	f := newFixture(t)
 	f.store.tasks = f.store.tasks[:1]
 	assertSent(t, f.tick("2027-01-07 07:59"))
-	assertSent(t, f.tick("2027-01-07 08:00"), "Raccolta di oggi:\n- Paper")
+	assertSent(t, f.tick("2027-01-07 08:00"), lateHeading+":\n- Paper")
 	// OD-034: no reminder for a collection.
 	assertSent(t, f.tick("2027-01-07 19:00"))
 }
@@ -309,13 +309,13 @@ func TestTickSendsAfterARestartWhatWasNotDelivered(t *testing.T) {
 
 func TestTickSendsAnUndeliveredFirstMessageAfterTheQuietHours(t *testing.T) {
 	f := newFixture(t)
+	f.store.tasks = f.store.tasks[2:3] // the fountain only
 	f.sender.fail = errors.New("telegram unreachable")
 	f.tick("2027-01-05 21:59")
 	f.sender.fail = nil
 	assertSent(t, f.tick("2027-01-05 22:15"))
 	assertSent(t, f.tick("2027-01-06 08:00"), "Da fare:\n- Refill the fountain")
 	// The first message came this morning, so no reminder tonight (OD-034).
-	f.store.tasks = f.store.tasks[2:3] // the fountain only
 	assertSent(t, f.tick("2027-01-06 19:00"))
 	assertSent(t, f.tick("2027-01-07 19:00"), "Ancora da fare:\n- Refill the fountain")
 }
@@ -497,5 +497,64 @@ func TestAnUndoneCompletionDoesNotAnnounceTheTaskAgain(t *testing.T) {
 	}
 	if got := f.tick("2027-01-06 19:00"); len(got) != 1 {
 		t.Errorf("messages the next evening = %q, want the reminder", got)
+	}
+}
+
+const (
+	lateHeading    = "Avviso in ritardo: da portare fuori ieri sera, la raccolta è oggi"
+	tonightHeading = "Stasera da portare fuori"
+)
+
+// OD-037: a computer switched on in the morning and off before 19:00 still
+// tells what to bring out, once, also when it is restarted in between.
+func TestTickAnnouncesACollectionEarlyOnce(t *testing.T) {
+	f := newFixture(t)
+	f.store.tasks = f.store.tasks[:2]
+	calendar := f.notifier.calendar
+	assertSent(t, f.tick("2027-01-05 21:00"))
+	assertSent(t, f.tick("2027-01-06 09:50"), tonightHeading+":\n- Paper\n- Plastic")
+	if len(f.sender.buttons) != 2 {
+		t.Errorf("buttons = %v, want one for each collection", f.sender.buttons)
+	}
+	f.restart(calendar)
+	assertSent(t, f.tick("2027-01-06 12:00"))
+	assertSent(t, f.tick("2027-01-06 19:00"), "Raccolta di domani:\n- Paper\n- Plastic")
+}
+
+func TestTheEarlyNoticeComesBeforeTheOtherTasks(t *testing.T) {
+	f := newFixture(t)
+	assertSent(t, f.tick("2027-01-06 09:50"), tonightHeading+":\n- Paper\n- Plastic\n\nDa fare:\n- Refill the fountain")
+}
+
+func TestACollectionBroughtOutAfterItsEarlyNoticeIsNotAnnouncedAgain(t *testing.T) {
+	f := newFixture(t)
+	f.store.tasks = f.store.tasks[:1]
+	assertSent(t, f.tick("2027-01-06 09:50"), tonightHeading+":\n- Paper")
+	f.complete("collect-paper", "2027-01-06 17:00")
+	assertSent(t, f.tick("2027-01-06 19:00"))
+	assertSent(t, f.tick("2027-01-07 08:00"))
+}
+
+// An early notice that could not be sent is tried again until the due time;
+// from then on the first message takes its place.
+func TestTickRetriesAnEarlyNoticeOnlyBeforeTheDueTime(t *testing.T) {
+	for _, c := range []struct{ when, want string }{
+		{"2027-01-06 18:59", tonightHeading + ":\n- Paper"},
+		{"2027-01-06 19:00", "Raccolta di domani:\n- Paper"},
+		{"2027-01-07 08:00", lateHeading + ":\n- Paper"},
+	} {
+		t.Run(c.when, func(t *testing.T) {
+			f := newFixture(t)
+			f.store.tasks = f.store.tasks[:1]
+			f.sender.fail = errors.New("telegram unreachable")
+			f.tick("2027-01-06 09:50")
+			f.sender.fail = nil
+			assertSent(t, f.tick(c.when), c.want)
+			early := f.store.rows[0]
+			sentEarly := strings.HasPrefix(c.want, tonightHeading)
+			if early.Kind != domain.EarlyNotice || early.DeliveredAt.IsZero() == sentEarly {
+				t.Errorf("early notice in the log = %+v, want delivered %t", early, sentEarly)
+			}
+		})
 	}
 }

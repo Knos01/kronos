@@ -31,11 +31,15 @@ The state and message rules are in the
   (2026-11-15): one collection task per waste type, yellow at 12:00 and red at
   19:00 the evening before.
 1. The calendar lists an umido collection on a Monday (illustrative weekday).
-2. Sunday at 12:00 the `collect-umido` LED turns yellow.
+2. Sunday from 08:00, as soon as the backend runs, Telegram says once what to
+   bring out tonight (FR-066). At 12:00 the `collect-umido` LED turns yellow.
 3. A household member puts the umido bin out and presses its button. The
    completion counts for Monday's collection, and the LED is green until
    12:00 the day before the next umido collection.
-- **Outcome:** no notification, because the task never turned red.
+- **Outcome:** no message at 19:00, because the task never turned red.
+- **Exception:** the backend is off on Sunday at 19:00 and the task is not done.
+  The first message goes out at the next start on Monday, outside the quiet
+  hours, and says that it is late ([OD-037](../open-decisions.md)).
 
 ## J-003: A task turns red and the household is notified (Step 1)
 
